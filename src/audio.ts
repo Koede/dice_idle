@@ -18,6 +18,11 @@ function audio(): AudioContext | null {
   }
 }
 
+/** Call from a click or key press so the browser allows sound afterwards. */
+export function unlockAudio(): void {
+  audio();
+}
+
 /** A short woody clack for a die landing. */
 export function clack(volume = 0.25): void {
   const a = audio();
