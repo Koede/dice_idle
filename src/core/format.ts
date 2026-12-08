@@ -5,7 +5,8 @@ const SUFFIXES = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'D
 export function formatNumber(n: number, mode: NumberFormat = 'suffix'): string {
   if (!Number.isFinite(n)) return '∞';
   if (n < 0) return '-' + formatNumber(-n, mode);
-  if (n < 1000) return n < 10 && n % 1 !== 0 ? n.toFixed(1) : Math.floor(n).toString();
+  // Small amounts keep two decimals (a hand flip pays 1.25), without trailing zeros.
+  if (n < 1000) return n < 10 && n % 1 !== 0 ? String(Math.floor(n * 100 + 1e-9) / 100) : Math.floor(n).toString();
   if (mode === 'full') return Math.floor(n).toLocaleString('en-US');
   if (mode === 'sci') {
     const e = Math.floor(Math.log10(n));
