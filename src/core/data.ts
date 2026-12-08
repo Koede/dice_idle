@@ -32,7 +32,6 @@ export const DICE: DieDef[] = [
     rollTime: 1.0,
     handPrice: 0,
     basePrice: 2,
-    priceGrowth: 1.3,
     mergeNeed: 2,
     // Bought coins are small change. Merge them up into higher denominations;
     // a Gold coin pays the same as your main coin.
@@ -42,8 +41,8 @@ export const DICE: DieDef[] = [
       { name: 'Gold', mult: 1 },
     ],
   },
-  { id: 'd4', name: 'd4', faces: [1, 2, 3, 4], tierMult: 1, rollTime: 1.2, handPrice: 150, basePrice: 600, priceGrowth: 1.8, mergeNeed: 2 },
-  { id: 'd6', name: 'd6', faces: [1, 2, 3, 4, 5, 6], tierMult: 20, rollTime: 1.5, handPrice: 200000, basePrice: 150000, priceGrowth: 1.8, mergeNeed: 2 },
+  { id: 'd4', name: 'd4', faces: [1, 2, 3, 4], tierMult: 6, rollTime: 1.2, handPrice: 100, basePrice: 100, mergeNeed: 2 },
+  { id: 'd6', name: 'd6', faces: [1, 2, 3, 4, 5, 6], tierMult: 116, rollTime: 1.5, handPrice: 6000, basePrice: 6000, mergeNeed: 2 },
 ];
 
 export interface GradeDef {
@@ -60,7 +59,7 @@ export const GRADES: GradeDef[] = [
 
 export const BAL = {
   /** Each extra die of a type bought directly costs this much more. */
-  priceGrowth: 1.35,
+  priceGrowth: 1.12,
   /** Manual rolls pay this much more on the hand die. */
   manualBonus: 1.25,
   /** Dice of the same grade needed for one die of the next grade. */
@@ -68,16 +67,16 @@ export const BAL = {
   /** Each speed level multiplies that die type's roll time by this. */
   speedStep: 0.9,
   speedMaxLevel: 15,
-  speedBaseCost: [12, 350, 10000],
-  speedCostGrowth: 2,
+  speedBaseCost: [10, 150, 3000],
+  speedCostGrowth: 1.6,
   /** Each multiplier level adds this much to the global payout multiplier. */
   multStep: 0.25,
-  multBaseCost: 35,
-  multCostGrowth: 3,
+  multBaseCost: 20,
+  multCostGrowth: 1.7,
   /** Cost to hire the helper who rolls a retired die on the shelf. */
-  shelfHelperCost: [500, 8000, 250000],
+  shelfHelperCost: [40, 1000, 25000],
   /** Cost to hire the helper who rolls the table (hand die and pile). */
-  tableRollerCost: 3000,
+  tableRollerCost: 600,
   /** Offline earnings stop accumulating after this many hours. */
   offlineCapHours: 8,
   /** Offline time shorter than this is ignored. */
