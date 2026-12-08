@@ -26,7 +26,7 @@ Numbers (costs, timings, multipliers) are always **[Proposed]** unless marked ot
 5. The dice ladder
 6. Rolling and payout math
 7. Manual play and helpers
-8. The side shelf and the pile
+8. The hand die and the pile
 9. Merging
 10. Themes and synergy
 11. Luck shaping
@@ -78,7 +78,7 @@ Numbers (costs, timings, multipliers) are always **[Proposed]** unless marked ot
 | Stage | What the player sees | Trigger |
 | --- | --- | --- |
 | Street stall | A small wooden table, one lamp, a coin. | Game start |
-| Corner shop | A counter, a shelf for retired dice, the first helper on a stool. | First helper hired |
+| Corner shop | A counter, a display shelf for favorite dice, the first helper on a stool. | First helper hired |
 | Busy shop | Several tables, staff at stations, visitors walking in. | Merging unlocked |
 | Tavern | Warm hearth, a bar, a big central rolling table for the pile. | Themes unlocked |
 | Expanded rooms | Workshop (face editing), vault (prestige), trophy wall (achievements). | Later systems and prestige |
@@ -253,33 +253,35 @@ Early on, you flip and roll by hand. Helpers take over later. Manual rolling sta
 
 ### Helper personality [Decided: light flavor, Proposed details]
 
-Each hire has a name, a portrait or 3D figure, and a few lines of flavor text. Examples: "Pip, who insists heads is luckier"; "Old Marrow, who only trusts bone dice". Helpers level up visibly, for example getting a better chair, a hat, or a little desk.
+Each hire has a name, a portrait or 3D figure, and a few lines of flavor text. Helpers level up visibly, for example getting a better chair, a hat, or a little desk.
+
+### Helpers as characters [Decided, built in M1]
+
+Forest asked for helpers to be **other characters who help you, drawn as 2D sprites of people**. Each hired helper stands around the back of the table as a flat, cozy cut-out figure that sways a little (the Roller hops when they throw), and the Helpers panel shows their portrait, name, role, a line of flavor and what each level does. The portraits are drawn in code (no image files), each with a role prop.
+
+| Helper | Role | Arrives at | Hire | Each level |
+| --- | --- | --- | --- | --- |
+| Pip | Roller | 50 Pips earned | 600 | Rolls the table for you; later levels roll 7% faster |
+| Marlo | Banker | d6 | 8,000 | All payouts +15%, offline cap +2 hours |
+| Wren | Luck-charmer | d6 | 40,000 | 4% chance to reroll a face below average, +1% lucky chance |
+| Tobble | Combo-spotter | d8 | 400,000 | Combo bonuses +20%, Tokens +25% |
+| Old Marrow | Smith | d10 | 20M | Unlocks auto-merge; 5% chance a merge refunds a die |
+
+Training costs grow 4× to 6× per level. The Carver (face editing) and the Greeter (visitors) come with their systems in stage 2.
 
 ---
 
-## 8. The side shelf and the pile
+## 8. The hand die and the pile
 
-This section reconciles two of Forest's ideas:
+**[Decided, after playing M0] The side shelf is removed.** Forest asked to drop the side shelf. Retired dice no longer sit aside with their own helper; they **join the pile** instead.
 
-1. When you upgrade from the coin to the d4, the d4 **replaces** the coin in your hand, but the coin "sits aside" and a hired helper keeps flipping it for income (Q6–Q9).
-2. Later you roll **a whole bunch of dice together**, and **all owned dice roll every time** (Q13, Q14 and Q36).
-
-### How they fit together [Decided: separate side shelf, details Proposed]
-
-Forest chose a **separate side shelf** (decision after the first draft):
-
-- **Hand die**: the single best die you hold. You roll it manually and it gets the manual bonus.
-- **Side shelf**: when you move up to a better hand die, the old die retires to the shelf. Each retired die has its own helper, who keeps rolling it on a slow, steady cycle. This is the "coin sits aside and someone flips it" moment, and it is a **separate passive income stream** from the pile.
-- **The pile**: dice you buy and merge into a large collection that rolls together. Combos and theme synergies are counted across the pile.
-
-**[Proposed] rules to keep the two systems clear:**
-
-- The shelf and the pile are **separate income streams** with separate multipliers. Shelf income is summed on its own and then added to the pile's roll payout.
-- Combos and theme synergies apply to the **pile only**, so the shelf stays simple and readable.
-- Shelf dice are one per tier, and each tier on the shelf is a **permanent fixture** that grows with its own helper upgrades. It is the cozy, slow, background income.
-- Shelf income is a **fraction of the pile's** by the mid game (a flat helper-boosted rate), so it matters early and fades into a nice trickle later. The Banker can raise it.
-- **[Decided]** The pile opens right at the start: you can **buy more coins before the d4**, as a first tier of its own. Extra coins flip together with the one in your hand, and they can be merged up through the coin denominations into a d4, so both paths up the ladder exist from the first minute.
-- **[Decided] Coin denominations.** Bought coins are **small change**: smaller coins whose heads pays only **0.1** (tails 0), before upgrades. For coins, the three grades are **denominations**: 2 **Copper** (0.1) make 1 **Silver** (0.3), 2 Silver make 1 **Gold** (1, the same as your main coin), and 2 Gold make a d4. Copper coins cost 2 Pips and get 12% pricier with each one bought. Lower denominations are drawn smaller on the table.
+- **Hand die**: the one die you hold, rolled by clicking (with the manual bonus) or by the Roller. It is drawn the same size as every other die, with a warm ring on the felt under it.
+- **The pile**: every other die you own. All of them roll with the hand die every time (Q36), and combos are counted across the hand die and the pile.
+- **Stepping up**: buying a die of the next type puts it in your hand, and your old hand die joins the pile at its grade (a coin joins as a Gold coin).
+- **[Decided] The hand die has grades and merges with pile dice.** The hand die can be Rough, Polished or Flawless like any die. Merging one pile die of the same type and grade into it raises its grade (the hand counts as one of the pair). When it is Flawless, merging in (merge need − 1) Flawless pile dice of its type turns it into a Rough die of the **next type**, so the hand die can climb the ladder by merging as well as by buying.
+- **[Decided]** The pile opens right at the start: you can **buy more coins before the d4**. Extra coins flip together with the one in your hand, and they merge up through the coin denominations.
+- **[Decided] Coin denominations.** Bought coins are **small change**: their heads pays **0.1** (tails 0), before upgrades. 2 **Copper** (0.1) make 1 **Silver** (0.3), 2 Silver make 1 **Gold** (1, the same as your main coin). A Gold coin merges with your main coin into a d4, and 2 Gold coins in the pile merge into a d4.
+- **[Decided] One size.** All dice, hand and pile, are drawn the same size (Forest: "make side die same size as others").
 - There are no slots and no loadouts. You shape the pile by **buying** and **merging** only (Q36, Q37).
 
 ### Rendering many dice [Decided, Q15 and Q47]
@@ -287,7 +289,7 @@ Forest chose a **separate side shelf** (decision after the first draft):
 - Real 3D tumbling dice are shown up to a cap. Beyond it the presentation becomes abstract: a ghosted pile with counters and floating numbers.
 - The cap will be **set from real performance in the prototype**, by stress-testing 25, 100 and 300 dice.
 
-**[Proposed]** abstract mode details: the closest dice remain fully simulated, distant ones become a single animated "pile" mesh with sparkle and number pops, and each die type gets a counter badge ("d8 × 214"). The math is always exact, whatever is drawn. The shelf always stays fully 3D, since it holds only a few dice.
+**[Proposed]** abstract mode details: the closest dice remain fully simulated, distant ones become a single animated "pile" mesh with sparkle and number pops, and each die type gets a counter badge ("d8 × 214"). The math is always exact, whatever is drawn.
 
 ---
 
@@ -402,6 +404,8 @@ All three sources: **sold in the shop**, **found by merging** (a merge can rarel
 | Loaded die | Lets the player choose a face to weight heavily on one die. | Oddity |
 | Pity | Guarantees a high roll after a run of low ones. | Late luck upgrade |
 
+**Built in M1:** low-face rerolls (Wren the Luck-charmer), keep-the-higher rerolls (Loaded table), lucky ×3 rolls (Lucky streak) and Pity. Floor and loaded dice come later.
+
 All odds are visible in the die's info panel, since the nerdy core wants honest numbers. For example: "d8: faces 1–3 at 10%, faces 4–8 at 14%."
 
 ---
@@ -428,7 +432,14 @@ Combos are counted across **every die in the roll**. Because the pile can hold h
 combo multiplier = 1 + (sum of combo bonuses, each category with diminishing returns)
 ```
 
-The Combo-spotter helper raises bonuses and unlocks rarer combos. A small combo feed beside the scene pops up named combos ("Straight of 7!") to give the math a satisfying voice.
+### Combos as built [M1]
+
+- Counted across the hand die and the pile, **coins left out** (with only 0 and 1 they would pair on every flip).
+- Pair +5%, triple +15%, four of a kind +35%, five or more +75% (each kind scales as count^0.8), full house +50%, straight of length L +10% × L (longest run only), each die on its top face +3% (count^0.8).
+- **Soft cap:** the raw total levels off at **+200%** (cap × (1 − e^(−raw/cap))), then the Combo-spotter and Sharp eyes multiply it.
+- Combos pay **Tokens**: pair 1, triple 3, four 8, five 20, full house 5, straight L.
+- The scene names the combos above the hand die ("Pair · Straight of 4 ×1.45").
+- Helper and offline income use a running average of recent combo multipliers.
 
 ---
 
@@ -493,12 +504,43 @@ All names are **[Proposed]** and easy to rename.
 | Luck | Bias, floor, pity | Tokens, base × 1.25^level |
 | Merge | Retention bonus, merge discount, auto-merge | Pips and Shavings |
 
-### Purchase prices [Proposed]
+### Purchase prices [Decided direction, numbers from M1 tuning]
 
-- Your next hand die (the step up the ladder) has a fixed price: d4 costs 100 Pips, d6 costs 6,000.
-- Extra pile dice cost base × 1.12^n, so each extra die costs a little more. Copper coins start at 2 Pips.
-- Buying a higher die directly costs 2–3× what merging into it would (section 9).
-- **[Decided]** A slower price curve was tried after Forest said the game scaled too fast, but it made new dice too hard to get, so Forest asked to go back to these faster prices. Pacing will be revisited once more dice tiers exist.
+| Die | Hand price (buy it into your hand) | Pile price (first one) | Growth per pile die of this type |
+| --- | --- | --- | --- |
+| Coin (Copper) | n/a | 2 | 1.2× |
+| d4 | 100 | 400 | 1.15× |
+| d6 | 200,000 | 40,000 | 1.18× |
+| d8 | 50M | 10M | 1.22× |
+| d10 | 20B | 4B | 1.26× |
+| d12 | 5T | 800B | 1.3× |
+| d20 | 2 quadrillion | 400T | 1.35× |
+| d100 | 1 quintillion | 200 quadrillion | 1.4× |
+
+- **Every pile die bought makes the other types' pile dice 10% dearer** (a shared counter). This is what slows the climb: without it, the run went from d6 to d100 in about two minutes in simulation.
+- Hand prices are high on purpose: the usual way up is **merging into the hand die** (section 8), and buying is the expensive shortcut.
+- Haggling (an upgrade) takes 8% off every die price per level.
+
+### Pip upgrades [Built in M1]
+
+| Upgrade | Each level | First cost | Cost growth | Max |
+| --- | --- | --- | --- | --- |
+| Quicker table | Table rolls 10% faster | 10 | 3.2× | 25 |
+| Better payouts | Every die pays ×1.2 | 20 | 3.5× | 200 |
+| Firm grip | Rolls you make yourself pay +50% | 60 | 3× | 20 |
+| Lucky streak | +2% chance a die pays ×3 | 1,500 | 4× | 15 |
+| Polishing cloth | Polished and Flawless dice pay +25% | 20,000 | 5× | 20 |
+| Haggling | Dice cost 8% less | 50,000 | 6× | 10 |
+
+### Token shop [Built in M1]
+
+Tokens come from combos (section 12).
+
+| Upgrade | Effect | First cost | Growth | Max |
+| --- | --- | --- | --- | --- |
+| Sharp eyes | Combo bonuses +10% | 10 | 2.5× | 20 |
+| Loaded table | +4% chance a die rolls twice and keeps the higher | 25 | 3× | 12 |
+| Pity | After 3 low hand rolls in a row, the next lands on the top face | 150 | one-time | 1 |
 
 ---
 
@@ -529,6 +571,21 @@ All names are **[Proposed]** and easy to rename.
 - **Keeps:** Embers, shop expansions, discovered themes (in the collection), achievements and prestige-unlocked dice shapes.
 - **Embers gained:** based on the best die reached and total Pips earned, for example Embers = floor((total Pips / 1e9)^0.4) + 5 × (highest tier reached). The preview shows this number live.
 - **Embers buy:** permanent multipliers, starting helpers, higher starting dice, extra theme slots, a starting retention bonus, and the oddities d13 and the mirrored die.
+
+### Recast as built [M1]
+
+- Unlocks once the hand die reaches a **d8** in the current run.
+- **Embers gained** = floor((Pips earned this run / 1e9)^0.4) + 5 × (tiers above d6 reached). The button shows the number live.
+- Every Ember ever earned adds **+2% to all payouts**, even after it is spent.
+- **Resets:** Pips, Tokens, dice, upgrades, helpers and Token upgrades. **Keeps:** Embers, perks, settings, lifetime stats.
+
+| Ember perk | Effect | First cost | Growth | Max |
+| --- | --- | --- | --- | --- |
+| Kindling | Every die pays ×1.5 | 2 | 2× | 40 |
+| Old friends | Start each run with Pip the Roller hired | 5 | one-time | 1 |
+| Head start | Start each run with a better die in hand (d4, d6, d8) | 10 | 5× | 3 |
+| Warm coals | Offline cap +4 hours | 3 | 2× | 4 |
+| Nimble fingers | Table rolls 8% faster | 4 | 2.5× | 5 |
 
 ### Layer 2: Mastery ("Ascend") [Proposed]
 
@@ -638,6 +695,10 @@ No text tutorial. The coin flip leads directly into the first hire, and gentle h
 3. The coin moves aside, and the "Hire someone to flip it" button appears.
 4. Each new system's panel slides in only when it unlocks, with a one-line hint.
 
+### Measured pacing in M1 [simulated active player, no Recast]
+
+First d4 about 2.5 minutes, Pip the Roller 3 minutes, d6 4 minutes, d8 (Recast unlocks) 11 minutes, d10 26 minutes, d12 about 2 hours, d20 about 4 hours, d100 past 10 hours. The intent is quick early steps, then a slowdown that makes a Recast worth it. Forest found both an all-too-fast curve and a much slower one wrong, so this sits in between and will be tuned from play.
+
 ### Pacing targets [Decided: slower overall; numbers Proposed, tune in playtesting]
 
 Forest chose **slower overall** pacing, with the first prestige after about **2–3 days** of play. The very first steps stay quick so the opening hooks, and everything after stretches.
@@ -663,7 +724,7 @@ Offline progress (section 16) is what makes this pace comfortable: a player who 
 
 ## 22. Open questions
 
-1. ~~Reconciling "the coin sits aside with a helper" and "all dice roll in a pile"~~: resolved. A separate side shelf (section 8).
+1. ~~Reconciling "the coin sits aside with a helper" and "all dice roll in a pile"~~: resolved. First a separate side shelf, then (after playing M0) the shelf was removed and old dice join the pile (section 8).
 2. ~~Whether helper roles unlock one at a time or several early~~: resolved. One at a time with systems (section 7).
 3. The exact 3D dice cap, to be measured in the prototype (section 8).
 4. ~~Whether the d10 uses faces 0–9 or 1–10~~: resolved. 0–9, like percentile dice (section 5).
@@ -697,10 +758,10 @@ Offline progress (section 16) is what makes this pace comfortable: a player who 
 
 - The game logic still decides every result first, so offline progress, helpers and balance are the same in both modes.
 - When the table is thrown, the whole throw is simulated ahead of time (a few milliseconds to tens of milliseconds), then played back. Each die is drawn through one of its shape's own rotational symmetries, chosen so the decided face lands on top. The shape never visibly jumps, and the labels switch a few frames into the throw while the die spins fastest.
-- Dice stay where they land and are thrown from there next time, so the table looks lived in. An invisible rail keeps them on the felt and the side shelf is a solid block.
+- Dice stay where they land and are thrown from there next time, so the table looks lived in. An invisible rail keeps them on the felt.
 - A die or coin that settles on its edge gets a small nudge to tip over, so every result reads clearly.
 - Knocks play the clatter sound, loudest first, at most a few per frame.
-- Shelf dice keep the scripted tumble. The stress test readout shows how long the last physics throw took to simulate.
+- The stress test readout shows how long the last physics throw took to simulate.
 
 ### Structure
 
@@ -736,6 +797,12 @@ src/
 - A debug stress test spawning 25, 100 and 300 dice, to measure and set the 3D cap.
 
 **Not in M0:** themes, combos, face editing, prestige, visitors and audio polish.
+
+### M1: built 2026-12-08 (stage 1 of "the rest of the game")
+
+The whole ladder from coin to d100 with real shapes (d8, d10 kites, d12, d20, d100 ball), the table physics toggle, no side shelf, hand die grades and merging, helper characters with portraits (Roller, Banker, Luck-charmer, Combo-spotter, Smith), six Pip upgrades, combos with Tokens and a Token shop, auto-merge, and Recast with Embers and five perks.
+
+**Next:** stage 2 adds themes and synergy (with the Smith's retention bonus), face editing with Shavings and the Carver, visitors with the Greeter, and Gold. Stage 3 adds achievements, the collection book, challenge runs, seasonal events, and layers 2 and 3.
 
 ### Later milestones
 
@@ -811,3 +878,12 @@ Every answer from the planning session on 2026-12-08, in order.
 | 52 | What do visitors offer? | A mix of trades, quests and gifts |
 | 53 | Fail states? | Never lose anything |
 | 54 | Speed controls or time-skips? | Neither |
+| 55 | Coin values (after playing M0) | Coin is 0/1; bought coins are small change (Copper 0.1, Silver 0.3, Gold 1) |
+| 56 | Pacing (after playing M0) | Too fast at first, then a much slower curve was "impossible"; went back and re-tuned in between |
+| 57 | Table physics | Dice should really roll and knock into each other, as a toggle |
+| 58 | The rest of the ladder | Add every die up to the d100 |
+| 59 | The main die | Gets grades and merges with pile dice |
+| 60 | Dice sizes | All the same size |
+| 61 | Side shelf | Removed; old dice join the pile |
+| 62 | Helpers | Other characters who help you, drawn as 2D people |
+| 63 | Scope | Build the rest of the game in the doc, in stages |

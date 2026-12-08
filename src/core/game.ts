@@ -1,21 +1,50 @@
-import { BAL, DICE, GRADES, averageFace, gradeMult } from './data';
+import {
+  BAL,
+  DICE,
+  EMBER_BONUS,
+  HELPERS,
+  PERKS,
+  TOKEN_UPGRADES,
+  UPGRADES,
+  averageFace,
+  gradeMult,
+  gradesFor,
+  type HelperId,
+  type PerkId,
+  type TokenUpgradeId,
+  type UpgradeId,
+} from './data';
 import type { NumberFormat } from './format';
+import { scoreCombos, type ComboResult } from './combos';
 
 export interface GameState {
   version: number;
   pips: number;
+  /** Pips earned over all time (drives unlock hints). */
   totalPips: number;
-  /** Tier of the die in your hand. Tiers below it sit on the shelf. */
+  /** Pips earned this run (drives the Recast preview). */
+  runPips: number;
+  tokens: number;
+  embers: number;
+  totalEmbers: number;
+  recasts: number;
+  /** Tier and grade of the die in your hand. */
   handTier: number;
+  handGrade: number;
   /** pile[tier][grade] = how many dice of that type and grade are in the pile. */
   pile: number[][];
-  /** How many dice of each type were bought directly (drives the price). */
+  /** How many dice of each type were bought for the pile (drives the price). */
   bought: number[];
-  /** Whether the shelf helper for each retired tier is hired. */
-  shelfHelpers: boolean[];
-  tableRoller: boolean;
-  speedLvl: number[];
-  multLvl: number;
+  upgrades: Record<UpgradeId, number>;
+  helpers: Record<HelperId, number>;
+  tokenUps: Record<TokenUpgradeId, number>;
+  perks: Record<PerkId, number>;
+  autoMerge: boolean;
+  /** Running average of the combo multiplier, used for helper and offline income. */
+  comboAvg: number;
+  bestCombo: number;
+  /** Hand rolls below average in a row (for Pity). */
+  lowStreak: number;
   rolls: number;
   lastSeen: number;
   settings: { numberFormat: NumberFormat; muted: boolean; physics: boolean };
@@ -26,18 +55,18 @@ export interface DieResult {
   grade: number;
   face: number;
   payout: number;
+  lucky: boolean;
 }
 
 export interface RollEvent {
-  source: 'table' | 'shelf';
   manual: boolean;
-  /** For shelf rolls, the tier that rolled. */
-  shelfTier?: number;
-  /** Hand die result (table rolls only). */
-  hand?: DieResult;
+  hand: DieResult;
   /** Per-die results in pile order, limited to the dice that are drawn. */
   pile: DieResult[];
   total: number;
+  combo: ComboResult;
+  luckyCount: number;
+  tokens: number;
 }
 
 export interface OfflineReport {
@@ -48,18 +77,35 @@ export interface OfflineReport {
 
 export type Rng = () => number;
 
+const zeroes = <K extends string>(ids: readonly { id: K }[]) =>
+  Object.fromEntries(ids.map((d) => [d.id, 0])) as Record<K, number>;
+
+/** The grade a fresh hand die starts at: coins are Gold, dice are Rough. */
+export const startGrade = (tier: number) => (tier === 0 ? gradesFor(0).length - 1 : 0);
+export const topGrade = (tier: number) => gradesFor(tier).length - 1;
+
 export function newState(now = Date.now()): GameState {
   return {
-    version: 1,
+    version: 2,
     pips: 0,
     totalPips: 0,
+    runPips: 0,
+    tokens: 0,
+    embers: 0,
+    totalEmbers: 0,
+    recasts: 0,
     handTier: 0,
-    pile: DICE.map(() => GRADES.map(() => 0)),
+    handGrade: startGrade(0),
+    pile: DICE.map((_, t) => gradesFor(t).map(() => 0)),
     bought: DICE.map(() => 0),
-    shelfHelpers: DICE.map(() => false),
-    tableRoller: false,
-    speedLvl: DICE.map(() => 0),
-    multLvl: 0,
+    upgrades: zeroes(UPGRADES),
+    helpers: zeroes(HELPERS),
+    tokenUps: zeroes(TOKEN_UPGRADES),
+    perks: zeroes(PERKS),
+    autoMerge: false,
+    comboAvg: 1,
+    bestCombo: 1,
+    lowStreak: 0,
     rolls: 0,
     lastSeen: now,
     settings: { numberFormat: 'suffix', muted: false, physics: false },
@@ -72,7 +118,6 @@ export class Game {
   private rng: Rng;
   /** Seconds until the table can roll again. */
   tableCooldown = 0;
-  private shelfTimers: number[] = DICE.map(() => 0);
 
   constructor(state: GameState = newState(), rng: Rng = Math.random) {
     this.state = state;
@@ -81,17 +126,100 @@ export class Game {
 
   // ---------- derived values ----------
 
+  private up(id: UpgradeId): number {
+    return this.state.upgrades[id];
+  }
+
   globalMult(): number {
-    return 1 + this.state.multLvl * BAL.multStep;
+    const s = this.state;
+    return (
+      1.2 ** this.up('mult') *
+      (1 + 0.15 * s.helpers.banker) *
+      1.5 ** s.perks.kindling *
+      (1 + EMBER_BONUS * s.totalEmbers)
+    );
   }
 
-  rollTime(tier: number): number {
-    return DICE[tier].rollTime * BAL.speedStep ** this.state.speedLvl[tier];
+  /** Grade multiplier including the Polishing cloth bonus. */
+  gradeValue(tier: number, grade: number): number {
+    const g = grade < 0 ? 0 : grade;
+    return gradeMult(tier, grade) * (g >= 1 ? 1 + 0.25 * this.up('polish') : 1);
   }
 
-  /** Expected payout of one die per roll, without the manual bonus. Grade -1 is the hand or shelf die. */
+  /** Chance that a face below average is rolled again. */
+  pLow(): number {
+    return Math.min(0.6, 0.04 * this.state.helpers.charmer);
+  }
+
+  /** Chance that a die rolls twice and keeps the higher face. */
+  pBias(): number {
+    return Math.min(0.5, 0.04 * this.state.tokenUps.bias);
+  }
+
+  pLucky(): number {
+    return Math.min(0.5, 0.02 * this.up('lucky') + 0.01 * this.state.helpers.charmer);
+  }
+
+  manualBonus(): number {
+    return BAL.manualBonus + 0.5 * this.up('grip');
+  }
+
+  comboBoost(): number {
+    return 1 + 0.2 * this.state.helpers.spotter + 0.1 * this.state.tokenUps.eyes;
+  }
+
+  /** Seconds per table roll, set by the hand die. */
+  rollTime(): number {
+    const s = this.state;
+    return (
+      DICE[s.handTier].rollTime *
+      0.9 ** this.up('speed') *
+      0.92 ** s.perks.nimble *
+      0.93 ** Math.max(0, s.helpers.roller - 1)
+    );
+  }
+
+  offlineCapHours(): number {
+    return BAL.offlineCapHours + 2 * this.state.helpers.banker + 4 * this.state.perks.coals;
+  }
+
+  /** Expected face after the low-face reroll and the keep-the-higher bias. */
+  expectedFace(tier: number): number {
+    const faces = DICE[tier].faces;
+    const n = faces.length;
+    const avg = averageFace(tier);
+    const pLow = this.pLow();
+    const below = faces.filter((f) => f < avg).length / n;
+    // Distribution after the low-face reroll.
+    const p = faces.map((f) => (f < avg ? (1 - pLow) / n : 1 / n) + (pLow * below) / n);
+    const e1 = faces.reduce((a, f, i) => a + f * p[i], 0);
+    const pBias = this.pBias();
+    if (pBias === 0) return e1;
+    // Max of two draws: P(max <= f) = F(f)^2 (faces are sorted ascending).
+    let cdf = 0;
+    let prev = 0;
+    let eMax = 0;
+    faces.forEach((f, i) => {
+      cdf += p[i];
+      eMax += f * (cdf * cdf - prev);
+      prev = cdf * cdf;
+    });
+    return (1 - pBias) * e1 + pBias * eMax;
+  }
+
+  /** Expected payout of one die per roll, without the manual bonus or combos. */
   expectedDie(tier: number, grade: number): number {
-    return averageFace(tier) * DICE[tier].tierMult * gradeMult(tier, grade) * this.globalMult();
+    return (
+      this.expectedFace(tier) *
+      DICE[tier].tierMult *
+      this.gradeValue(tier, grade) *
+      this.globalMult() *
+      (1 + (BAL.luckyMult - 1) * this.pLucky())
+    );
+  }
+
+  expectedHand(): number {
+    return this.expectedDie(this.state.handTier, this.state.handGrade);
   }
 
   pileCount(): number {
@@ -102,91 +230,95 @@ export class Game {
     let ev = 0;
     this.state.pile.forEach((grades, tier) =>
       grades.forEach((count, grade) => {
-        ev += count * this.expectedDie(tier, grade);
+        if (count) ev += count * this.expectedDie(tier, grade);
       }),
     );
     return ev;
   }
 
-  /** Expected Pips per second from helpers only (used for the HUD and offline progress). */
+  /** Expected Pips per second from the Roller (used for the HUD and offline progress). */
   incomePerSecond(): number {
-    const s = this.state;
-    let perSec = 0;
-    if (s.tableRoller) {
-      perSec += (this.expectedDie(s.handTier, -1) + this.expectedPile()) / this.rollTime(s.handTier);
-    }
-    for (let t = 0; t < s.handTier; t++) {
-      if (s.shelfHelpers[t]) perSec += this.expectedDie(t, -1) / this.rollTime(t);
-    }
-    return perSec;
+    if (!this.state.helpers.roller) return 0;
+    return ((this.expectedHand() + this.expectedPile()) * this.state.comboAvg) / this.rollTime();
   }
 
   // ---------- rolling ----------
 
-  private rollDie(tier: number, grade: number, bonus = 1): DieResult {
+  private drawFace(tier: number): number {
     const faces = DICE[tier].faces;
-    const face = faces[Math.floor(this.rng() * faces.length)];
-    const payout = face * DICE[tier].tierMult * gradeMult(tier, grade) * this.globalMult() * bonus;
-    return { tier, grade, face, payout };
+    const avg = averageFace(tier);
+    let face = faces[Math.floor(this.rng() * faces.length)];
+    if (face < avg && this.rng() < this.pLow()) face = faces[Math.floor(this.rng() * faces.length)];
+    return face;
+  }
+
+  private rollDie(tier: number, grade: number, bonus = 1, forcedFace?: number): DieResult {
+    let face = forcedFace ?? this.drawFace(tier);
+    if (forcedFace === undefined && this.rng() < this.pBias()) face = Math.max(face, this.drawFace(tier));
+    const lucky = this.rng() < this.pLucky();
+    const payout =
+      face * DICE[tier].tierMult * this.gradeValue(tier, grade) * this.globalMult() * bonus * (lucky ? BAL.luckyMult : 1);
+    return { tier, grade, face, payout, lucky };
   }
 
   private earn(amount: number): void {
     this.state.pips += amount;
     this.state.totalPips += amount;
+    this.state.runPips += amount;
   }
 
   /** Rolls the hand die and the whole pile. Returns null while the table is still rolling. */
   rollTable(manual: boolean): RollEvent | null {
     if (this.tableCooldown > 0) return null;
     const s = this.state;
-    const hand = this.rollDie(s.handTier, -1, manual ? BAL.manualBonus : 1);
-    let total = hand.payout;
+    const faces = DICE[s.handTier].faces;
+    const pity = s.tokenUps.pity > 0 && s.lowStreak >= 3;
+    const hand = this.rollDie(s.handTier, s.handGrade, manual ? this.manualBonus() : 1, pity ? faces[faces.length - 1] : undefined);
+    s.lowStreak = hand.face < averageFace(s.handTier) ? s.lowStreak + 1 : 0;
+    let sum = hand.payout;
+    let luckyCount = hand.lucky ? 1 : 0;
+    const rolled: { tier: number; face: number }[] = [{ tier: hand.tier, face: hand.face }];
     const pile: DieResult[] = [];
     const simulate = this.pileCount() <= BAL.maxSimulatedDice;
     // Highest dice first, so the drawn dice are the most valuable ones.
     for (let tier = DICE.length - 1; tier >= 0; tier--) {
-      for (let grade = GRADES.length - 1; grade >= 0; grade--) {
-        const count = s.pile[tier][grade];
+      const grades = s.pile[tier];
+      for (let grade = grades.length - 1; grade >= 0; grade--) {
+        const count = grades[grade];
         for (let i = 0; i < count; i++) {
           if (simulate || pile.length < BAL.maxVisiblePileDice) {
             const r = this.rollDie(tier, grade);
-            total += r.payout;
+            sum += r.payout;
+            if (r.lucky) luckyCount++;
+            rolled.push({ tier, face: r.face });
             if (pile.length < BAL.maxVisiblePileDice) pile.push(r);
           } else {
-            total += (count - i) * this.expectedDie(tier, grade);
+            sum += (count - i) * this.expectedDie(tier, grade);
             break;
           }
         }
       }
     }
+    const combo = scoreCombos(rolled, this.comboBoost());
+    const total = sum * combo.mult;
+    const tokens = combo.tokens * (1 + 0.25 * s.helpers.spotter);
+    s.tokens += tokens;
+    s.comboAvg = s.comboAvg * 0.95 + combo.mult * 0.05;
+    s.bestCombo = Math.max(s.bestCombo, combo.mult);
     this.earn(total);
     s.rolls++;
-    this.tableCooldown = this.rollTime(s.handTier);
-    const event: RollEvent = { source: 'table', manual, hand, pile, total };
+    this.tableCooldown = this.rollTime();
+    const event: RollEvent = { manual, hand, pile, total, combo, luckyCount, tokens };
+    if (s.autoMerge && s.helpers.smith > 0) this.mergeAll();
     this.onRoll(event);
     return event;
   }
 
-  private rollShelf(tier: number): void {
-    const r = this.rollDie(tier, -1);
-    this.earn(r.payout);
-    this.onRoll({ source: 'shelf', manual: false, shelfTier: tier, pile: [r], total: r.payout });
-  }
-
   /** Advances the game by dt seconds of live play. */
   tick(dt: number): void {
-    const s = this.state;
     this.tableCooldown = Math.max(0, this.tableCooldown - dt);
-    if (s.tableRoller && this.tableCooldown <= 0) this.rollTable(false);
-    for (let t = 0; t < s.handTier; t++) {
-      if (!s.shelfHelpers[t]) continue;
-      this.shelfTimers[t] -= dt;
-      if (this.shelfTimers[t] <= 0) {
-        this.rollShelf(t);
-        this.shelfTimers[t] = this.rollTime(t);
-      }
-    }
-    s.lastSeen = Date.now();
+    if (this.state.helpers.roller && this.tableCooldown <= 0) this.rollTable(false);
+    this.state.lastSeen = Date.now();
   }
 
   /** Grants capped offline earnings for the time since the game was last seen. */
@@ -194,7 +326,7 @@ export class Game {
     const elapsed = (now - this.state.lastSeen) / 1000;
     this.state.lastSeen = now;
     if (elapsed < BAL.offlineMinSeconds) return null;
-    const cap = BAL.offlineCapHours * 3600;
+    const cap = this.offlineCapHours() * 3600;
     const seconds = Math.min(elapsed, cap);
     const earned = this.incomePerSecond() * seconds;
     if (earned <= 0) return null;
@@ -202,12 +334,19 @@ export class Game {
     return { seconds, capped: elapsed > cap, earned };
   }
 
-  // ---------- buying ----------
+  // ---------- buying dice ----------
+
+  private discount(): number {
+    return 0.92 ** this.up('haggle');
+  }
 
   diePrice(tier: number): number {
     // Stepping up to a new hand die has a fixed price; extra dice for the pile get pricier each time.
-    if (tier > this.state.handTier) return DICE[tier].handPrice;
-    return Math.ceil(DICE[tier].basePrice * (DICE[tier].priceGrowth ?? BAL.priceGrowth) ** this.state.bought[tier]);
+    if (tier > this.state.handTier) return Math.ceil(DICE[tier].handPrice * this.discount());
+    const growth = DICE[tier].priceGrowth ?? BAL.priceGrowth;
+    // Every die bought for the pile makes all later pile dice a little dearer, so the climb slows down.
+    const all = this.state.bought.reduce((a, n) => a + n, 0) - this.state.bought[tier];
+    return Math.ceil(DICE[tier].basePrice * growth ** this.state.bought[tier] * BAL.pileGrowth ** all * this.discount());
   }
 
   /** You can buy any type you already hold, plus the next one up. */
@@ -221,56 +360,103 @@ export class Game {
     return true;
   }
 
-  /** The first die of a new type goes into your hand; the old hand die retires to the shelf. */
-  private gainDie(tier: number): void {
-    if (tier > this.state.handTier) {
-      this.state.handTier = tier;
+  /** A die of a new type goes into your hand, and your old hand die joins the pile. */
+  private gainDie(tier: number, grade = 0): void {
+    const s = this.state;
+    if (tier > s.handTier) {
+      s.pile[s.handTier][s.handGrade]++;
+      s.handTier = tier;
+      s.handGrade = grade;
       this.tableCooldown = 0;
     } else {
-      this.state.pile[tier][0]++;
+      s.pile[tier][grade]++;
     }
   }
 
   buyDie(tier: number): boolean {
     if (!this.canSeeDie(tier) || !this.spend(this.diePrice(tier))) return false;
     if (tier <= this.state.handTier) this.state.bought[tier]++;
-    this.gainDie(tier);
+    // A bought coin is small change (Copper); dice arrive Rough.
+    this.gainDie(tier, 0);
     return true;
   }
 
   // ---------- merging ----------
 
+  /** The Smith sometimes gives one input die back. */
+  private smithRefund(tier: number, grade: number): void {
+    if (this.rng() < 0.05 * this.state.helpers.smith) this.state.pile[tier][grade]++;
+  }
+
   canMergeGrade(tier: number, grade: number): boolean {
-    return grade < GRADES.length - 1 && this.state.pile[tier][grade] >= BAL.gradeMergeNeed;
+    return grade < topGrade(tier) && this.state.pile[tier][grade] >= BAL.gradeMergeNeed;
   }
 
   mergeGrade(tier: number, grade: number): boolean {
     if (!this.canMergeGrade(tier, grade)) return false;
     this.state.pile[tier][grade] -= BAL.gradeMergeNeed;
     this.state.pile[tier][grade + 1]++;
+    this.smithRefund(tier, grade);
     return true;
   }
 
   canMergeUp(tier: number): boolean {
-    return tier < DICE.length - 1 && this.state.pile[tier][GRADES.length - 1] >= DICE[tier].mergeNeed;
+    return tier < DICE.length - 1 && this.state.pile[tier][topGrade(tier)] >= DICE[tier].mergeNeed;
   }
 
-  /** Flawless dice of one type become one Rough die of the next type. */
+  /** Top-grade dice of one type become one Rough die of the next type. */
   mergeUp(tier: number): boolean {
     if (!this.canMergeUp(tier)) return false;
-    this.state.pile[tier][GRADES.length - 1] -= DICE[tier].mergeNeed;
-    this.gainDie(tier + 1);
+    this.state.pile[tier][topGrade(tier)] -= DICE[tier].mergeNeed;
+    this.smithRefund(tier, topGrade(tier));
+    this.gainDie(tier + 1, 0);
     return true;
   }
 
-  /** Performs every merge that is currently possible. Returns how many merges happened. */
+  /** What merging into the hand die needs: one pile die of the same type and grade, or more at the top grade. */
+  handMergeNeed(): { grade: number; count: number; up: boolean } {
+    const s = this.state;
+    const g = s.handGrade;
+    if (g < topGrade(s.handTier)) return { grade: g, count: BAL.gradeMergeNeed - 1, up: false };
+    return { grade: g, count: DICE[s.handTier].mergeNeed - 1, up: true };
+  }
+
+  canMergeHand(): boolean {
+    const s = this.state;
+    const need = this.handMergeNeed();
+    if (need.up && s.handTier >= DICE.length - 1) return false;
+    return s.pile[s.handTier][need.grade] >= need.count;
+  }
+
+  /** Merges pile dice into the hand die: it goes up a grade, or up to the next die type. */
+  mergeHand(): boolean {
+    if (!this.canMergeHand()) return false;
+    const s = this.state;
+    const need = this.handMergeNeed();
+    s.pile[s.handTier][need.grade] -= need.count;
+    this.smithRefund(s.handTier, need.grade);
+    if (need.up) {
+      s.handTier++;
+      s.handGrade = 0;
+      this.tableCooldown = 0;
+    } else {
+      s.handGrade++;
+    }
+    return true;
+  }
+
+  /** Performs every merge that is currently possible, hand die first. Returns how many happened. */
   mergeAll(): number {
     let merges = 0;
     let progress = true;
     while (progress) {
       progress = false;
+      while (this.mergeHand()) {
+        merges++;
+        progress = true;
+      }
       for (let tier = 0; tier < DICE.length; tier++) {
-        for (let grade = 0; grade < GRADES.length - 1; grade++) {
+        for (let grade = 0; grade < topGrade(tier); grade++) {
           while (this.mergeGrade(tier, grade)) {
             merges++;
             progress = true;
@@ -285,40 +471,104 @@ export class Game {
     return merges;
   }
 
-  // ---------- upgrades and helpers ----------
+  // ---------- upgrades, helpers, tokens ----------
 
-  speedCost(tier: number): number {
-    return Math.ceil(BAL.speedBaseCost[tier] * BAL.speedCostGrowth ** this.state.speedLvl[tier]);
+  upgradeCost(id: UpgradeId): number {
+    const d = UPGRADES.find((u) => u.id === id)!;
+    return Math.ceil(d.base * d.growth ** this.state.upgrades[id]);
   }
 
-  buySpeed(tier: number): boolean {
-    if (tier > this.state.handTier || this.state.speedLvl[tier] >= BAL.speedMaxLevel) return false;
-    if (!this.spend(this.speedCost(tier))) return false;
-    this.state.speedLvl[tier]++;
+  buyUpgrade(id: UpgradeId): boolean {
+    const d = UPGRADES.find((u) => u.id === id)!;
+    if (this.state.upgrades[id] >= d.max || !this.spend(this.upgradeCost(id))) return false;
+    this.state.upgrades[id]++;
     return true;
   }
 
-  multCost(): number {
-    return Math.ceil(BAL.multBaseCost * BAL.multCostGrowth ** this.state.multLvl);
+  helperCost(id: HelperId): number {
+    const d = HELPERS.find((h) => h.id === id)!;
+    return Math.ceil(d.hire * d.growth ** this.state.helpers[id]);
   }
 
-  buyMult(): boolean {
-    if (!this.spend(this.multCost())) return false;
-    this.state.multLvl++;
-    return true;
-  }
-
-  hireShelfHelper(tier: number): boolean {
+  helperVisible(id: HelperId): boolean {
+    const d = HELPERS.find((h) => h.id === id)!;
     const s = this.state;
-    if (tier >= s.handTier || s.shelfHelpers[tier]) return false;
-    if (!this.spend(BAL.shelfHelperCost[tier])) return false;
-    s.shelfHelpers[tier] = true;
+    if (s.helpers[id] > 0) return true;
+    if (id === 'roller') return s.handTier > 0 || s.totalPips >= 50;
+    return s.handTier >= d.unlockTier;
+  }
+
+  hireHelper(id: HelperId): boolean {
+    const d = HELPERS.find((h) => h.id === id)!;
+    if (!this.helperVisible(id) || this.state.helpers[id] >= d.max) return false;
+    if (!this.spend(this.helperCost(id))) return false;
+    this.state.helpers[id]++;
     return true;
   }
 
-  hireTableRoller(): boolean {
-    if (this.state.tableRoller || !this.spend(BAL.tableRollerCost)) return false;
-    this.state.tableRoller = true;
+  tokenCost(id: TokenUpgradeId): number {
+    const d = TOKEN_UPGRADES.find((u) => u.id === id)!;
+    return Math.ceil(d.base * d.growth ** this.state.tokenUps[id]);
+  }
+
+  buyTokenUpgrade(id: TokenUpgradeId): boolean {
+    const d = TOKEN_UPGRADES.find((u) => u.id === id)!;
+    const s = this.state;
+    const cost = this.tokenCost(id);
+    if (s.tokenUps[id] >= d.max || s.tokens < cost) return false;
+    s.tokens -= cost;
+    s.tokenUps[id]++;
+    return true;
+  }
+
+  // ---------- prestige ----------
+
+  canRecast(): boolean {
+    return this.state.handTier >= BAL.recastTier;
+  }
+
+  /** Embers a Recast would give now. */
+  embersPreview(): number {
+    if (!this.canRecast()) return 0;
+    const s = this.state;
+    return Math.floor((s.runPips / 1e9) ** 0.4) + 5 * (s.handTier - BAL.recastTier + 1);
+  }
+
+  /** Starts a new run from the coin, keeping Embers, perks and settings. */
+  recast(): number {
+    if (!this.canRecast()) return 0;
+    const gained = this.embersPreview();
+    const old = this.state;
+    const s = newState();
+    s.totalPips = old.totalPips;
+    s.embers = old.embers + gained;
+    s.totalEmbers = old.totalEmbers + gained;
+    s.recasts = old.recasts + 1;
+    s.perks = { ...old.perks };
+    s.settings = { ...old.settings };
+    s.bestCombo = old.bestCombo;
+    if (s.perks.friends) s.helpers.roller = 1;
+    if (s.perks.start) {
+      s.handTier = s.perks.start;
+      s.handGrade = 0;
+    }
+    this.state = s;
+    this.tableCooldown = 0;
+    return gained;
+  }
+
+  perkCost(id: PerkId): number {
+    const d = PERKS.find((p) => p.id === id)!;
+    return Math.ceil(d.base * d.growth ** this.state.perks[id]);
+  }
+
+  buyPerk(id: PerkId): boolean {
+    const d = PERKS.find((p) => p.id === id)!;
+    const s = this.state;
+    const cost = this.perkCost(id);
+    if (s.perks[id] >= d.max || s.embers < cost) return false;
+    s.embers -= cost;
+    s.perks[id]++;
     return true;
   }
 }

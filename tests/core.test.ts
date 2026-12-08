@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { BAL, DICE, GRADES } from '../src/core/data';
+import { BAL, DICE, GRADES, HELPERS } from '../src/core/data';
+import { COMBO_CAP, scoreCombos } from '../src/core/combos';
 import { Game, newState } from '../src/core/game';
 import { formatNumber } from '../src/core/format';
 import { exportSave, importSave, normalize } from '../src/core/save';
+
+/** The combo multiplier for a raw bonus, after the soft cap. */
+const softCap = (raw: number) => 1 + COMBO_CAP * (1 - Math.exp(-raw / COMBO_CAP));
 
 /** Always rolls the highest face. */
 const high = () => 0.999;
@@ -43,19 +47,20 @@ describe('rolling', () => {
     g.state.pile[0][1] = 1;
     g.state.pile[1][0] = 1;
     const e = g.rollTable(false)!;
-    // hand coin 1, three Copper coins 0.1 each, one Silver coin 0.3, one Rough d4 4 x 6
-    expect(e.total).toBeCloseTo(1 + 3 * 0.1 + 0.3 + 4 * DICE[1].tierMult * GRADES[0].mult);
+    // hand coin 1, three Copper coins 0.1 each, one Silver coin 0.3, one Rough d4 4 x 6,
+    // and the d4 landing on its top face is a +3% combo.
+    expect(e.total).toBeCloseTo((1 + 3 * 0.1 + 0.3 + 4 * DICE[1].tierMult * GRADES[0].mult) * softCap(0.03));
     expect(e.pile).toHaveLength(5);
   });
 });
 
-describe('buying and the shelf', () => {
-  it('puts the first die of a new type in the hand and retires the old one', () => {
+describe('buying', () => {
+  it('puts a die of a new type in the hand and sends the old hand die to the pile', () => {
     const g = new Game(newState(), high);
     g.state.pips = 1000;
     expect(g.buyDie(1)).toBe(true);
     expect(g.state.handTier).toBe(1);
-    expect(g.pileCount()).toBe(0);
+    expect(g.state.pile[0][2]).toBe(1); // the old coin, as a Gold coin
     expect(g.buyDie(1)).toBe(true);
     expect(g.state.pile[1][0]).toBe(1);
   });
@@ -69,13 +74,13 @@ describe('buying and the shelf', () => {
     expect(g.buyDie(0)).toBe(false);
   });
 
-  it('only pays shelf income once the shelf helper is hired', () => {
+  it('the Roller rolls the table on their own once hired', () => {
     const g = new Game(newState(), high);
-    g.state.handTier = 1;
     g.tick(5);
     expect(g.state.pips).toBe(0);
-    g.state.pips = BAL.shelfHelperCost[0];
-    expect(g.hireShelfHelper(0)).toBe(true);
+    g.state.pips = HELPERS[0].hire;
+    g.state.totalPips = 50;
+    expect(g.hireHelper('roller')).toBe(true);
     g.tick(0.1);
     expect(g.state.pips).toBeCloseTo(1);
   });
@@ -95,16 +100,41 @@ describe('merging', () => {
     g.state.pile[0][2] = DICE[0].mergeNeed;
     expect(g.mergeUp(0)).toBe(true);
     expect(g.state.handTier).toBe(1);
-    expect(g.state.pile[0][2]).toBe(0);
+    expect(g.state.pile[0][2]).toBe(1); // two used up, and the old hand coin joined the pile
   });
 
-  it('merge all turns eight Rough coins into one d4', () => {
+  it('merge all turns eight Copper coins into a d4, which then merges into the hand die', () => {
     const g = new Game(newState(), high);
     g.state.handTier = 1;
+    g.state.handGrade = 0;
     g.state.pile[0][0] = 8;
-    expect(g.mergeAll()).toBe(7);
+    expect(g.mergeAll()).toBe(8);
     expect(g.state.pile[0]).toEqual([0, 0, 0]);
-    expect(g.state.pile[1][0]).toBe(1);
+    expect(g.state.pile[1][0]).toBe(0);
+    expect(g.state.handGrade).toBe(1);
+  });
+
+  it('the hand die climbs grades and then die types by merging with pile dice', () => {
+    const g = new Game(newState(), high);
+    g.state.handTier = 1;
+    g.state.handGrade = 0;
+    g.state.pile[1] = [1, 1, 1];
+    expect(g.mergeHand()).toBe(true);
+    expect(g.state.handGrade).toBe(1);
+    expect(g.mergeHand()).toBe(true);
+    expect(g.state.handGrade).toBe(2);
+    expect(g.mergeHand()).toBe(true);
+    expect(g.state.handTier).toBe(2);
+    expect(g.state.handGrade).toBe(0);
+    expect(g.state.pile[1]).toEqual([0, 0, 0]);
+    expect(g.mergeHand()).toBe(false);
+  });
+
+  it('the main coin merges with a Gold coin into a d4', () => {
+    const g = new Game(newState(), high);
+    g.state.pile[0][2] = 1;
+    expect(g.mergeHand()).toBe(true);
+    expect(g.state.handTier).toBe(1);
   });
 
   it('a merge is worth about 1.5 times what went into it', () => {
@@ -121,7 +151,7 @@ describe('offline progress', () => {
   it('earns helper income for the time away, up to the cap', () => {
     const now = 1_000_000_000;
     const g = new Game(newState(now), high);
-    g.state.tableRoller = true;
+    g.state.helpers.roller = 1;
     const perSec = g.incomePerSecond();
     expect(perSec).toBeCloseTo(0.5);
     const hour = g.applyOffline(now + 3600_000)!;
@@ -140,7 +170,45 @@ describe('offline progress', () => {
   });
 });
 
+describe('combos', () => {
+  it('scores pairs, triples, straights and full houses on dice, not coins', () => {
+    expect(scoreCombos([{ tier: 0, face: 1 }, { tier: 0, face: 1 }]).mult).toBe(1);
+    const pair = scoreCombos([{ tier: 2, face: 3 }, { tier: 2, face: 3 }]);
+    expect(pair.parts.map((p) => p.name)).toEqual(['Pair']);
+    expect(pair.mult).toBeCloseTo(softCap(0.05));
+    const straight = scoreCombos([2, 3, 4, 5].map((face) => ({ tier: 2, face })));
+    expect(straight.parts[0].name).toBe('Straight of 4');
+    expect(straight.mult).toBeCloseTo(softCap(0.4));
+    const full = scoreCombos([2, 2, 2, 5, 5].map((face) => ({ tier: 2, face })));
+    expect(full.parts.map((p) => p.name)).toEqual(['Pair', 'Triple', 'Full house']);
+  });
+});
+
+describe('recast', () => {
+  it('needs a d8, gives Embers, and keeps perks', () => {
+    const g = new Game(newState(), high);
+    expect(g.canRecast()).toBe(false);
+    g.state.handTier = 3;
+    g.state.runPips = 1e9;
+    g.state.perks.friends = 1;
+    expect(g.embersPreview()).toBe(1 + 5);
+    expect(g.recast()).toBe(6);
+    expect(g.state.handTier).toBe(0);
+    expect(g.state.embers).toBe(6);
+    expect(g.state.helpers.roller).toBe(1);
+    expect(g.globalMult()).toBeCloseTo(1 + 6 * 0.02);
+  });
+});
+
 describe('saves and formatting', () => {
+  it('moves shelf dice from old saves into the pile', () => {
+    const s = normalize({ version: 1, handTier: 2, tableRoller: true, pile: [[1, 0, 0], [0, 0, 0], [0, 0, 0]] });
+    expect(s.pile[0][2]).toBe(1);
+    expect(s.pile[1][0]).toBe(1);
+    expect(s.pile[0][0]).toBe(1);
+    expect(s.helpers.roller).toBe(1);
+  });
+
   it('round-trips through export and import', () => {
     const g = new Game(newState(), high);
     g.state.pips = 1234;

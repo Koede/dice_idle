@@ -154,3 +154,22 @@ select {
     height: auto;
   }
 }
+
+/* Helpers */
+.helper { display: grid; grid-template-columns: 56px 1fr; gap: 8px; align-items: center; margin: 8px 0; padding: 6px; border: 1px solid var(--panel-edge); border-radius: 10px; background: rgba(0, 0, 0, 0.12); }
+.helper img { width: 56px; height: 70px; object-fit: contain; }
+.helper .who { font-size: 14px; }
+.helper .who b { color: var(--accent); }
+.helper .flavor { color: var(--muted); font-size: 12px; font-style: italic; margin: 2px 0; }
+.helper .effect { font-size: 12px; margin-bottom: 4px; }
+.helper button.wide { margin: 2px 0 0; }
+.helper.locked { opacity: 0.5; }
+
+/* Combos and currencies */
+.popup.combo { font-size: 18px; color: #9fe0ff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); white-space: nowrap; }
+.popup.lucky { font-size: 16px; color: #8fd18a; }
+.cur { margin-left: 14px; font-size: 15px; }
+.cur.tokens { color: #9fe0ff; }
+.cur.embers { color: #ff9a5a; }
+.recast { border: 1px solid #ff9a5a55; border-radius: 10px; padding: 8px; background: rgba(255, 120, 60, 0.07); }
+.handrow { border: 1px solid var(--accent); border-radius: 8px; padding: 4px 6px; }

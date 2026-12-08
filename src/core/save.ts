@@ -1,29 +1,60 @@
-import { DICE, GRADES } from './data';
-import { newState, type GameState } from './game';
+import { DICE, HELPERS, PERKS, TOKEN_UPGRADES, UPGRADES, gradesFor } from './data';
+import { newState, startGrade, type GameState } from './game';
 
 const KEY = 'idle-die-save-v1';
+
+type OldState = {
+  pile?: number[][];
+  bought?: number[];
+  shelfHelpers?: boolean[];
+  tableRoller?: boolean;
+  speedLvl?: number[];
+  multLvl?: number;
+};
 
 /** Fills in anything missing so older or hand-edited saves still load. */
 export function normalize(raw: unknown): GameState {
   const base = newState();
   if (!raw || typeof raw !== 'object') return base;
-  const r = raw as Partial<GameState>;
+  const r = raw as Partial<GameState> & OldState;
   const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : d);
+  const int = (v: unknown, d = 0) => Math.floor(num(v, d));
   const s: GameState = {
     ...base,
     pips: num(r.pips, 0),
     totalPips: num(r.totalPips, 0),
-    handTier: Math.min(Math.floor(num(r.handTier, 0)), DICE.length - 1),
-    tableRoller: r.tableRoller === true,
-    multLvl: Math.floor(num(r.multLvl, 0)),
-    rolls: Math.floor(num(r.rolls, 0)),
+    runPips: num(r.runPips, num(r.totalPips, 0)),
+    tokens: num(r.tokens, 0),
+    embers: int(r.embers),
+    totalEmbers: int(r.totalEmbers),
+    recasts: int(r.recasts),
+    handTier: Math.min(int(r.handTier), DICE.length - 1),
+    autoMerge: r.autoMerge === true,
+    comboAvg: Math.max(1, num(r.comboAvg, 1)),
+    bestCombo: Math.max(1, num(r.bestCombo, 1)),
+    lowStreak: int(r.lowStreak),
+    rolls: int(r.rolls),
     lastSeen: num(r.lastSeen, base.lastSeen),
     settings: { ...base.settings, ...(r.settings ?? {}) },
   };
-  s.pile = DICE.map((_, t) => GRADES.map((_, g) => Math.floor(num(r.pile?.[t]?.[g], 0))));
-  s.bought = DICE.map((_, t) => Math.floor(num(r.bought?.[t], 0)));
-  s.speedLvl = DICE.map((_, t) => Math.floor(num(r.speedLvl?.[t], 0)));
-  s.shelfHelpers = DICE.map((_, t) => r.shelfHelpers?.[t] === true);
+  s.handGrade = Math.min(int(r.handGrade, startGrade(s.handTier)), gradesFor(s.handTier).length - 1);
+  s.pile = DICE.map((_, t) => gradesFor(t).map((_, g) => int(r.pile?.[t]?.[g])));
+  s.bought = DICE.map((_, t) => int(r.bought?.[t]));
+  const levels = <K extends string>(src: unknown, defs: readonly { id: K; max: number }[]) =>
+    Object.fromEntries(defs.map((d) => [d.id, Math.min(d.max, int((src as Record<string, unknown> | undefined)?.[d.id]))])) as Record<K, number>;
+  s.upgrades = levels(r.upgrades, UPGRADES);
+  s.helpers = levels(r.helpers, HELPERS);
+  s.tokenUps = levels(r.tokenUps, TOKEN_UPGRADES);
+  s.perks = levels(r.perks, PERKS);
+
+  // Saves from before version 2 had a side shelf: its dice join the pile.
+  if (!r.version || r.version < 2) {
+    for (let t = 0; t < s.handTier; t++) s.pile[t][startGrade(t)]++;
+    if (r.tableRoller) s.helpers.roller = Math.max(1, s.helpers.roller);
+    s.upgrades.speed = Math.min(25, Math.max(0, ...(r.speedLvl ?? [0]).map((v) => int(v))));
+    s.upgrades.mult = Math.min(200, int(r.multLvl));
+  }
+
   if (!['suffix', 'sci', 'full'].includes(s.settings.numberFormat)) s.settings.numberFormat = 'suffix';
   s.settings.muted = s.settings.muted === true;
   s.settings.physics = s.settings.physics === true;

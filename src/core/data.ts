@@ -22,7 +22,11 @@ export interface DieDef {
   grades?: GradeDef[];
 }
 
-/** Prototype (M0) covers the first three steps of the ladder. */
+function range(from: number, to: number): number[] {
+  return Array.from({ length: to - from + 1 }, (_, i) => from + i);
+}
+
+/** The whole classic ladder, coin to d100. */
 export const DICE: DieDef[] = [
   {
     id: 'coin',
@@ -32,6 +36,7 @@ export const DICE: DieDef[] = [
     rollTime: 1.0,
     handPrice: 0,
     basePrice: 2,
+    priceGrowth: 1.2,
     mergeNeed: 2,
     // Bought coins are small change. Merge them up into higher denominations;
     // a Gold coin pays the same as your main coin.
@@ -41,8 +46,14 @@ export const DICE: DieDef[] = [
       { name: 'Gold', mult: 1 },
     ],
   },
-  { id: 'd4', name: 'd4', faces: [1, 2, 3, 4], tierMult: 6, rollTime: 1.2, handPrice: 100, basePrice: 100, mergeNeed: 2 },
-  { id: 'd6', name: 'd6', faces: [1, 2, 3, 4, 5, 6], tierMult: 116, rollTime: 1.5, handPrice: 6000, basePrice: 6000, mergeNeed: 2 },
+  { id: 'd4', name: 'd4', faces: [1, 2, 3, 4], tierMult: 6, rollTime: 1.2, handPrice: 100, basePrice: 400, priceGrowth: 1.15, mergeNeed: 2 },
+  { id: 'd6', name: 'd6', faces: [1, 2, 3, 4, 5, 6], tierMult: 116, rollTime: 1.5, handPrice: 2e5, basePrice: 4e4, priceGrowth: 1.18, mergeNeed: 2 },
+  { id: 'd8', name: 'd8', faces: range(1, 8), tierMult: 2500, rollTime: 1.8, handPrice: 5e7, basePrice: 1e7, priceGrowth: 1.22, mergeNeed: 3 },
+  // The d10 is numbered 0 to 9, like a percentile die.
+  { id: 'd10', name: 'd10', faces: range(0, 9), tierMult: 110e3, rollTime: 2.0, handPrice: 2e10, basePrice: 4e9, priceGrowth: 1.26, mergeNeed: 3 },
+  { id: 'd12', name: 'd12', faces: range(1, 12), tierMult: 3.1e6, rollTime: 2.2, handPrice: 5e12, basePrice: 8e11, priceGrowth: 1.3, mergeNeed: 3 },
+  { id: 'd20', name: 'd20', faces: range(1, 20), tierMult: 78e6, rollTime: 2.8, handPrice: 2e15, basePrice: 4e14, priceGrowth: 1.35, mergeNeed: 4 },
+  { id: 'd100', name: 'd100', faces: range(1, 100), tierMult: 880e6, rollTime: 3.5, handPrice: 1e18, basePrice: 2e17, priceGrowth: 1.4, mergeNeed: 4 },
 ];
 
 export interface GradeDef {
@@ -60,24 +71,13 @@ export const GRADES: GradeDef[] = [
 export const BAL = {
   /** Each extra die of a type bought directly costs this much more. */
   priceGrowth: 1.12,
-  /** Manual rolls pay this much more on the hand die. */
+  /** Each pile die of any type bought makes other types' pile dice this much dearer. */
+  pileGrowth: 1.1,
+  /** Rolls you make yourself pay this much more on the hand die (Firm grip adds to it). */
   manualBonus: 1.25,
   /** Dice of the same grade needed for one die of the next grade. */
   gradeMergeNeed: 2,
-  /** Each speed level multiplies that die type's roll time by this. */
-  speedStep: 0.9,
-  speedMaxLevel: 15,
-  speedBaseCost: [10, 150, 3000],
-  speedCostGrowth: 1.6,
-  /** Each multiplier level adds this much to the global payout multiplier. */
-  multStep: 0.25,
-  multBaseCost: 20,
-  multCostGrowth: 1.7,
-  /** Cost to hire the helper who rolls a retired die on the shelf. */
-  shelfHelperCost: [40, 1000, 25000],
-  /** Cost to hire the helper who rolls the table (hand die and pile). */
-  tableRollerCost: 600,
-  /** Offline earnings stop accumulating after this many hours. */
+  /** Offline earnings stop accumulating after this many hours (Banker and perks add to it). */
   offlineCapHours: 8,
   /** Offline time shorter than this is ignored. */
   offlineMinSeconds: 30,
@@ -85,14 +85,111 @@ export const BAL = {
   maxSimulatedDice: 5000,
   /** How many pile dice are drawn in 3D. To be set from the stress test. */
   maxVisiblePileDice: 40,
+  /** A lucky roll pays this many times its face. */
+  luckyMult: 3,
+  /** The table must reach this die in a run before a Recast is possible. */
+  recastTier: 3,
 };
+
+/** Pip upgrades. Cost = base x growth^level. */
+export interface UpgradeDef {
+  id: UpgradeId;
+  name: string;
+  text: string;
+  base: number;
+  growth: number;
+  max: number;
+  /** Shown once the hand die reaches this tier. */
+  unlockTier: number;
+}
+export type UpgradeId = 'speed' | 'mult' | 'grip' | 'lucky' | 'haggle' | 'polish';
+
+export const UPGRADES: UpgradeDef[] = [
+  { id: 'speed', name: 'Quicker table', text: 'The table rolls 10% faster', base: 10, growth: 3.2, max: 25, unlockTier: 0 },
+  { id: 'mult', name: 'Better payouts', text: 'Every die pays ×1.2', base: 20, growth: 3.5, max: 200, unlockTier: 0 },
+  { id: 'grip', name: 'Firm grip', text: 'Rolls you make yourself pay +50% more', base: 60, growth: 3, max: 20, unlockTier: 0 },
+  { id: 'lucky', name: 'Lucky streak', text: '+2% chance a die pays ×3', base: 1500, growth: 4, max: 15, unlockTier: 1 },
+  { id: 'polish', name: 'Polishing cloth', text: 'Polished and Flawless dice pay +25% more', base: 20e3, growth: 5, max: 20, unlockTier: 2 },
+  { id: 'haggle', name: 'Haggling', text: 'Dice in the shop cost 8% less', base: 50e3, growth: 6, max: 10, unlockTier: 2 },
+];
+
+/** Helpers are characters you hire. Each role arrives with the system it serves. */
+export type HelperId = 'roller' | 'banker' | 'charmer' | 'spotter' | 'smith';
+export interface HelperDef {
+  id: HelperId;
+  name: string;
+  role: string;
+  flavor: string;
+  /** What one level does. */
+  text: string;
+  hire: number;
+  growth: number;
+  max: number;
+  unlockTier: number;
+  /** Portrait colours: skin, outfit, hat or hair, accent. */
+  look: { skin: string; outfit: string; hat: string; accent: string; prop: 'dice' | 'bag' | 'clover' | 'glass' | 'hammer' };
+}
+
+export const HELPERS: HelperDef[] = [
+  {
+    id: 'roller', name: 'Pip', role: 'Roller', flavor: 'Insists heads is luckier. Never stops rolling.',
+    text: 'Rolls the table for you. Each level after the first: rolls 7% faster',
+    hire: 600, growth: 4, max: 10, unlockTier: 0,
+    look: { skin: '#f1c9a5', outfit: '#c8553d', hat: '#3b2a20', accent: '#f6e7c8', prop: 'dice' },
+  },
+  {
+    id: 'banker', name: 'Marlo', role: 'Banker', flavor: 'Counts every pip twice, just to be sure.',
+    text: 'All payouts +15% and +2 hours of offline earnings per level',
+    hire: 8000, growth: 6, max: 10, unlockTier: 2,
+    look: { skin: '#c68b62', outfit: '#2f5d50', hat: '#1d1d1d', accent: '#e2b23c', prop: 'bag' },
+  },
+  {
+    id: 'charmer', name: 'Wren', role: 'Luck-charmer', flavor: 'Hums to the dice. They seem to like it.',
+    text: 'Per level: 4% chance to reroll a low face, +1% lucky chance',
+    hire: 40e3, growth: 5, max: 15, unlockTier: 2,
+    look: { skin: '#f3d6c1', outfit: '#6b4a9a', hat: '#d9a441', accent: '#8fd18a', prop: 'clover' },
+  },
+  {
+    id: 'spotter', name: 'Tobble', role: 'Combo-spotter', flavor: 'Sees patterns in everything, even the soup.',
+    text: 'Combo bonuses +20% and Tokens +25% per level',
+    hire: 400e3, growth: 6, max: 10, unlockTier: 3,
+    look: { skin: '#e0b48f', outfit: '#3d6fa0', hat: '#8a5a33', accent: '#f0e0a0', prop: 'glass' },
+  },
+  {
+    id: 'smith', name: 'Old Marrow', role: 'Smith', flavor: 'Only trusts bone dice. Merges anything.',
+    text: 'Unlocks auto-merge. Per level: 5% chance a merge refunds one die',
+    hire: 20e6, growth: 6, max: 10, unlockTier: 4,
+    look: { skin: '#d9a07a', outfit: '#5a4a3a', hat: '#b9b9b9', accent: '#e07a3a', prop: 'hammer' },
+  },
+];
+
+/** Token upgrades: Tokens come from combos. */
+export type TokenUpgradeId = 'eyes' | 'bias' | 'pity';
+export const TOKEN_UPGRADES: { id: TokenUpgradeId; name: string; text: string; base: number; growth: number; max: number }[] = [
+  { id: 'eyes', name: 'Sharp eyes', text: 'Combo bonuses +10%', base: 10, growth: 2.5, max: 20 },
+  { id: 'bias', name: 'Loaded table', text: '+4% chance a die rolls twice and keeps the higher', base: 25, growth: 3, max: 12 },
+  { id: 'pity', name: 'Pity', text: 'After 3 low hand rolls in a row, the next one lands on the top face', base: 150, growth: 1, max: 1 },
+];
+
+/** Ember perks: bought with Embers from a Recast, kept forever. */
+export type PerkId = 'kindling' | 'friends' | 'start' | 'coals' | 'nimble';
+export const PERKS: { id: PerkId; name: string; text: string; base: number; growth: number; max: number }[] = [
+  { id: 'kindling', name: 'Kindling', text: 'Every die pays ×1.5', base: 2, growth: 2, max: 40 },
+  { id: 'friends', name: 'Old friends', text: 'Start each run with Pip the Roller hired', base: 5, growth: 1, max: 1 },
+  { id: 'start', name: 'Head start', text: 'Start each run with a better die in hand', base: 10, growth: 5, max: 3 },
+  { id: 'coals', name: 'Warm coals', text: '+4 hours of offline earnings', base: 3, growth: 2, max: 4 },
+  { id: 'nimble', name: 'Nimble fingers', text: 'The table rolls 8% faster', base: 4, growth: 2.5, max: 5 },
+];
+
+/** Every Ember ever earned adds this much to all payouts, even after it is spent. */
+export const EMBER_BONUS = 0.02;
 
 /** Grades for a die type in the pile: its own list if it has one, else the shared grades. */
 export function gradesFor(tier: number): GradeDef[] {
   return DICE[tier].grades ?? GRADES;
 }
 
-/** Grade multiplier. Grade -1 is the hand or shelf die, which always pays full value. */
+/** Grade multiplier. Grade -1 means full value (Rough, or Gold for coins). */
 export function gradeMult(tier: number, grade: number): number {
   return grade < 0 ? 1 : gradesFor(tier)[grade].mult;
 }

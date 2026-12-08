@@ -1,6 +1,7 @@
-import { BAL, DICE, GRADES, gradeName } from '../core/data';
+import { BAL, DICE, HELPERS, PERKS, TOKEN_UPGRADES, UPGRADES, gradeName, gradesFor } from '../core/data';
 import { formatNumber } from '../core/format';
-import type { Game } from '../core/game';
+import { topGrade, type Game } from '../core/game';
+import { portraitUrl } from '../render/portraits';
 
 // Side panels are plain HTML. Sections appear only once they are useful,
 // so the player learns by doing (design doc, section 21).
@@ -11,10 +12,13 @@ export interface UiExtras {
   stressCount: number;
 }
 
-function buyButton(act: string, arg: number | string, label: string, cost: number, pips: number, fmt: (n: number) => string): string {
-  const disabled = pips < cost ? 'disabled' : '';
-  return `<button class="wide" data-act="${act}" data-arg="${arg}" ${disabled}><span>${label}</span><span class="cost">${fmt(cost)}</span></button>`;
+function buyButton(act: string, arg: number | string, label: string, cost: number, have: number, fmt: (n: number) => string, unit = ''): string {
+  const disabled = have < cost ? 'disabled' : '';
+  return `<button class="wide" data-act="${act}" data-arg="${arg}" ${disabled}><span>${label}</span><span class="cost">${fmt(cost)}${unit}</span></button>`;
 }
+
+const dieName = (tier: number, grade: number) =>
+  tier === 0 ? `${gradeName(0, grade)} coin` : `${gradeName(tier, grade)} ${DICE[tier].name}`;
 
 export function renderTopbar(game: Game): string {
   const s = game.state;
@@ -23,9 +27,11 @@ export function renderTopbar(game: Game): string {
   return `
     <span class="title">Idle Die</span>
     <span class="pips">${fmt(s.pips)} Pips</span>
+    ${s.tokens > 0 || Object.values(s.tokenUps).some((v) => v > 0) ? `<span class="cur tokens">${fmt(Math.floor(s.tokens))} Tokens</span>` : ''}
+    ${s.totalEmbers > 0 ? `<span class="cur embers">${fmt(s.embers)} Embers</span>` : ''}
     <span class="rate">${rate > 0 ? `${fmt(rate)} per second from helpers` : ''}</span>
     <span class="spacer"></span>
-    <span class="rate">Prototype M0</span>`;
+    <span class="rate">Prototype M1</span>`;
 }
 
 export function renderLeft(game: Game): string {
@@ -37,7 +43,7 @@ export function renderLeft(game: Game): string {
   const shop: string[] = [];
   const next = s.handTier + 1;
   if (next < DICE.length && (s.totalPips >= 8 || s.handTier > 0)) {
-    shop.push(buyButton('buy', next, `Buy a ${DICE[next].name} (new hand die)`, game.diePrice(next), s.pips, fmt));
+    shop.push(buyButton('buy', next, `Buy a ${DICE[next].name} for your hand`, game.diePrice(next), s.pips, fmt));
   }
   // Extra dice for the pile are available from the very first coins.
   const pileOpen = s.handTier > 0 || s.totalPips >= 3 || game.pileCount() > 0;
@@ -49,70 +55,127 @@ export function renderLeft(game: Game): string {
   }
   if (shop.length) {
     html += `<h2>Shop</h2>${shop.join('')}`;
-    if (pileOpen) html += `<p class="note">Every die you own rolls together with the one in your hand.</p>`;
+    if (pileOpen) html += `<p class="note">Every die you own rolls with the one in your hand. A new hand die sends your old one to the pile.</p>`;
   }
 
   // ----- Upgrades -----
   const ups: string[] = [];
-  if (s.totalPips >= 5 || s.speedLvl.some((l) => l > 0)) {
-    for (let t = 0; t <= s.handTier; t++) {
-      if (s.speedLvl[t] >= BAL.speedMaxLevel) {
-        ups.push(`<div class="hired">${DICE[t].name} speed: max</div>`);
-      } else {
-        ups.push(buyButton('speed', t, `Faster ${DICE[t].name} (lvl ${s.speedLvl[t]}, ${game.rollTime(t).toFixed(2)}s)`, game.speedCost(t), s.pips, fmt));
-      }
+  if (s.totalPips >= 5) {
+    for (const u of UPGRADES) {
+      const lvl = s.upgrades[u.id];
+      if (s.handTier < u.unlockTier && lvl === 0) continue;
+      if (u.id === 'mult' && s.totalPips < 12 && lvl === 0) continue;
+      const label = `${u.name} <span class="count">lvl ${lvl}</span><br><small>${u.text}</small>`;
+      ups.push(lvl >= u.max ? `<div class="hired">${u.name}: max</div>` : buyButton('upgrade', u.id, label, game.upgradeCost(u.id), s.pips, fmt));
     }
   }
-  if (s.totalPips >= 12 || s.multLvl > 0) {
-    ups.push(buyButton('mult', 0, `Payout ×${game.globalMult().toFixed(2)} → ×${(game.globalMult() + BAL.multStep).toFixed(2)}`, game.multCost(), s.pips, fmt));
+  if (ups.length) html += `<h2>Upgrades</h2><p class="note">Table roll: ${game.rollTime().toFixed(2)}s · payouts ×${fmt(game.globalMult())}</p>${ups.join('')}`;
+
+  // ----- Token shop -----
+  if (s.tokens > 0 || Object.values(s.tokenUps).some((v) => v > 0)) {
+    html += `<h2>Token shop</h2><p class="note">Combos earn Tokens. Average combo bonus lately: ×${s.comboAvg.toFixed(2)}.</p>`;
+    for (const u of TOKEN_UPGRADES) {
+      const lvl = s.tokenUps[u.id];
+      const label = `${u.name} <span class="count">lvl ${lvl}</span><br><small>${u.text}</small>`;
+      html += lvl >= u.max ? `<div class="hired">${u.name}: max</div>` : buyButton('token', u.id, label, game.tokenCost(u.id), s.tokens, fmt, ' T');
+    }
   }
-  if (ups.length) html += `<h2>Upgrades</h2>${ups.join('')}`;
 
   if (!html) html = `<p class="note">Flip the coin to earn Pips. New things will appear here as you go.</p>`;
+  return html;
+}
+
+function helpersHtml(game: Game, fmt: (n: number) => string): string {
+  const s = game.state;
+  let html = '';
+  for (const h of HELPERS) {
+    if (!game.helperVisible(h.id)) continue;
+    const lvl = s.helpers[h.id];
+    const action =
+      lvl >= h.max
+        ? `<div class="hired">Fully trained</div>`
+        : buyButton('helper', h.id, lvl === 0 ? `Hire ${h.name}` : `Train ${h.name} (lvl ${lvl} → ${lvl + 1})`, game.helperCost(h.id), s.pips, fmt);
+    html += `<div class="helper">
+      <img src="${portraitUrl(h)}" alt="${h.name} the ${h.role}">
+      <div><div class="who"><b>${h.name}</b> the ${h.role}${lvl ? ` · lvl ${lvl}` : ''}</div>
+      <div class="flavor">${h.flavor}</div>
+      <div class="effect">${h.text}</div>${action}</div></div>`;
+  }
+  const next = HELPERS.find((h) => !game.helperVisible(h.id));
+  if (next) html += `<p class="note">Someone new turns up when you reach a ${DICE[next.unlockTier].name}.</p>`;
+  return html ? `<h2>Helpers</h2>${html}` : '';
+}
+
+function mergingHtml(game: Game): string {
+  const s = game.state;
+  if (game.pileCount() === 0 && s.handTier === 0) return '';
+  let html = `<h2>Merging</h2>`;
+  // The hand die first: it merges with pile dice of the same type.
+  const need = game.handMergeNeed();
+  const target = need.up
+    ? s.handTier < DICE.length - 1
+      ? `a ${DICE[s.handTier + 1].name} in hand`
+      : ''
+    : gradeName(s.handTier, s.handGrade + 1);
+  const handLabel = `In hand: ${dieName(s.handTier, s.handGrade)}`;
+  html += `<div class="row handrow"><span>${handLabel}</span>${
+    target
+      ? `<button class="small" data-act="mergeHand" ${game.canMergeHand() ? '' : 'disabled'}>+${need.count} ${dieName(s.handTier, need.grade)} → ${target}</button>`
+      : ''
+  }</div>`;
+  for (let t = DICE.length - 1; t >= 0; t--) {
+    const counts = s.pile[t];
+    if (counts.every((c) => c === 0)) continue;
+    for (let g = 0; g < gradesFor(t).length; g++) {
+      if (counts[g] === 0) continue;
+      let button = '';
+      if (g < topGrade(t)) {
+        button = `<button class="small" data-act="mergeGrade" data-arg="${t}:${g}" ${game.canMergeGrade(t, g) ? '' : 'disabled'}>${BAL.gradeMergeNeed} → 1 ${gradeName(t, g + 1)}</button>`;
+      } else if (t < DICE.length - 1) {
+        button = `<button class="small" data-act="mergeUp" data-arg="${t}" ${game.canMergeUp(t) ? '' : 'disabled'}>${DICE[t].mergeNeed} → 1 ${DICE[t + 1].name}</button>`;
+      }
+      html += `<div class="row"><span>${dieName(t, g)} <span class="count">× ${counts[g]}</span></span>${button}</div>`;
+    }
+  }
+  html += `<button class="wide" data-act="mergeAll"><span>Merge everything possible</span></button>`;
+  if (s.helpers.smith > 0) {
+    html += `<div class="row"><span>Auto-merge (Old Marrow)</span><button class="small" data-act="autoMerge">${s.autoMerge ? 'On' : 'Off'}</button></div>`;
+  }
+  const total = game.pileCount();
+  if (total > BAL.maxVisiblePileDice) {
+    html += `<p class="note">${total} dice in the pile. The ${BAL.maxVisiblePileDice} best are shown; all of them roll.</p>`;
+  }
+  return html;
+}
+
+function recastHtml(game: Game, fmt: (n: number) => string): string {
+  const s = game.state;
+  let html = '';
+  if (game.canRecast() || s.totalEmbers > 0) {
+    const preview = game.embersPreview();
+    html += `<h2>Recast</h2><div class="recast">
+      <p class="note">Melt everything down and start again from the coin. You keep Embers and their perks. Every Ember you ever earn also adds ${Math.round(2)}% to all payouts.</p>
+      ${
+        game.canRecast()
+          ? `<button class="wide" data-act="recast"><span>Recast now</span><span class="cost">+${fmt(preview)} Embers</span></button>`
+          : `<p class="note">Reach a ${DICE[BAL.recastTier].name} to Recast.</p>`
+      }</div>`;
+  }
+  if (s.totalEmbers > 0) {
+    html += `<h2>Ember perks</h2>`;
+    for (const p of PERKS) {
+      const lvl = s.perks[p.id];
+      const label = `${p.name} <span class="count">lvl ${lvl}</span><br><small>${p.text}</small>`;
+      html += lvl >= p.max ? `<div class="hired">${p.name}: max</div>` : buyButton('perk', p.id, label, game.perkCost(p.id), s.embers, fmt, ' E');
+    }
+  }
   return html;
 }
 
 export function renderRight(game: Game, extras: UiExtras): string {
   const s = game.state;
   const fmt = (n: number) => formatNumber(n, s.settings.numberFormat);
-  let html = '';
-
-  // ----- Helpers -----
-  if (s.handTier > 0) {
-    html += `<h2>Helpers</h2>`;
-    for (let t = 0; t < s.handTier; t++) {
-      html += s.shelfHelpers[t]
-        ? `<div class="hired">✓ Someone is rolling the ${DICE[t].name} on the shelf</div>`
-        : buyButton('hireShelf', t, `Hire someone to roll the ${DICE[t].name} on the shelf`, BAL.shelfHelperCost[t], s.pips, fmt);
-    }
-    html += s.tableRoller
-      ? `<div class="hired">✓ A roller is working the table</div>`
-      : buyButton('hireTable', 0, 'Hire a roller for the table', BAL.tableRollerCost, s.pips, fmt);
-  }
-
-  // ----- Merging -----
-  if (game.pileCount() > 0) {
-    html += `<h2>Merging</h2>`;
-    for (let t = DICE.length - 1; t >= 0; t--) {
-      const counts = s.pile[t];
-      if (counts.every((c) => c === 0)) continue;
-      for (let g = 0; g < GRADES.length; g++) {
-        if (counts[g] === 0) continue;
-        let button = '';
-        if (g < GRADES.length - 1) {
-          button = `<button class="small" data-act="mergeGrade" data-arg="${t}:${g}" ${game.canMergeGrade(t, g) ? '' : 'disabled'}>${BAL.gradeMergeNeed} → 1 ${gradeName(t, g + 1)}</button>`;
-        } else if (t < DICE.length - 1) {
-          button = `<button class="small" data-act="mergeUp" data-arg="${t}" ${game.canMergeUp(t) ? '' : 'disabled'}>${DICE[t].mergeNeed} → 1 ${DICE[t + 1].name}</button>`;
-        }
-        html += `<div class="row"><span>${gradeName(t, g)} ${DICE[t].name} <span class="count">× ${counts[g]}</span></span>${button}</div>`;
-      }
-    }
-    html += `<button class="wide" data-act="mergeAll"><span>Merge everything possible</span></button>`;
-    const total = game.pileCount();
-    if (total > BAL.maxVisiblePileDice) {
-      html += `<p class="note">${total} dice in the pile. The ${BAL.maxVisiblePileDice} best are shown; all of them roll.</p>`;
-    }
-  }
+  let html = helpersHtml(game, fmt) + mergingHtml(game) + recastHtml(game, fmt);
 
   // ----- Settings and tools -----
   html += `<h2>Settings</h2>
@@ -145,11 +208,12 @@ export function hintText(game: Game): string {
     if (s.rolls < 3) return 'Click the table to flip your coin. Heads pays 1, tails pays 0.';
     if (s.pips >= game.diePrice(1)) return 'You can afford a d4. Look in the shop.';
     if (game.pileCount() === 0 && s.pips >= game.diePrice(0)) return 'You can buy copper coins. They all flip together.';
-    if (game.canMergeGrade(0, 0)) return '2 Copper make a Silver, 2 Silver make a Gold, and 2 Gold make a d4.';
+    if (game.canMergeGrade(0, 0)) return '2 Copper make a Silver, 2 Silver make a Gold, and a Gold merges your coin into a d4.';
     return '';
   }
-  if (!s.shelfHelpers[0]) return 'Your coin is resting on the shelf. Hire someone to flip it.';
-  if (game.pileCount() === 0) return 'Buy dice for the pile. They all roll with your hand die.';
-  if (!s.tableRoller && s.rolls < 400) return 'Click to roll, or hire a roller for the table';
+  if (!s.helpers.roller) return 'Hire Pip the Roller to roll the table for you.';
+  if (game.canMergeHand()) return 'Your hand die can merge with a pile die. Look under Merging.';
+  if (s.handTier >= 1 && s.tokens === 0 && s.rolls < 200) return 'Matching faces make combos. Combos pay more and earn Tokens.';
+  if (game.canRecast() && s.recasts === 0) return 'You can Recast now. It starts over with permanent Embers.';
   return '';
 }
