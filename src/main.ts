@@ -1,0 +1,207 @@
+import { chime, clack, setMuted } from './audio';
+import { formatDuration, formatNumber, type NumberFormat } from './core/format';
+import { Game, newState } from './core/game';
+import { clearSave, exportSave, importSave, loadGame, saveGame } from './core/save';
+import { TableScene } from './render/scene';
+import { hintText, renderLeft, renderRight, renderTopbar } from './ui/panels';
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+const game = new Game(loadGame() ?? newState());
+setMuted(game.state.settings.muted);
+
+const stage = $('stage');
+const scene = new TableScene($<HTMLCanvasElement>('scene'), game);
+const popups = $('popups');
+const modal = $('modal');
+const fmt = (n: number) => formatNumber(n, game.state.settings.numberFormat);
+
+// ---------- roll feedback ----------
+
+game.onRoll = (e) => scene.showRoll(e);
+
+scene.onLand = ({ position, payout, big }) => {
+  clack(big ? 0.3 : 0.12);
+  if (popups.childElementCount > 40) return;
+  const p = scene.project(position);
+  const el = document.createElement('div');
+  el.className = big ? 'popup big' : 'popup';
+  el.textContent = `+${fmt(payout)}`;
+  el.style.left = `${p.x}px`;
+  el.style.top = `${p.y}px`;
+  popups.appendChild(el);
+  el.addEventListener('animationend', () => el.remove());
+};
+
+// ---------- modal ----------
+
+function showModal(html: string, onAction?: (action: string) => void): void {
+  modal.innerHTML = `<div class="card">${html}</div>`;
+  modal.hidden = false;
+  modal.onclick = (ev) => {
+    const action = (ev.target as HTMLElement).closest<HTMLElement>('[data-modal]')?.dataset.modal;
+    if (!action) return;
+    modal.hidden = true;
+    onAction?.(action);
+  };
+}
+
+function showOffline(): void {
+  const report = game.applyOffline();
+  if (!report) return;
+  showModal(
+    `<h3>While you were away</h3>
+     <p>Your helpers kept rolling for ${formatDuration(report.seconds)}${report.capped ? ' (the most they can cover)' : ''}.</p>
+     <p style="font-size:24px">+${fmt(report.earned)} Pips</p>
+     <div class="buttons"><button data-modal="ok">Lovely</button></div>`,
+  );
+}
+
+function replaceState(state: ReturnType<typeof newState>): void {
+  game.state = state;
+  game.tableCooldown = 0;
+  setMuted(state.settings.muted);
+  saveGame(game.state);
+}
+
+// ---------- input ----------
+
+function manualRoll(): void {
+  game.rollTable(true);
+}
+
+stage.addEventListener('click', manualRoll);
+window.addEventListener('keydown', (ev) => {
+  if (ev.code === 'Space' && !(ev.target instanceof HTMLTextAreaElement)) {
+    ev.preventDefault();
+    manualRoll();
+  }
+});
+
+function handleAction(act: string, arg: string): void {
+  let ok = true;
+  switch (act) {
+    case 'buy': ok = game.buyDie(Number(arg)); break;
+    case 'speed': ok = game.buySpeed(Number(arg)); break;
+    case 'mult': ok = game.buyMult(); break;
+    case 'hireShelf': ok = game.hireShelfHelper(Number(arg)); break;
+    case 'hireTable': ok = game.hireTableRoller(); break;
+    case 'mergeGrade': {
+      const [t, g] = arg.split(':').map(Number);
+      ok = game.mergeGrade(t, g);
+      break;
+    }
+    case 'mergeUp': ok = game.mergeUp(Number(arg)); break;
+    case 'mergeAll': ok = game.mergeAll() > 0; break;
+    case 'mute':
+      game.state.settings.muted = !game.state.settings.muted;
+      setMuted(game.state.settings.muted);
+      break;
+    case 'stress': scene.setStressDice(Number(arg)); return;
+    case 'export':
+      showModal(
+        `<h3>Export save</h3><p>Copy this text and keep it somewhere safe.</p>
+         <textarea readonly>${exportSave(game.state)}</textarea>
+         <div class="buttons"><button data-modal="ok">Done</button></div>`,
+      );
+      return;
+    case 'import':
+      showModal(
+        `<h3>Import save</h3><p>Paste a save text. It replaces your current game.</p>
+         <textarea id="import-text"></textarea>
+         <div class="buttons"><button data-modal="load">Load</button><button data-modal="cancel">Cancel</button></div>`,
+        (action) => {
+          if (action !== 'load') return;
+          const state = importSave($<HTMLTextAreaElement>('import-text').value);
+          if (state) replaceState(state);
+          else showModal(`<h3>That save could not be read</h3><div class="buttons"><button data-modal="ok">OK</button></div>`);
+        },
+      );
+      return;
+    case 'reset':
+      showModal(
+        `<h3>Start over?</h3><p>This erases your saved game.</p>
+         <div class="buttons"><button data-modal="reset">Erase and restart</button><button data-modal="cancel">Keep playing</button></div>`,
+        (action) => {
+          if (action !== 'reset') return;
+          clearSave();
+          replaceState(newState());
+        },
+      );
+      return;
+  }
+  if (ok && act !== 'mute') chime(act.startsWith('merge') ? 880 : act.startsWith('hire') ? 520 : 660);
+  drawUi(true);
+}
+
+for (const id of ['left', 'right']) {
+  const panel = $(id);
+  panel.addEventListener('click', (ev) => {
+    const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
+    if (el && !(el as HTMLButtonElement).disabled) handleAction(el.dataset.act!, el.dataset.arg ?? '');
+  });
+  panel.addEventListener('change', (ev) => {
+    const el = ev.target as HTMLSelectElement;
+    if (el.dataset.change === 'format') {
+      game.state.settings.numberFormat = el.value as NumberFormat;
+      drawUi(true);
+    }
+  });
+}
+
+// ---------- drawing the UI ----------
+
+const cache: Record<string, string> = {};
+function setHtml(id: string, html: string): void {
+  if (cache[id] === html) return;
+  cache[id] = html;
+  $(id).innerHTML = html;
+}
+
+let fps = 60;
+let lastUi = 0;
+function drawUi(force = false): void {
+  const now = performance.now();
+  if (!force && now - lastUi < 200) return;
+  lastUi = now;
+  setHtml('topbar', renderTopbar(game));
+  setHtml('left', renderLeft(game));
+  // Do not rebuild the right panel while its dropdown is open.
+  if (!(document.activeElement instanceof HTMLSelectElement)) {
+    setHtml('right', renderRight(game, { fps, stressCount: scene.stressCount() }));
+  }
+  setHtml('hint', hintText(game));
+}
+
+// ---------- main loop ----------
+
+let last = performance.now();
+function frame(now: number): void {
+  const elapsed = (now - last) / 1000;
+  last = now;
+  if (elapsed > 0) fps += (1 / elapsed - fps) * 0.05;
+  if (elapsed > 5) {
+    // The tab was hidden for a while: treat the gap as time away.
+    showOffline();
+  } else {
+    game.tick(Math.min(elapsed, 0.25));
+  }
+  const rollTime = game.rollTime(game.state.handTier);
+  $('cooldown-fill').style.width = `${(1 - game.tableCooldown / rollTime) * 100}%`;
+  scene.render();
+  drawUi();
+  requestAnimationFrame(frame);
+}
+
+showOffline();
+drawUi(true);
+requestAnimationFrame(frame);
+
+setInterval(() => saveGame(game.state), 10_000);
+window.addEventListener('beforeunload', () => saveGame(game.state));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) saveGame(game.state);
+});
+
+// Handy for poking at the game from the browser console.
+(window as unknown as { idleDie: unknown }).idleDie = { game, scene };

@@ -1,0 +1,204 @@
+import * as THREE from 'three';
+
+// Dice meshes. The game logic decides each result first; the mesh is then
+// animated so that the chosen face ends up on top.
+
+const GRADE_LOOK = [
+  { roughness: 0.85, metalness: 0.0, emissive: 0.0 }, // Rough: matte
+  { roughness: 0.35, metalness: 0.15, emissive: 0.0 }, // Polished: glossy
+  { roughness: 0.15, metalness: 0.3, emissive: 0.35 }, // Flawless: glowing
+];
+
+const TIER_COLORS = ['#e2b23c', '#d9774a', '#f3ead8'];
+const INK = ['#5b3b06', '#4a1c0a', '#3a2a1a'];
+
+const textureCache = new Map<string, THREE.CanvasTexture>();
+
+function faceTexture(label: string, bg: string, ink: string): THREE.CanvasTexture {
+  const key = `${label}|${bg}|${ink}`;
+  const cached = textureCache.get(key);
+  if (cached) return cached;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillStyle = ink;
+  ctx.font = 'bold 84px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, 64, 70);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+const geometryCache = new Map<number, THREE.BufferGeometry>();
+const materialCache = new Map<string, THREE.Material | THREE.Material[]>();
+
+function geometryFor(tier: number): THREE.BufferGeometry {
+  let g = geometryCache.get(tier);
+  if (g) return g;
+  if (tier === 0) g = new THREE.CylinderGeometry(0.5, 0.5, 0.12, 32);
+  else if (tier === 1) g = new THREE.TetrahedronGeometry(0.62);
+  else g = new THREE.BoxGeometry(0.8, 0.8, 0.8);
+  geometryCache.set(tier, g);
+  return g;
+}
+
+function standard(tier: number, grade: number, label?: string): THREE.MeshStandardMaterial {
+  const look = GRADE_LOOK[grade];
+  const color = TIER_COLORS[tier];
+  return new THREE.MeshStandardMaterial({
+    color: label ? '#ffffff' : color,
+    map: label ? faceTexture(label, color, INK[tier]) : null,
+    roughness: look.roughness,
+    metalness: tier === 0 ? Math.max(look.metalness, 0.5) : look.metalness,
+    emissive: new THREE.Color(color),
+    emissiveIntensity: look.emissive,
+    flatShading: tier === 1,
+  });
+}
+
+/** d6 material order is +x, -x, +y, -y, +z, -z. Opposite faces add up to 7. */
+const D6_FACES = [1, 6, 2, 5, 3, 4];
+const D6_NORMALS = [
+  new THREE.Vector3(1, 0, 0),
+  new THREE.Vector3(-1, 0, 0),
+  new THREE.Vector3(0, 1, 0),
+  new THREE.Vector3(0, -1, 0),
+  new THREE.Vector3(0, 0, 1),
+  new THREE.Vector3(0, 0, -1),
+];
+
+function materialFor(tier: number, grade: number): THREE.Material | THREE.Material[] {
+  const key = `${tier}:${grade}`;
+  let m = materialCache.get(key);
+  if (m) return m;
+  if (tier === 0) {
+    // Cylinder groups: side, top cap (Heads = 2), bottom cap (Tails = 1).
+    m = [standard(tier, grade), standard(tier, grade, '2'), standard(tier, grade, '1')];
+  } else if (tier === 2) {
+    m = D6_FACES.map((f) => standard(tier, grade, String(f)));
+  } else {
+    m = standard(tier, grade);
+  }
+  materialCache.set(key, m);
+  return m;
+}
+
+const UP = new THREE.Vector3(0, 1, 0);
+/** Corner directions of the tetrahedron; the corner for the rolled face points up. */
+const TETRA_CORNERS = [
+  new THREE.Vector3(1, 1, 1).normalize(),
+  new THREE.Vector3(-1, -1, 1).normalize(),
+  new THREE.Vector3(-1, 1, -1).normalize(),
+  new THREE.Vector3(1, -1, -1).normalize(),
+];
+
+/** The rotation that shows `face` on top (the d4 rests on a face with one corner up). */
+function restingRotation(tier: number, face: number): THREE.Quaternion {
+  const q = new THREE.Quaternion();
+  if (tier === 0) {
+    if (face === 1) q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
+  } else if (tier === 1) {
+    q.setFromUnitVectors(TETRA_CORNERS[(face - 1) % 4], UP);
+  } else {
+    q.setFromUnitVectors(D6_NORMALS[D6_FACES.indexOf(face)], UP);
+  }
+  const yaw = new THREE.Quaternion().setFromAxisAngle(UP, Math.random() * Math.PI * 2);
+  return yaw.multiply(q);
+}
+
+/** Height of the die's centre when it rests on the table. */
+function restHeight(tier: number, scale: number): number {
+  if (tier === 0) return 0.06 * scale;
+  if (tier === 1) return 0.62 * scale * (1 / 3);
+  return 0.4 * scale;
+}
+
+export class DieVisual {
+  readonly mesh: THREE.Mesh;
+  readonly tier: number;
+  readonly grade: number;
+  private home: THREE.Vector3;
+  private scale: number;
+  private animStart = 0;
+  private animDuration = 0;
+  private endQuat = new THREE.Quaternion();
+  private spinAxis = new THREE.Vector3(1, 0, 0);
+  private spins = 0;
+  private hop = 0;
+  /** Called once when the die lands. */
+  private onLand: (() => void) | null = null;
+
+  constructor(tier: number, grade: number, home: THREE.Vector3, scale = 1) {
+    this.tier = tier;
+    this.grade = grade;
+    this.scale = scale;
+    this.home = home.clone();
+    this.mesh = new THREE.Mesh(geometryFor(tier), materialFor(tier, grade));
+    this.mesh.castShadow = true;
+    this.mesh.receiveShadow = true;
+    this.mesh.scale.setScalar(scale);
+    this.mesh.quaternion.copy(restingRotation(tier, tier === 0 ? 2 : 1));
+    this.mesh.position.set(home.x, home.y + restHeight(tier, scale), home.z);
+  }
+
+  /** World position just above the die, for floating payout numbers. */
+  labelPosition(): THREE.Vector3 {
+    return new THREE.Vector3(this.home.x, this.home.y + restHeight(this.tier, this.scale) + 0.7 * this.scale, this.home.z);
+  }
+
+  roll(face: number, now: number, duration: number, onLand?: () => void): void {
+    this.animStart = now;
+    this.animDuration = Math.max(0.15, duration);
+    this.endQuat = restingRotation(this.tier, face);
+    this.spinAxis.set(Math.random() - 0.5, Math.random() * 0.4, Math.random() - 0.5).normalize();
+    this.spins = 1.5 + Math.random() * 1.5;
+    this.hop = (0.9 + Math.random() * 0.6) * this.scale;
+    this.onLand = onLand ?? null;
+  }
+
+  update(now: number): void {
+    if (this.animDuration === 0) return;
+    const t = Math.min(1, (now - this.animStart) / this.animDuration);
+    const ease = 1 - (1 - t) ** 3;
+    // Rotation: tumble around a random axis that unwinds onto the resting face.
+    const spin = new THREE.Quaternion().setFromAxisAngle(this.spinAxis, (1 - ease) * this.spins * Math.PI * 2);
+    this.mesh.quaternion.copy(this.endQuat).multiply(spin);
+    // Height: one big hop, then a small bounce.
+    const rest = this.home.y + restHeight(this.tier, this.scale);
+    const y = t < 0.7 ? Math.sin((t / 0.7) * Math.PI) * this.hop : Math.sin(((t - 0.7) / 0.3) * Math.PI) * this.hop * 0.18;
+    this.mesh.position.y = rest + y;
+    if (t >= 1) {
+      this.animDuration = 0;
+      const cb = this.onLand;
+      this.onLand = null;
+      cb?.();
+    }
+  }
+}
+
+/** A die that tumbles forever, used by the stress test. */
+export class StressDie {
+  readonly mesh: THREE.Mesh;
+  private phase = Math.random() * 10;
+  private axis = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+  private baseY = 0.4;
+
+  constructor(position: THREE.Vector3) {
+    this.mesh = new THREE.Mesh(geometryFor(2), materialFor(2, Math.floor(Math.random() * 3)));
+    this.mesh.castShadow = true;
+    this.mesh.position.copy(position);
+    this.mesh.scale.setScalar(0.55);
+    this.baseY = 0.4 * 0.55;
+  }
+
+  update(now: number): void {
+    const t = now + this.phase;
+    this.mesh.quaternion.setFromAxisAngle(this.axis, t * 4);
+    this.mesh.position.y = this.baseY + Math.abs(Math.sin(t * 3)) * 0.8;
+  }
+}
