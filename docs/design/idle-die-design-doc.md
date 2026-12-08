@@ -133,20 +133,18 @@ Each reset layer goes **deeper into dice**: craft, then mastery, then myth (Q49)
 
 | Tier | Die | Faces | Average face | Tier multiplier (T) | Expected value per Rough roll (avg × T) | Base roll time |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0 | Coin | Tails = 0, Heads = 1 | 0.5 | 1 | 0.5 (Gold, your main coin) | 1.0 s |
-| 1 | d4 | 1–4 | 2.5 | 1 | 2.5 | 1.2 s |
-| 2 | d6 | 1–6 | 3.5 | 20 | 70 | 1.5 s |
-| 3 | d8 | 1–8 | 4.5 | 420 | 1,890 | 1.8 s |
-| 4 | d10 | 0–9 (like percentile dice) | 4.5 | 17,500 | 78,750 | 2.0 s |
-| 5 | d12 | 1–12 | 6.5 | 500,000 | 3,250,000 | 2.2 s |
-| 6 | d20 | 1–20 | 10.5 | 12,600,000 | 132,300,000 | 2.8 s |
-| 7 | d100 | 1–100 | 50.5 | 142,000,000 | 7,171,000,000 | 3.5 s |
+| 0 | Coin | Tails = 0, Heads = 1 | 0.5 | 1 | 0.5 | 1.0 s |
+| 1 | d4 | 1–4 | 2.5 | 6 | 15.0 | 1.2 s |
+| 2 | d6 | 1–6 | 3.5 | 116 | 406 | 1.5 s |
+| 3 | d8 | 1–8 | 4.5 | 2,500 | 11,250 | 1.8 s |
+| 4 | d10 | 0–9 (like percentile dice) | 4.5 | 110,000 | 495,000 | 2.0 s |
+| 5 | d12 | 1–12 | 6.5 | 3,100,000 | 20,150,000 | 2.2 s |
+| 6 | d20 | 1–20 | 10.5 | 78,000,000 | 819,000,000 | 2.8 s |
+| 7 | d100 | 1–100 | 50.5 | 880,000,000 | 44,440,000,000 | 3.5 s |
 
 The expected values are for the **Rough** grade (see "Quality grades" below). Tier multipliers T were recomputed so that a merge up to the next die type always pays about **1.5×** what went into it, now that every type has three grades.
 
 **Coin note [Decided]:** the coin is **0/1**: tails pays 0 and heads pays 1. Half of all flips pay nothing, which makes the first d4 feel like a real step up. The whole ladder was rebalanced around this.
-
-**Slower ladder [Decided, after playing M0: "it's all scaling too fast"]:** tier multipliers were cut from 16× jumps to the minimum that still keeps every type merge at 1.5× or better (d4 T = 1, d6 T = 20, then about 20–40× per type). Prices were raised to match (see "Purchase prices" in section 15).
 
 **d10 note [Decided]:** the d10 uses faces 0–9, like real percentile dice. A 0 face pays nothing, which makes face editing (section 13) especially valuable on d10, and its tier multiplier is set so merging into it still beats 1.5×.
 
@@ -281,7 +279,7 @@ Forest chose a **separate side shelf** (decision after the first draft):
 - Shelf dice are one per tier, and each tier on the shelf is a **permanent fixture** that grows with its own helper upgrades. It is the cozy, slow, background income.
 - Shelf income is a **fraction of the pile's** by the mid game (a flat helper-boosted rate), so it matters early and fades into a nice trickle later. The Banker can raise it.
 - **[Decided]** The pile opens right at the start: you can **buy more coins before the d4**, as a first tier of its own. Extra coins flip together with the one in your hand, and they can be merged up through the coin denominations into a d4, so both paths up the ladder exist from the first minute.
-- **[Decided] Coin denominations.** Bought coins are **small change**: smaller coins whose heads pays only **0.1** (tails 0), before upgrades. For coins, the three grades are **denominations**: 2 **Copper** (0.1) make 1 **Silver** (0.3), 2 Silver make 1 **Gold** (1, the same as your main coin), and 2 Gold make a d4. Copper coins cost 2 Pips and get 30% pricier with each one bought. Lower denominations are drawn smaller on the table.
+- **[Decided] Coin denominations.** Bought coins are **small change**: smaller coins whose heads pays only **0.1** (tails 0), before upgrades. For coins, the three grades are **denominations**: 2 **Copper** (0.1) make 1 **Silver** (0.3), 2 Silver make 1 **Gold** (1, the same as your main coin), and 2 Gold make a d4. Copper coins cost 2 Pips and get 12% pricier with each one bought. Lower denominations are drawn smaller on the table.
 - There are no slots and no loadouts. You shape the pile by **buying** and **merging** only (Q36, Q37).
 
 ### Rendering many dice [Decided, Q15 and Q47]
@@ -304,13 +302,13 @@ Forest chose a **separate side shelf** (decision after the first draft):
 
 | Merge | Dice needed | Value in | Value out | Ratio | Direct buy price vs. merge |
 | --- | --- | --- | --- | --- | --- |
-| Coin → d4 | 2 Gold coins (= 8 Copper) | 1.0 | 2.5 | 2.50× | d4 costs 150 Pips in hand |
-| d4 → d6 | 2 Flawless d4 (= 8 Rough) | 45 | 70 | 1.56× | d6 costs 200,000 Pips in hand |
-| d6 → d8 | 2 Flawless d6 (= 8 Rough) | 1,260 | 1,890 | 1.50× | about 2–3× the merge cost |
-| d8 → d10 | 3 Flawless d8 (= 12 Rough) | 51,030 | 78,750 | 1.54× | about 2–3× the merge cost |
-| d10 → d12 | 3 Flawless d10 (= 12 Rough) | 2,126,250 | 3,250,000 | 1.53× | about 2–3× the merge cost |
-| d12 → d20 | 3 Flawless d12 (= 12 Rough) | 87,750,000 | 132,300,000 | 1.51× | about 2–3× the merge cost |
-| d20 → d100 | 4 Flawless d20 (= 16 Rough) | 4,762,800,000 | 7,171,000,000 | 1.51× | about 2–3× the merge cost |
+| Coin → d4 | 2 Gold coins (= 8 Copper) | 1.0 | 15.0 | 15× | about 2–3× the merge cost |
+| d4 → d6 | 2 Flawless d4 (= 8 Rough) | 270 | 406 | 1.50× | about 2–3× the merge cost |
+| d6 → d8 | 2 Flawless d6 (= 8 Rough) | 7,308 | 11,250 | 1.54× | about 2–3× the merge cost |
+| d8 → d10 | 3 Flawless d8 (= 12 Rough) | 303,750 | 495,000 | 1.63× | about 2–3× the merge cost |
+| d10 → d12 | 3 Flawless d10 (= 12 Rough) | 13,365,000 | 20,150,000 | 1.51× | about 2–3× the merge cost |
+| d12 → d20 | 3 Flawless d12 (= 12 Rough) | 544,050,000 | 819,000,000 | 1.51× | about 2–3× the merge cost |
+| d20 → d100 | 4 Flawless d20 (= 16 Rough) | 29,484,000,000 | 44,440,000,000 | 1.51× | about 2–3× the merge cost |
 
 Rough to Polished to Flawless merges (2 for 1 each, 1.5× value) come first within every type, so each type step costs the player `N` Flawless dice, which is `4N` Rough dice, as shown in brackets.
 
@@ -495,23 +493,12 @@ All names are **[Proposed]** and easy to rename.
 | Luck | Bias, floor, pity | Tokens, base × 1.25^level |
 | Merge | Retention bonus, merge discount, auto-merge | Pips and Shavings |
 
-### Purchase prices [Decided direction: slower; numbers from M0 tuning]
+### Purchase prices [Proposed]
 
-Two kinds of price, kept separate so buying pile dice never makes your next hand die dearer:
-- **Hand die** (your main die, the next type up): a fixed price. d4 costs 150 Pips, d6 costs 200,000.
-- **Pile dice** (extra dice of a type you already have): base × growth^(number bought).
-
-| Item | Base price | Growth per purchase |
-| --- | --- | --- |
-| Copper coin | 2 | 1.3× |
-| Rough d4 | 600 | 1.8× |
-| Rough d6 | 150,000 | 1.8× |
-| Speed upgrade (coin, d4, d6) | 12, 350, 10,000 | 2× |
-| Payout upgrade (+25% each) | 35 | 3× |
-| Shelf helper (coin, d4, d6) | 500, 8,000, 250,000 | one-time |
-| Table roller (rolls hand and pile) | 3,000 | one-time |
-
-Measured with a simulated active player who clicks every roll and always buys the best-value option: first d4 at about 3 minutes, first helper at about 6.5 minutes, table roller at about 12.5 minutes and first d6 at about 20 minutes, which matches the pacing targets in section 21. Idle players will be slower.
+- Your next hand die (the step up the ladder) has a fixed price: d4 costs 100 Pips, d6 costs 6,000.
+- Extra pile dice cost base × 1.12^n, so each extra die costs a little more. Copper coins start at 2 Pips.
+- Buying a higher die directly costs 2–3× what merging into it would (section 9).
+- **[Decided]** A slower price curve was tried after Forest said the game scaled too fast, but it made new dice too hard to get, so Forest asked to go back to these faster prices. Pacing will be revisited once more dice tiers exist.
 
 ---
 
