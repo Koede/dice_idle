@@ -33,6 +33,24 @@ function popup(text: string, cls: string, x: number, y: number): void {
   el.addEventListener('animationend', () => el.remove());
 }
 
+game.onAutoMerge = () => scene.smithMerged();
+scene.onSmith = (position, label) => {
+  chime(780);
+  const p = scene.project(position);
+  popup(label, 'smith', p.x, p.y - 20);
+};
+
+scene.onHelperNote = (position, text, kind) => {
+  const p = scene.project(position);
+  if (kind === 'charm') {
+    chime(1320, 0.05);
+    popup(text, 'charm', p.x, p.y - 64);
+  } else {
+    chime(kind === 'bank' ? 1050 : 1240, 0.04);
+    popup(text, kind, p.x, p.y);
+  }
+};
+
 let lastComboPopup = 0;
 scene.onLand = ({ position, payout, big, event }) => {
   clack(big ? 0.3 : 0.12);

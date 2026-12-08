@@ -173,3 +173,7 @@ select {
 .cur.embers { color: #ff9a5a; }
 .recast { border: 1px solid #ff9a5a55; border-radius: 10px; padding: 8px; background: rgba(255, 120, 60, 0.07); }
 .handrow { border: 1px solid var(--accent); border-radius: 8px; padding: 4px 6px; }
+.popup.smith { font-size: 16px; color: #ffb070; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); white-space: nowrap; }
+.popup.charm { font-size: 15px; color: #b6f27a; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); white-space: nowrap; }
+.popup.bank { font-size: 15px; color: #ffd27a; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); white-space: nowrap; }
+.popup.tokens { font-size: 15px; color: #9fe0ff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); white-space: nowrap; }

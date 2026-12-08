@@ -14,6 +14,8 @@ export interface ComboResult {
   parts: ComboPart[];
   /** Tokens earned before helper bonuses. */
   tokens: number;
+  /** Sets of dice that matched (indexes into the rolled list): one set per repeated face, plus the longest straight. */
+  groups: number[][];
 }
 
 /** Diminishing returns for many combos of one kind. */
@@ -36,7 +38,7 @@ export function scoreCombos(rolled: { tier: number; face: number }[], boost = 1)
   const dice = rolled.filter((r) => r.tier > 0);
   const parts: ComboPart[] = [];
   let tokens = 0;
-  if (dice.length === 0) return { mult: 1, parts, tokens };
+  if (dice.length === 0) return { mult: 1, parts, tokens, groups: [] };
 
   const counts = new Map<number, number>();
   let maxRolls = 0;
@@ -64,12 +66,29 @@ export function scoreCombos(rolled: { tier: number; face: number }[], boost = 1)
 
   // Longest run of consecutive faces.
   const values = [...counts.keys()].sort((a, b) => a - b);
-  let best = 1, run = 1;
+  let best = 1, run = 1, bestEnd = values[0];
   for (let i = 1; i < values.length; i++) {
     run = values[i] === values[i - 1] + 1 ? run + 1 : 1;
-    best = Math.max(best, run);
+    if (run > best) {
+      best = run;
+      bestEnd = values[i];
+    }
   }
   if (best >= 3) add(`Straight of ${best}`, COMBO_RULES.straightPerDie * best, best);
+
+  // Which dice took part, so the table can point them out.
+  const groups: number[][] = [];
+  const byFace = new Map<number, number[]>();
+  rolled.forEach((r, i) => {
+    if (r.tier === 0) return;
+    byFace.set(r.face, [...(byFace.get(r.face) ?? []), i]);
+  });
+  for (const members of byFace.values()) if (members.length >= 2) groups.push(members);
+  if (best >= 3) {
+    const straight: number[] = [];
+    for (let v = bestEnd - best + 1; v <= bestEnd; v++) straight.push(byFace.get(v)![0]);
+    groups.push(straight);
+  }
 
   if (maxRolls) add(maxRolls > 1 ? `${maxRolls} top faces` : 'Top face', COMBO_RULES.maxRoll * dim(maxRolls), 0);
 
@@ -77,5 +96,5 @@ export function scoreCombos(rolled: { tier: number; face: number }[], boost = 1)
   const raw = parts.reduce((a, p) => a + p.bonus, 0) / boost;
   const capped = COMBO_CAP * (1 - Math.exp(-raw / COMBO_CAP));
   const mult = 1 + capped * boost;
-  return { mult, parts, tokens };
+  return { mult, parts, tokens, groups };
 }

@@ -182,6 +182,29 @@ describe('combos', () => {
     const full = scoreCombos([2, 2, 2, 5, 5].map((face) => ({ tier: 2, face })));
     expect(full.parts.map((p) => p.name)).toEqual(['Pair', 'Triple', 'Full house']);
   });
+
+  it('says which dice matched, so Tobble can point them out', () => {
+    const rolled = [{ tier: 0, face: 1 }, ...[3, 3, 4, 5].map((face) => ({ tier: 2, face }))];
+    expect(scoreCombos(rolled).groups).toEqual([[1, 2], [1, 3, 4]]);
+    expect(scoreCombos([{ tier: 2, face: 1 }, { tier: 2, face: 6 }]).groups).toEqual([]);
+  });
+});
+
+describe('helpers', () => {
+  it("records the low face Wren's charm rerolled away", () => {
+    const state = newState();
+    state.handTier = 2;
+    state.handGrade = 0;
+    state.helpers.charmer = 15;
+    // Face 1, the charm triggers, the reroll lands on 6, then no bias and no lucky roll.
+    const seq = [0, 0.1, 0.99];
+    const g = new Game(state, () => seq.shift() ?? 0.99);
+    const e = g.rollTable(true)!;
+    expect(e.hand.face).toBe(6);
+    expect(e.hand.charmed).toBe(1);
+    const plain = new Game(newState(), high).rollTable(true)!;
+    expect(plain.hand.charmed).toBeUndefined();
+  });
 });
 
 describe('recast', () => {

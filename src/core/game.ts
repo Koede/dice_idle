@@ -56,6 +56,8 @@ export interface DieResult {
   face: number;
   payout: number;
   lucky: boolean;
+  /** The low face Wren rerolled away, when her charm changed the result. */
+  charmed?: number;
 }
 
 export interface RollEvent {
@@ -115,6 +117,8 @@ export function newState(now = Date.now()): GameState {
 export class Game {
   state: GameState;
   onRoll: (e: RollEvent) => void = () => {};
+  /** Called when Old Marrow's auto-merge merged something (before onRoll). */
+  onAutoMerge: (merges: number) => void = () => {};
   private rng: Rng;
   /** Seconds until the table can roll again. */
   tableCooldown = 0;
@@ -135,6 +139,7 @@ export class Game {
     return (
       1.2 ** this.up('mult') *
       (1 + 0.15 * s.helpers.banker) *
+      (1 + 0.2 * Math.max(0, s.helpers.roller - 1)) *
       1.5 ** s.perks.kindling *
       (1 + EMBER_BONUS * s.totalEmbers)
     );
@@ -171,12 +176,9 @@ export class Game {
   /** Seconds per table roll, set by the hand die. */
   rollTime(): number {
     const s = this.state;
-    return (
-      DICE[s.handTier].rollTime *
-      0.9 ** this.up('speed') *
-      0.92 ** s.perks.nimble *
-      0.93 ** Math.max(0, s.helpers.roller - 1)
-    );
+    // Speed comes late (Quicker table unlocks at the d8) and is capped, so the dice never get frantic.
+    const boost = Math.max(BAL.minRollShare, 0.95 ** this.up('speed') * 0.92 ** s.perks.nimble);
+    return DICE[s.handTier].rollTime * boost;
   }
 
   offlineCapHours(): number {
@@ -244,21 +246,31 @@ export class Game {
 
   // ---------- rolling ----------
 
+  /** The face the last drawFace call rerolled away, if any. */
+  private lastCharm: number | null = null;
+
   private drawFace(tier: number): number {
     const faces = DICE[tier].faces;
     const avg = averageFace(tier);
     let face = faces[Math.floor(this.rng() * faces.length)];
-    if (face < avg && this.rng() < this.pLow()) face = faces[Math.floor(this.rng() * faces.length)];
+    this.lastCharm = null;
+    if (face < avg && this.rng() < this.pLow()) {
+      this.lastCharm = face;
+      face = faces[Math.floor(this.rng() * faces.length)];
+    }
     return face;
   }
 
   private rollDie(tier: number, grade: number, bonus = 1, forcedFace?: number): DieResult {
     let face = forcedFace ?? this.drawFace(tier);
+    const charm = forcedFace === undefined ? this.lastCharm : null;
     if (forcedFace === undefined && this.rng() < this.pBias()) face = Math.max(face, this.drawFace(tier));
     const lucky = this.rng() < this.pLucky();
     const payout =
       face * DICE[tier].tierMult * this.gradeValue(tier, grade) * this.globalMult() * bonus * (lucky ? BAL.luckyMult : 1);
-    return { tier, grade, face, payout, lucky };
+    const result: DieResult = { tier, grade, face, payout, lucky };
+    if (charm !== null && charm !== face) result.charmed = charm;
+    return result;
   }
 
   private earn(amount: number): void {
@@ -309,7 +321,10 @@ export class Game {
     s.rolls++;
     this.tableCooldown = this.rollTime();
     const event: RollEvent = { manual, hand, pile, total, combo, luckyCount, tokens };
-    if (s.autoMerge && s.helpers.smith > 0) this.mergeAll();
+    if (s.autoMerge && s.helpers.smith > 0) {
+      const merges = this.mergeAll();
+      if (merges > 0) this.onAutoMerge(merges);
+    }
     this.onRoll(event);
     return event;
   }
