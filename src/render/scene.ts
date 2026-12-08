@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BAL, DICE, GRADES } from '../core/data';
 import type { Game, RollEvent } from '../core/game';
 import { COIN_SCALE, DieVisual, StressDie } from './dice';
+import { TablePhysics, type Throw } from './physics';
 
 export interface LandInfo {
   position: THREE.Vector3;
@@ -21,6 +22,9 @@ export class TableScene {
   private signature = '';
   private clock = new THREE.Clock();
   onLand: (info: LandInfo) => void = () => {};
+  /** Called when physics dice knock into something. */
+  onImpact: (strength: number) => void = () => {};
+  private physics: TablePhysics | null = null;
 
   constructor(private canvas: HTMLCanvasElement, private game: Game) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -86,6 +90,24 @@ export class TableScene {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Turns the physics table on or off. */
+  setPhysics(on: boolean): void {
+    if (on === !!this.physics) return;
+    if (on) {
+      this.physics = new TablePhysics();
+      this.physics.onImpact = (v) => this.onImpact(v);
+    } else {
+      this.physics?.clear();
+      this.physics = null;
+    }
+    this.signature = '';
+  }
+
+  /** Milliseconds the last physics throw took to simulate (0 when physics is off). */
+  physicsSimMs(): number {
+    return this.physics?.lastSimMs ?? 0;
+  }
+
   /** Converts a world position to canvas pixel coordinates. */
   project(position: THREE.Vector3): { x: number; y: number } {
     const p = position.clone().project(this.camera);
@@ -130,6 +152,8 @@ export class TableScene {
     if (signature === this.signature) return;
     this.signature = signature;
 
+    this.physics?.finishPlayback();
+    const old = [this.hand, ...this.pile].filter((d): d is DieVisual => !!d && d.physical);
     for (const d of [this.hand, ...this.shelf, ...this.pile]) if (d) this.scene.remove(d.mesh);
     this.hand = new DieVisual(s.handTier, -1, new THREE.Vector3(0, 0, 0.3), 1.5);
     this.scene.add(this.hand.mesh);
@@ -144,6 +168,43 @@ export class TableScene {
       .slice(0, slots.length)
       .map((v, i) => new DieVisual(v.tier, v.grade, slots[i], v.tier === 0 ? COIN_SCALE[v.grade] : 0.7));
     for (const d of this.pile) this.scene.add(d.mesh);
+    if (this.physics) this.placeForPhysics(old);
+  }
+
+  /** Keeps dice where they lay, and finds room for new ones. */
+  private placeForPhysics(old: DieVisual[]): void {
+    const dice = [this.hand!, ...this.pile];
+    const used = new Set<DieVisual>();
+    const taken: { p: THREE.Vector3; r: number }[] = [];
+    const fresh: DieVisual[] = [];
+    for (const d of dice) {
+      const match = old.find((o) => !used.has(o) && o.tier === d.tier && o.grade === d.grade);
+      if (!match) {
+        fresh.push(d);
+        continue;
+      }
+      used.add(match);
+      d.mesh.position.copy(match.mesh.position);
+      d.mesh.quaternion.copy(match.mesh.quaternion);
+      d.correction.copy(match.correction);
+      taken.push({ p: d.mesh.position, r: 0.6 * d.scale });
+    }
+    for (const d of fresh) {
+      const r = 0.6 * d.scale;
+      const free = (p: THREE.Vector3) => taken.every((t) => t.p.distanceTo(p) > t.r + r + 0.1);
+      let spot = d.mesh.position.clone();
+      for (let i = 0; i < 200 && !free(spot); i++) {
+        const a = Math.random() * Math.PI * 2;
+        const dist = Math.random() * 5;
+        spot = new THREE.Vector3(Math.cos(a) * dist, d.mesh.position.y, Math.sin(a) * dist);
+        if (spot.x < -3.2) spot.x = -spot.x;
+      }
+      spot.y += 0.6; // drop in from just above the felt
+      d.mesh.position.copy(spot);
+      taken.push({ p: d.mesh.position, r });
+    }
+    this.physics!.setDice(dice);
+    this.physics!.settle(this.clock.getElapsedTime());
   }
 
   /** Starts the tumble animations for a roll the game has already decided. */
@@ -157,8 +218,24 @@ export class TableScene {
       d?.roll(r.face, now, duration, () => this.onLand({ position: d.labelPosition(), payout: r.payout, big: false }));
       return;
     }
-    const duration = this.game.rollTime(this.game.state.handTier) * 0.8;
     const hand = this.hand;
+    if (this.physics) {
+      const throws: Throw[] = [];
+      if (hand && e.hand) {
+        throws.push({
+          visual: hand,
+          face: e.hand.face,
+          onLand: () => this.onLand({ position: hand.labelPosition(), payout: e.total, big: true }),
+        });
+      }
+      e.pile.forEach((r, i) => {
+        const d = this.pile[i];
+        if (d && d.tier === r.tier && d.grade === r.grade) throws.push({ visual: d, face: r.face });
+      });
+      this.physics.throwDice(throws, now, this.game.rollTime(this.game.state.handTier) * 0.92);
+      return;
+    }
+    const duration = this.game.rollTime(this.game.state.handTier) * 0.8;
     if (hand && e.hand) {
       const r = e.hand;
       hand.roll(r.face, now, duration, () => this.onLand({ position: hand.labelPosition(), payout: e.total, big: true }));
@@ -189,6 +266,7 @@ export class TableScene {
   render(): void {
     this.sync();
     const now = this.clock.getElapsedTime();
+    this.physics?.update(now);
     this.hand?.update(now);
     for (const d of this.shelf) d?.update(now);
     for (const d of this.pile) d.update(now);

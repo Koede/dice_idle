@@ -18,7 +18,7 @@ export interface GameState {
   multLvl: number;
   rolls: number;
   lastSeen: number;
-  settings: { numberFormat: NumberFormat; muted: boolean };
+  settings: { numberFormat: NumberFormat; muted: boolean; physics: boolean };
 }
 
 export interface DieResult {
@@ -62,7 +62,7 @@ export function newState(now = Date.now()): GameState {
     multLvl: 0,
     rolls: 0,
     lastSeen: now,
-    settings: { numberFormat: 'suffix', muted: false },
+    settings: { numberFormat: 'suffix', muted: false, physics: false },
   };
 }
 

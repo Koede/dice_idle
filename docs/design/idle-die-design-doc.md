@@ -700,11 +700,20 @@ Offline progress (section 16) is what makes this pace comfortable: a player who 
 | Language | TypeScript | Safety for complex game math |
 | Build | Vite | Fast dev server, simple static builds |
 | Rendering | Three.js with instanced meshes | Mature WebGL library; instancing allows many dice |
-| Physics | A light physics library (for example Rapier or cannon-es) for visible dice only, or scripted tumbles | Real tumbles up to the cap |
+| Physics | **[Decided] Both, as a setting.** Scripted tumbles by default; a "Table physics" toggle (cannon-es) makes the visible dice really roll, bounce and knock into each other | Forest asked for real rolling as a toggleable mode; the scripted mode stays as the light option |
 | Big numbers | break_eternity.js (or break_infinity.js) | Idle numbers go far past 1e308 |
 | Audio | Web Audio through a small wrapper (for example Howler.js) | Many layered sounds, low latency |
 | UI | Plain HTML and CSS panels over the canvas (or a small framework such as Preact) | Panels are easier as HTML than in 3D |
 | Tests | Vitest for the game logic | The math must be testable without rendering |
+
+### Physics table mode [Decided: toggle; how it works]
+
+- The game logic still decides every result first, so offline progress, helpers and balance are the same in both modes.
+- When the table is thrown, the whole throw is simulated ahead of time (a few milliseconds to tens of milliseconds), then played back. Each die is drawn through one of its shape's own rotational symmetries, chosen so the decided face lands on top. The shape never visibly jumps, and the labels switch a few frames into the throw while the die spins fastest.
+- Dice stay where they land and are thrown from there next time, so the table looks lived in. An invisible rail keeps them on the felt and the side shelf is a solid block.
+- A die or coin that settles on its edge gets a small nudge to tip over, so every result reads clearly.
+- Knocks play the clatter sound, loudest first, at most a few per frame.
+- Shelf dice keep the scripted tumble. The stress test readout shows how long the last physics throw took to simulate.
 
 ### Structure
 

@@ -14,7 +14,9 @@ export function formatNumber(n: number, mode: NumberFormat = 'suffix'): string {
   const tier = Math.min(Math.floor(Math.log10(n) / 3), SUFFIXES.length - 1);
   const scaled = n / 10 ** (tier * 3);
   const digits = scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2;
-  return scaled.toFixed(digits) + SUFFIXES[tier];
+  // Round down, so 999.7M shows as 999M rather than 1000M.
+  const shown = Math.floor(scaled * 10 ** digits + 1e-9) / 10 ** digits;
+  return shown.toFixed(digits) + SUFFIXES[tier];
 }
 
 export function formatDuration(seconds: number): string {
