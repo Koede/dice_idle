@@ -168,7 +168,7 @@ export class TablePhysics {
   }
 
   /** Throws the given dice, simulates until everything settles, and starts the playback. */
-  throwDice(throws: Throw[], now: number, maxSeconds: number): void {
+  throwDice(throws: Throw[], now: number, maxSeconds: number, from?: { x: number; z: number }): void {
     this.finishPlayback();
     const t0 = performance.now();
     const thrown = new Set(throws.map((t) => t.visual));
@@ -176,9 +176,10 @@ export class TablePhysics {
       if (!thrown.has(e.visual)) continue;
       const b = e.body;
       const p = b.position;
-      // Up and loosely towards the middle, with a random sideways push and spin.
-      const a = Math.random() * Math.PI * 2;
-      const push = 1.5 + Math.random() * 3;
+      // Up and loosely towards the middle, with a sideways push and spin.
+      // When a helper throws, the dice fly away from where they stand.
+      const a = from ? Math.atan2(-from.z, -from.x) + (Math.random() - 0.5) * 1.4 : Math.random() * Math.PI * 2;
+      const push = from ? 2 + Math.random() * 3 : 1.5 + Math.random() * 3;
       b.velocity.set(Math.cos(a) * push - p.x * 0.2, 4 + Math.random() * 2, Math.sin(a) * push - p.z * 0.2);
       const spin = 10 + Math.random() * 10;
       b.angularVelocity.set((Math.random() - 0.5) * spin, (Math.random() - 0.5) * spin, (Math.random() - 0.5) * spin);

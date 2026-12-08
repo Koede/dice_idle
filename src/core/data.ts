@@ -51,9 +51,9 @@ export const DICE: DieDef[] = [
   { id: 'd8', name: 'd8', faces: range(1, 8), tierMult: 2500, rollTime: 1.8, handPrice: 5e7, basePrice: 1e7, priceGrowth: 1.22, mergeNeed: 3 },
   // The d10 is numbered 0 to 9, like a percentile die.
   { id: 'd10', name: 'd10', faces: range(0, 9), tierMult: 110e3, rollTime: 2.0, handPrice: 2e10, basePrice: 4e9, priceGrowth: 1.26, mergeNeed: 3 },
-  { id: 'd12', name: 'd12', faces: range(1, 12), tierMult: 3.1e6, rollTime: 2.2, handPrice: 5e12, basePrice: 8e11, priceGrowth: 1.3, mergeNeed: 3 },
-  { id: 'd20', name: 'd20', faces: range(1, 20), tierMult: 78e6, rollTime: 2.8, handPrice: 2e15, basePrice: 4e14, priceGrowth: 1.35, mergeNeed: 4 },
-  { id: 'd100', name: 'd100', faces: range(1, 100), tierMult: 880e6, rollTime: 3.5, handPrice: 1e18, basePrice: 2e17, priceGrowth: 1.4, mergeNeed: 4 },
+  { id: 'd12', name: 'd12', faces: range(1, 12), tierMult: 3.1e6, rollTime: 2.2, handPrice: 2e12, basePrice: 3e11, priceGrowth: 1.3, mergeNeed: 3 },
+  { id: 'd20', name: 'd20', faces: range(1, 20), tierMult: 78e6, rollTime: 2.8, handPrice: 8e14, basePrice: 1.5e14, priceGrowth: 1.35, mergeNeed: 4 },
+  { id: 'd100', name: 'd100', faces: range(1, 100), tierMult: 880e6, rollTime: 3.5, handPrice: 4e17, basePrice: 6e16, priceGrowth: 1.4, mergeNeed: 4 },
 ];
 
 export interface GradeDef {
@@ -87,6 +87,8 @@ export const BAL = {
   maxVisiblePileDice: 40,
   /** A lucky roll pays this many times its face. */
   luckyMult: 3,
+  /** However many speed boosts stack up, a roll never takes less than this share of the die's base roll time. */
+  minRollShare: 0.5,
   /** The table must reach this die in a run before a Recast is possible. */
   recastTier: 3,
 };
@@ -105,7 +107,7 @@ export interface UpgradeDef {
 export type UpgradeId = 'speed' | 'mult' | 'grip' | 'lucky' | 'haggle' | 'polish';
 
 export const UPGRADES: UpgradeDef[] = [
-  { id: 'speed', name: 'Quicker table', text: 'The table rolls 10% faster', base: 10, growth: 3.2, max: 25, unlockTier: 0 },
+  { id: 'speed', name: 'Quicker table', text: 'The table rolls 5% faster', base: 5e6, growth: 4, max: 12, unlockTier: 3 },
   { id: 'mult', name: 'Better payouts', text: 'Every die pays ×1.2', base: 20, growth: 3.5, max: 200, unlockTier: 0 },
   { id: 'grip', name: 'Firm grip', text: 'Rolls you make yourself pay +50% more', base: 60, growth: 3, max: 20, unlockTier: 0 },
   { id: 'lucky', name: 'Lucky streak', text: '+2% chance a die pays ×3', base: 1500, growth: 4, max: 15, unlockTier: 1 },
@@ -133,7 +135,7 @@ export interface HelperDef {
 export const HELPERS: HelperDef[] = [
   {
     id: 'roller', name: 'Pip', role: 'Roller', flavor: 'Insists heads is luckier. Never stops rolling.',
-    text: 'Rolls the table for you. Each level after the first: rolls 7% faster',
+    text: 'Rolls the table for you. Each level after the first: all payouts +20%',
     hire: 600, growth: 4, max: 10, unlockTier: 0,
     look: { skin: '#f1c9a5', outfit: '#c8553d', hat: '#3b2a20', accent: '#f6e7c8', prop: 'dice' },
   },
@@ -178,7 +180,7 @@ export const PERKS: { id: PerkId; name: string; text: string; base: number; grow
   { id: 'friends', name: 'Old friends', text: 'Start each run with Pip the Roller hired', base: 5, growth: 1, max: 1 },
   { id: 'start', name: 'Head start', text: 'Start each run with a better die in hand', base: 10, growth: 5, max: 3 },
   { id: 'coals', name: 'Warm coals', text: '+4 hours of offline earnings', base: 3, growth: 2, max: 4 },
-  { id: 'nimble', name: 'Nimble fingers', text: 'The table rolls 8% faster', base: 4, growth: 2.5, max: 5 },
+  { id: 'nimble', name: 'Nimble fingers', text: 'The table rolls 8% faster (rolls never get quicker than half the die\'s base time)', base: 4, growth: 2.5, max: 5 },
 ];
 
 /** Every Ember ever earned adds this much to all payouts, even after it is spent. */

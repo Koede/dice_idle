@@ -257,17 +257,29 @@ Each hire has a name, a portrait or 3D figure, and a few lines of flavor text. H
 
 ### Helpers as characters [Decided, built in M1]
 
-Forest asked for helpers to be **other characters who help you, drawn as 2D sprites of people**. Each hired helper stands around the back of the table as a flat, cozy cut-out figure that sways a little (the Roller hops when they throw), and the Helpers panel shows their portrait, name, role, a line of flavor and what each level does. The portraits are drawn in code (no image files), each with a role prop.
+Forest asked for helpers to be **other characters who help you, drawn as 2D sprites of people**. Each hired helper stands around the back of the table as a flat, cozy cut-out figure that sways a little, and the Helpers panel shows their portrait, name, role, a line of flavor and what each level does. The portraits are drawn in code (no image files), each with a role prop.
 
 | Helper | Role | Arrives at | Hire | Each level |
 | --- | --- | --- | --- | --- |
-| Pip | Roller | 50 Pips earned | 600 | Rolls the table for you; later levels roll 7% faster |
+| Pip | Roller | 50 Pips earned | 600 | Rolls the table for you; each level after the first: all payouts +20% |
 | Marlo | Banker | d6 | 8,000 | All payouts +15%, offline cap +2 hours |
 | Wren | Luck-charmer | d6 | 40,000 | 4% chance to reroll a face below average, +1% lucky chance |
 | Tobble | Combo-spotter | d8 | 400,000 | Combo bonuses +20%, Tokens +25% |
 | Old Marrow | Smith | d10 | 20M | Unlocks auto-merge; 5% chance a merge refunds a die |
 
 Training costs grow 4× to 6× per level. The Carver (face editing) and the Greeter (visitors) come with their systems in stage 2.
+
+### Helpers at work [Decided, built after M1]
+
+Forest asked that every helper **visibly does their job at the table**, the way Old Marrow does his merging. Each job shows a real game effect happening; none of it changes the numbers.
+
+| Helper | What you see | When |
+| --- | --- | --- |
+| Pip | Leans in, hops and flicks a few glints onto the felt. With table physics on, the dice fly out from Pip's side of the table. | Every roll Pip makes for you |
+| Marlo | Gold coins hop from your hand die and the top pile dice into Marlo's bag. Above his head: the share of the roll his +15% per level added (at most every 2.5 seconds, always on your own rolls). | Every roll, once the dice land |
+| Wren | Green sparkles drift from Wren to a die that rolled low. Without physics, the die first lands on the low face, then tumbles again onto the new one. A note shows the change, such as "2 → 5" (only when it went up). Up to 4 dice per roll. | Whenever her reroll charm triggers |
+| Tobble | A glint flies from Tobble to each matching set; every die in a set gets a glowing ring in that set's color (pairs, triples, straights). Token discs then fly from those dice to Tobble, with "+N Tokens" above him. | Every roll with a combo |
+| Old Marrow | The dice being merged slide across the table to his workspot, swirl together and fuse with a flash of forge light, a chime and the new die's name. The new die then flies back to its place in the pile or to your hand. | Every auto-merge |
 
 ---
 
@@ -513,9 +525,9 @@ All names are **[Proposed]** and easy to rename.
 | d6 | 200,000 | 40,000 | 1.18× |
 | d8 | 50M | 10M | 1.22× |
 | d10 | 20B | 4B | 1.26× |
-| d12 | 5T | 800B | 1.3× |
-| d20 | 2 quadrillion | 400T | 1.35× |
-| d100 | 1 quintillion | 200 quadrillion | 1.4× |
+| d12 | 2T | 300B | 1.3× |
+| d20 | 800T | 150T | 1.35× |
+| d100 | 400 quadrillion | 60 quadrillion | 1.4× |
 
 - **Every pile die bought makes the other types' pile dice 10% dearer** (a shared counter). This is what slows the climb: without it, the run went from d6 to d100 in about two minutes in simulation.
 - Hand prices are high on purpose: the usual way up is **merging into the hand die** (section 8), and buying is the expensive shortcut.
@@ -525,12 +537,14 @@ All names are **[Proposed]** and easy to rename.
 
 | Upgrade | Each level | First cost | Cost growth | Max |
 | --- | --- | --- | --- | --- |
-| Quicker table | Table rolls 10% faster | 10 | 3.2× | 25 |
+| Quicker table | Table rolls 5% faster (shows up at the d8) | 5M | 4× | 12 |
 | Better payouts | Every die pays ×1.2 | 20 | 3.5× | 200 |
 | Firm grip | Rolls you make yourself pay +50% | 60 | 3× | 20 |
 | Lucky streak | +2% chance a die pays ×3 | 1,500 | 4× | 15 |
 | Polishing cloth | Polished and Flawless dice pay +25% | 20,000 | 5× | 20 |
 | Haggling | Dice cost 8% less | 50,000 | 6× | 10 |
+
+**Roll speed stays slow until much later [Decided after M1].** Forest felt the dice sped up too fast. Speed upgrades now only show up once you have a d8, give 5% per level, and cost a lot. However many speed boosts stack up (Quicker table and Nimble fingers), a roll never takes less than **half of the die's base roll time**. Pip's later levels raise all payouts by 20% instead of rolling faster.
 
 ### Token shop [Built in M1]
 
@@ -585,7 +599,7 @@ Tokens come from combos (section 12).
 | Old friends | Start each run with Pip the Roller hired | 5 | one-time | 1 |
 | Head start | Start each run with a better die in hand (d4, d6, d8) | 10 | 5× | 3 |
 | Warm coals | Offline cap +4 hours | 3 | 2× | 4 |
-| Nimble fingers | Table rolls 8% faster | 4 | 2.5× | 5 |
+| Nimble fingers | Table rolls 8% faster (never below half the base roll time) | 4 | 2.5× | 5 |
 
 ### Layer 2: Mastery ("Ascend") [Proposed]
 
@@ -697,7 +711,7 @@ No text tutorial. The coin flip leads directly into the first hire, and gentle h
 
 ### Measured pacing in M1 [simulated active player, no Recast]
 
-First d4 about 2.5 minutes, Pip the Roller 3 minutes, d6 4 minutes, d8 (Recast unlocks) 11 minutes, d10 26 minutes, d12 about 2 hours, d20 about 4 hours, d100 past 10 hours. The intent is quick early steps, then a slowdown that makes a Recast worth it. Forest found both an all-too-fast curve and a much slower one wrong, so this sits in between and will be tuned from play.
+First d4 about 3 minutes, Pip the Roller 3.5 minutes, d6 4 minutes, d8 (Recast unlocks) 14 minutes, d10 48 minutes, d12 about 2.5 hours, d20 about 5.5 hours, d100 past 10 hours (after the slower roll speed and the d12 to d100 price retune). The intent is quick early steps, then a slowdown that makes a Recast worth it. Forest found both an all-too-fast curve and a much slower one wrong, so this sits in between and will be tuned from play.
 
 ### Pacing targets [Decided: slower overall; numbers Proposed, tune in playtesting]
 
@@ -887,3 +901,6 @@ Every answer from the planning session on 2026-12-08, in order.
 | 61 | Side shelf | Removed; old dice join the pile |
 | 62 | Helpers | Other characters who help you, drawn as 2D people |
 | 63 | Scope | Build the rest of the game in the doc, in stages |
+| 64 | Auto-merge | Old Marrow pulls the merging dice over, fuses them, and passes the result back |
+| 65 | Roll speed | Speed stays slow until much later: upgrades from the d8, 5% each, floor at half the base roll time |
+| 66 | Helpers | Every helper visibly does their job at the table, like Old Marrow's merging |

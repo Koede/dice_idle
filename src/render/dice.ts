@@ -338,13 +338,13 @@ export class DieVisual {
     return new THREE.Vector3(this.home.x, this.home.y + restHeight(this.tier, this.scale) + 0.7 * this.scale, this.home.z);
   }
 
-  roll(face: number, now: number, duration: number, onLand?: () => void): void {
+  roll(face: number, now: number, duration: number, onLand?: () => void, hopScale = 1): void {
     this.animStart = now;
     this.animDuration = Math.max(0.15, duration);
     this.endQuat = this.restQuat(face);
     this.spinAxis.set(Math.random() - 0.5, Math.random() * 0.4, Math.random() - 0.5).normalize();
-    this.spins = 1.5 + Math.random() * 1.5;
-    this.hop = (0.9 + Math.random() * 0.6) * this.scale;
+    this.spins = (1.5 + Math.random() * 1.5) * Math.max(0.5, hopScale);
+    this.hop = (0.9 + Math.random() * 0.6) * this.scale * hopScale;
     this.onLand = onLand ?? null;
   }
 
