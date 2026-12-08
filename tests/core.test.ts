@@ -23,6 +23,12 @@ describe('rolling', () => {
     expect(e.total).toBe(0);
   });
 
+  it('bought coins are small change that merge up to a Gold coin worth the main coin', () => {
+    const g = new Game(newState(), high);
+    expect(g.expectedDie(0, 0)).toBeCloseTo(0.05);
+    expect(g.expectedDie(0, 2)).toBeCloseTo(g.expectedDie(0, -1));
+  });
+
   it('cannot roll again until the roll time has passed', () => {
     const g = new Game(newState(), high);
     expect(g.rollTable(true)).not.toBeNull();
@@ -35,10 +41,11 @@ describe('rolling', () => {
     const g = new Game(newState(), high);
     g.state.pile[0][0] = 3;
     g.state.pile[0][1] = 1;
+    g.state.pile[1][0] = 1;
     const e = g.rollTable(false)!;
-    // hand 1, three Rough coins 1 each, one Polished coin 1 x 3
-    expect(e.total).toBeCloseTo(1 + 3 * 1 + 1 * GRADES[1].mult);
-    expect(e.pile).toHaveLength(4);
+    // hand coin 1, three Copper coins 0.1 each, one Silver coin 0.3, one Rough d4 4 x 6
+    expect(e.total).toBeCloseTo(1 + 3 * 0.1 + 0.3 + 4 * DICE[1].tierMult * GRADES[0].mult);
+    expect(e.pile).toHaveLength(5);
   });
 });
 
@@ -55,7 +62,7 @@ describe('buying and the shelf', () => {
 
   it('raises the price with each purchase and refuses when too poor', () => {
     const g = new Game(newState(), high);
-    g.state.pips = 5;
+    g.state.pips = 2;
     const first = g.diePrice(0);
     expect(g.buyDie(0)).toBe(true);
     expect(g.diePrice(0)).toBeGreaterThan(first);

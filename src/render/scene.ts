@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BAL, DICE, GRADES } from '../core/data';
 import type { Game, RollEvent } from '../core/game';
-import { DieVisual, StressDie } from './dice';
+import { COIN_SCALE, DieVisual, StressDie } from './dice';
 
 export interface LandInfo {
   position: THREE.Vector3;
@@ -131,16 +131,18 @@ export class TableScene {
     this.signature = signature;
 
     for (const d of [this.hand, ...this.shelf, ...this.pile]) if (d) this.scene.remove(d.mesh);
-    this.hand = new DieVisual(s.handTier, 0, new THREE.Vector3(0, 0, 0.3), 1.5);
+    this.hand = new DieVisual(s.handTier, -1, new THREE.Vector3(0, 0, 0.3), 1.5);
     this.scene.add(this.hand.mesh);
     this.shelf = [];
     for (let t = 0; t < s.handTier; t++) {
-      const d = new DieVisual(t, 0, new THREE.Vector3(-4.4, 0.12, -0.9 + t * 1.2), 0.9);
+      const d = new DieVisual(t, -1, new THREE.Vector3(-4.4, 0.12, -0.9 + t * 1.2), 0.9);
       this.shelf.push(d);
       this.scene.add(d.mesh);
     }
     const slots = this.pileSlots(visible.length);
-    this.pile = visible.slice(0, slots.length).map((v, i) => new DieVisual(v.tier, v.grade, slots[i], 0.7));
+    this.pile = visible
+      .slice(0, slots.length)
+      .map((v, i) => new DieVisual(v.tier, v.grade, slots[i], v.tier === 0 ? COIN_SCALE[v.grade] : 0.7));
     for (const d of this.pile) this.scene.add(d.mesh);
   }
 

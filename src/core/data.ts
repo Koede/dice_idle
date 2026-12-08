@@ -10,17 +10,40 @@ export interface DieDef {
   tierMult: number;
   /** Seconds for one roll before speed upgrades. */
   rollTime: number;
-  /** Price of the first Rough die bought directly. */
+  /** Price of this die as your new hand die (the step up the ladder). */
+  handPrice: number;
+  /** Price of the first extra die of this type for the pile. */
   basePrice: number;
-  /** Flawless dice needed to merge into one Rough die of the next type. */
+  /** Top-grade dice needed to merge into one die of the next type. */
   mergeNeed: number;
+  /** Optional per-type price growth (defaults to BAL.priceGrowth). */
+  priceGrowth?: number;
+  /** Optional per-type grades, used for the pile only. Coins use denominations. */
+  grades?: GradeDef[];
 }
 
 /** Prototype (M0) covers the first three steps of the ladder. */
 export const DICE: DieDef[] = [
-  { id: 'coin', name: 'Coin', faces: [0, 1], tierMult: 1, rollTime: 1.0, basePrice: 5, mergeNeed: 2 },
-  { id: 'd4', name: 'd4', faces: [1, 2, 3, 4], tierMult: 6, rollTime: 1.2, basePrice: 100, mergeNeed: 2 },
-  { id: 'd6', name: 'd6', faces: [1, 2, 3, 4, 5, 6], tierMult: 116, rollTime: 1.5, basePrice: 6000, mergeNeed: 2 },
+  {
+    id: 'coin',
+    name: 'Coin',
+    faces: [0, 1],
+    tierMult: 1,
+    rollTime: 1.0,
+    handPrice: 0,
+    basePrice: 2,
+    priceGrowth: 1.3,
+    mergeNeed: 2,
+    // Bought coins are small change. Merge them up into higher denominations;
+    // a Gold coin pays the same as your main coin.
+    grades: [
+      { name: 'Copper', mult: 0.1 },
+      { name: 'Silver', mult: 0.3 },
+      { name: 'Gold', mult: 1 },
+    ],
+  },
+  { id: 'd4', name: 'd4', faces: [1, 2, 3, 4], tierMult: 1, rollTime: 1.2, handPrice: 150, basePrice: 600, priceGrowth: 1.8, mergeNeed: 2 },
+  { id: 'd6', name: 'd6', faces: [1, 2, 3, 4, 5, 6], tierMult: 20, rollTime: 1.5, handPrice: 200000, basePrice: 150000, priceGrowth: 1.8, mergeNeed: 2 },
 ];
 
 export interface GradeDef {
@@ -37,7 +60,7 @@ export const GRADES: GradeDef[] = [
 
 export const BAL = {
   /** Each extra die of a type bought directly costs this much more. */
-  priceGrowth: 1.12,
+  priceGrowth: 1.35,
   /** Manual rolls pay this much more on the hand die. */
   manualBonus: 1.25,
   /** Dice of the same grade needed for one die of the next grade. */
@@ -45,16 +68,16 @@ export const BAL = {
   /** Each speed level multiplies that die type's roll time by this. */
   speedStep: 0.9,
   speedMaxLevel: 15,
-  speedBaseCost: [10, 150, 3000],
-  speedCostGrowth: 1.6,
+  speedBaseCost: [12, 350, 10000],
+  speedCostGrowth: 2,
   /** Each multiplier level adds this much to the global payout multiplier. */
   multStep: 0.25,
-  multBaseCost: 20,
-  multCostGrowth: 1.7,
+  multBaseCost: 35,
+  multCostGrowth: 3,
   /** Cost to hire the helper who rolls a retired die on the shelf. */
-  shelfHelperCost: [40, 1000, 25000],
+  shelfHelperCost: [500, 8000, 250000],
   /** Cost to hire the helper who rolls the table (hand die and pile). */
-  tableRollerCost: 600,
+  tableRollerCost: 3000,
   /** Offline earnings stop accumulating after this many hours. */
   offlineCapHours: 8,
   /** Offline time shorter than this is ignored. */
@@ -64,6 +87,20 @@ export const BAL = {
   /** How many pile dice are drawn in 3D. To be set from the stress test. */
   maxVisiblePileDice: 40,
 };
+
+/** Grades for a die type in the pile: its own list if it has one, else the shared grades. */
+export function gradesFor(tier: number): GradeDef[] {
+  return DICE[tier].grades ?? GRADES;
+}
+
+/** Grade multiplier. Grade -1 is the hand or shelf die, which always pays full value. */
+export function gradeMult(tier: number, grade: number): number {
+  return grade < 0 ? 1 : gradesFor(tier)[grade].mult;
+}
+
+export function gradeName(tier: number, grade: number): string {
+  return gradesFor(tier)[grade].name;
+}
 
 export function averageFace(tier: number): number {
   const f = DICE[tier].faces;
