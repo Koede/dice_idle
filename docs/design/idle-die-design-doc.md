@@ -1,0 +1,812 @@
+# Idle Die: Game Design Document
+
+**Version:** 1.0 (full draft)
+**Date:** 2026-12-08
+**Owner:** Forest (design direction), Claude (draft and implementation)
+**Status:** Working draft. Every system below is written out in full, but the numbers are starting points to tune in playtesting.
+
+### How to read this document
+
+Every design choice carries one of three tags:
+
+- **[Decided]**: Forest chose this during planning. Change it only on purpose.
+- **[Proposed]**: Claude filled in a detail that the decisions imply. Forest should confirm or change it.
+- **[Open]**: still undecided. These are collected in section 22.
+
+Numbers (costs, timings, multipliers) are always **[Proposed]** unless marked otherwise. They exist so the game can be built and tuned, not because they are final.
+
+---
+
+## Table of contents
+
+1. Vision and pillars
+2. Player fantasy and setting
+3. Platform, tech and scope
+4. Core loop
+5. The dice ladder
+6. Rolling and payout math
+7. Manual play and helpers
+8. The side shelf and the pile
+9. Merging
+10. Themes and synergy
+11. Luck shaping
+12. Combos
+13. Face editing
+14. Currencies
+15. Upgrades
+16. Offline progress
+17. Prestige and reset layers
+18. Visitors and seasonal events
+19. Later layers: achievements, collection, challenges
+20. Presentation: art, camera, UI, audio
+21. Onboarding and pacing targets
+22. Open questions
+23. Technical architecture
+24. Prototype and milestone roadmap
+25. Decision log (all 54 planning answers)
+
+---
+
+## 1. Vision and pillars
+
+**One line:** a cozy, hypnotic idle game where you run a little dice shop, start by flipping a single coin, and grow into a tumbling pile of themed, merged, magical dice.
+
+### Pillars
+
+| Pillar | What it means in practice | Source |
+| --- | --- | --- |
+| **Cozy and hypnotic** | Warm visuals, soft sound, no punishment, no time pressure. Watching dice tumble is pleasant in itself. | [Decided] Q1 |
+| **Nerdy math core** | Real decisions about odds, combos, merges and synergies. Players who want to optimize can, and the numbers are honest and visible. | [Decided] Q1 |
+| **Tactile dice** | Dice are physical 3D objects that tumble and land. The roll is the star of the screen. | [Decided] Q2 |
+| **Grow from tiny to vast** | You begin with one coin and end with a huge pile and mythical dice. Progress is always visible on the table. | [Decided] Q3, Q5, Q13 |
+| **Never lose what you own** | No fail states. Risk exists only in chance-based outcomes the player chooses to take, like a merge losing a theme. | [Decided] Q53 |
+
+### Non-goals
+
+- Not a casino or gambling simulator. No real-money mechanics, no loot boxes. **[Proposed]**, consistent with "cozy" and "could be sold someday".
+- No time pressure: no speed controls and no time-skip items. **[Decided]** Q54.
+- No deep narrative. Characters have flavor, but there is no plot. **[Decided]** Q23.
+
+---
+
+## 2. Player fantasy and setting
+
+**[Decided]** The game takes place in a **dice shop or tavern** that grows as you hire staff and expand (Q26). The tone is **light flavor and characters**: helpers and dice have personality and short flavor text, with no story arc (Q23).
+
+### The shop over time [Proposed]
+
+| Stage | What the player sees | Trigger |
+| --- | --- | --- |
+| Street stall | A small wooden table, one lamp, a coin. | Game start |
+| Corner shop | A counter, a shelf for retired dice, the first helper on a stool. | First helper hired |
+| Busy shop | Several tables, staff at stations, visitors walking in. | Merging unlocked |
+| Tavern | Warm hearth, a bar, a big central rolling table for the pile. | Themes unlocked |
+| Expanded rooms | Workshop (face editing), vault (prestige), trophy wall (achievements). | Later systems and prestige |
+
+Shop expansion is also a permanent prestige reward (section 17), so the space keeps growing across resets rather than shrinking back to the stall each time. **[Proposed]**: on reset, the shop keeps its rooms and decor, while the dice on the table reset to a single coin.
+
+---
+
+## 3. Platform, tech and scope
+
+| Topic | Choice | Tag |
+| --- | --- | --- |
+| Platform | Browser first; wrap for desktop and possibly mobile later. | [Decided] Q13 |
+| Rendering | 3D in WebGL, through Three.js. | [Decided] Q2, [Proposed] library |
+| Art style | Soft stylized 3D: chunky, warm, toy-like dice, soft lighting. | [Decided] Q19 |
+| Who builds | Claude writes most of the code; Forest steers design and playtests. | [Decided] Q20 |
+| Saves | Local browser save with export and import now. Built so cloud sync can be added later. | [Decided] Q32 |
+| Audience | Personal project now. Could be sold someday, so avoid choices that block a release. | [Decided] Q22 |
+| Name | "Idle Die" is the working title. The final name will be chosen later. | [Decided] Q33 |
+
+"Could be sold someday" means: use only assets and libraries with licenses that allow commercial use, keep the save format versioned, and keep the architecture ready for a desktop wrapper. **[Proposed]**
+
+---
+
+## 4. Core loop
+
+### Moment to moment
+
+1. Dice on the table roll, either by hand or by helpers.
+2. Each die lands on a face. Its payout is **face value times multipliers** (section 6).
+3. Combos and theme synergies across the whole roll add extra multipliers.
+4. Currency flows in. The player spends it on more dice, higher dice, upgrades and helpers.
+
+### Session to session
+
+1. Climb the dice ladder, by buying higher dice or merging lower ones.
+2. Build theme synergies and set up combos.
+3. Unlock new systems over time: merging, themes, combos, face editing and visitors.
+4. After a day or more, reach a growth wall and **prestige** for permanent rewards (section 17).
+
+### Run to run
+
+Each reset layer goes **deeper into dice**: craft, then mastery, then myth (Q49). Higher layers reveal stranger, more magical dice and new systems.
+
+---
+
+## 5. The dice ladder
+
+**[Decided]** The ladder starts with a **coin**, then a **d4**, then a **d6** (Q4 and the messages after it). It continues through the classic polyhedral dice and then adds **oddities** as late discoveries (Q34).
+
+### Main ladder [Proposed numbers]
+
+| Tier | Die | Faces | Average face | Tier multiplier (T) | Expected value per Rough roll (avg × T) | Base roll time |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | Coin | Heads = 2, Tails = 1 | 1.5 | 1 | 1.5 | 1.0 s |
+| 1 | d4 | 1–4 | 2.5 | 16 | 40.0 | 1.2 s |
+| 2 | d6 | 1–6 | 3.5 | 310 | 1,085 | 1.5 s |
+| 3 | d8 | 1–8 | 4.5 | 6,500 | 29,250 | 1.8 s |
+| 4 | d10 | 0–9 (like percentile dice) | 4.5 | 260,000 | 1,170,000 | 2.0 s |
+| 5 | d12 | 1–12 | 6.5 | 7,400,000 | 48,100,000 | 2.2 s |
+| 6 | d20 | 1–20 | 10.5 | 185,000,000 | 1,942,500,000 | 2.8 s |
+| 7 | d100 | 1–100 | 50.5 | 2,100,000,000 | 106,050,000,000 | 3.5 s |
+
+The expected values are for the **Rough** grade (see "Quality grades" below). Tier multipliers T were recomputed so that a merge up to the next die type always pays about **1.5×** what went into it, now that every type has three grades.
+
+**d10 note [Decided]:** the d10 uses faces 0–9, like real percentile dice. A 0 face pays nothing, which makes face editing (section 13) especially valuable on d10, and its tier multiplier is set so merging into it still beats 1.5×.
+
+**Why tier multipliers exist:** merging up must feel like an upgrade. Without T, a few d6 (about 3.5 each) would become one d8 (4.5) and the player would lose income. The rule is: **a merged die is worth about 1.5 times (never less than 1.45×) the dice that went into it.** T is set to guarantee that (see section 9).
+
+Bigger dice roll more slowly, so speed upgrades matter more on them. Slow, heavy rolls also feel weighty, which suits the cozy feel.
+
+### Quality grades [Decided: grades per die, Proposed numbers]
+
+Forest chose **quality grades per die** as the way to add more tiers to the climb. Every die type exists in **three grades**:
+
+| Grade | Name feel | Grade multiplier (G) | How you get it |
+| --- | --- | --- | --- |
+| 1 | **Rough** | 1 | Bought, or the result of merging up from the previous die type |
+| 2 | **Polished** | 3 | Merge **2 Rough** dice of the same type |
+| 3 | **Flawless** | 9 | Merge **2 Polished** dice of the same type |
+
+So the climb has **24 steps** (8 die types × 3 grades) instead of 8, and each step is a small, frequent reward. Merging the highest grade into the next die type works like this:
+
+- Merging **Flawless** dice of one type (the number needed is in section 9) produces **one Rough die of the next type**.
+- Grades and die types use the same merge interaction, so the player learns one mechanic.
+- A grade merge pays 1.5× (2 Rough = 2 value, 1 Polished = 3 value; 2 Polished = 6 value, 1 Flawless = 9 value), matching the 1.5× rule for type merges.
+- **Direct purchase** (the other path up, section 9) works at each grade: the shop sells Rough dice cheaply and higher grades at a premium that is still more expensive than merging the cheaper grades.
+- Grade is a **die-level property**, separate from themes. A Polished Wooden d6 and a Rough Crystal d6 are different dice.
+- Grades stack with the die payout formula: `die payout = face value × T × G × upgrades × theme bonuses`.
+
+Visually each grade looks clearly different (rough-cut and matte, then smoothed and glossy, then flawless with a glow), so progress is readable at a glance on the table.
+
+### Oddities [Decided as a category, Proposed details]
+
+Oddities are found late, through merges, visitors or prestige unlocks. They break the ladder's rules in interesting ways.
+
+| Oddity | Rule | Where it comes from |
+| --- | --- | --- |
+| d3 | Faces 1–3. Rolls very fast. Counts as a "wild" for straights. | Visitor trade |
+| d7 | Faces 1–7. Prime-numbered faces pay double. | Merge discovery |
+| d13 | Faces 1–13. Rolling a 13 triggers a short luck burst for the whole table. | Prestige layer 1 |
+| Loaded die | One face is weighted. The player chooses which face. | Luck shaping upgrade |
+| Mirrored die | Copies the result of the die next to it. Great for combos. | Prestige layer 1 |
+| d1000 | Faces 1–1000. Extremely slow, enormous payout. | Prestige layer 2 |
+
+### Higher-layer dice [Proposed]
+
+Layers 2 and 3 add mythical dice, for example dice with more than one result per roll, dice that change their own faces, and dice that roll other dice. These are sketched in section 17.
+
+---
+
+## 6. Rolling and payout math
+
+### Payout formula [Decided: face value times multipliers, Q10]
+
+```
+die payout   = face value × tier multiplier (T) × die upgrades × theme bonuses
+roll payout  = (sum of all die payouts) × combo multiplier × global multipliers
+```
+
+- **Face value**: the number on the landed face, after face editing (section 13).
+- **Tier multiplier**: from the ladder table above.
+- **Die upgrades**: per-die-type multipliers bought with currency.
+- **Theme bonuses**: from the die's own themes and from theme synergy across the pile (section 10).
+- **Combo multiplier**: from combos in the whole roll (section 12).
+- **Global multipliers**: prestige bonuses, helper bonuses, achievements.
+
+### How the result is decided [Proposed, important for implementation]
+
+The game logic picks the result first, using a random number generator and any luck shaping. The 3D animation then tumbles the die and lands it on that face. This keeps luck shaping exact, keeps the math honest, and allows offline progress to use exactly the same rules as live play.
+
+### Big numbers [Decided, Q31]
+
+The display format is a player setting: short suffixes (1.2K, 3.4M), scientific notation (1.2e9), or full digits. Internally the game uses a big-number library (section 23).
+
+---
+
+## 7. Manual play and helpers
+
+### Manual play [Decided, Q27]
+
+Early on, you flip and roll by hand. Helpers take over later. Manual rolling stays useful as a **small bonus**.
+
+**[Proposed]** details:
+- Clicking the table (or pressing space) rolls your **hand die**, the current top die you hold.
+- A manual roll pays a **+25% bonus**, upgradeable later.
+- Manual rolls have their own short cooldown equal to the die's roll time, so clicking faster than the dice can land does nothing.
+- Late game, manual play triggers a small "hand of fortune" effect, such as a free reroll of the lowest die on the table, so it stays fun without being required.
+
+### Hiring helpers [Decided, Q6–Q8 and Q29]
+
+- You can hire someone to flip the coin for you. The same applies to every die you hold.
+- Helpers have **distinct roles**, each with a unique effect.
+
+### Helper roles [Proposed list, roles Decided as a concept]
+
+| Role | What they do | Unlocked when | Upgrades improve |
+| --- | --- | --- | --- |
+| **Flipper / Roller** | Automatically rolls one die type station. You hire one per die type. | First hire (coin) | Roll speed |
+| **Banker** | Raises currency gained and the offline cap. | Corner shop stage | Payout %, offline hours |
+| **Luck-charmer** | Shifts odds toward high faces and adds protection rolls. | Luck shaping unlocked | Bias strength |
+| **Combo-spotter** | Raises combo multipliers and spots rarer combos. | Combos unlocked | Combo bonus |
+| **Smith** | Lowers merge costs and raises theme retention on merge. | Merging unlocked | Retention %, merge discount |
+| **Carver** | Makes face editing cheaper and unlocks special faces. | Face editing unlocked | Edit cost, special face slots |
+| **Greeter** | Brings visitors more often and improves their offers. | Visitors unlocked | Visit rate, offer quality |
+
+**[Decided]** Roles unlock **one at a time, with their systems**: each role appears when the system it serves unlocks, so every new hire feels like a milestone. The Roller comes first, the Banker with the corner shop, and the rest follow the unlock order in the table above.
+
+### Helper personality [Decided: light flavor, Proposed details]
+
+Each hire has a name, a portrait or 3D figure, and a few lines of flavor text. Examples: "Pip, who insists heads is luckier"; "Old Marrow, who only trusts bone dice". Helpers level up visibly, for example getting a better chair, a hat, or a little desk.
+
+---
+
+## 8. The side shelf and the pile
+
+This section reconciles two of Forest's ideas:
+
+1. When you upgrade from the coin to the d4, the d4 **replaces** the coin in your hand, but the coin "sits aside" and a hired helper keeps flipping it for income (Q6–Q9).
+2. Later you roll **a whole bunch of dice together**, and **all owned dice roll every time** (Q13, Q14 and Q36).
+
+### How they fit together [Decided: separate side shelf, details Proposed]
+
+Forest chose a **separate side shelf** (decision after the first draft):
+
+- **Hand die**: the single best die you hold. You roll it manually and it gets the manual bonus.
+- **Side shelf**: when you move up to a better hand die, the old die retires to the shelf. Each retired die has its own helper, who keeps rolling it on a slow, steady cycle. This is the "coin sits aside and someone flips it" moment, and it is a **separate passive income stream** from the pile.
+- **The pile**: dice you buy and merge into a large collection that rolls together. Combos and theme synergies are counted across the pile.
+
+**[Proposed] rules to keep the two systems clear:**
+
+- The shelf and the pile are **separate income streams** with separate multipliers. Shelf income is summed on its own and then added to the pile's roll payout.
+- Combos and theme synergies apply to the **pile only**, so the shelf stays simple and readable.
+- Shelf dice are one per tier, and each tier on the shelf is a **permanent fixture** that grows with its own helper upgrades. It is the cozy, slow, background income.
+- Shelf income is a **fraction of the pile's** by the mid game (a flat helper-boosted rate), so it matters early and fades into a nice trickle later. The Banker can raise it.
+- The pile unlocks when merging unlocks (around 20–30 minutes). Before that, the table shows only the hand die and the shelf.
+- There are no slots and no loadouts. You shape the pile by **buying** and **merging** only (Q36, Q37).
+
+### Rendering many dice [Decided, Q15 and Q47]
+
+- Real 3D tumbling dice are shown up to a cap. Beyond it the presentation becomes abstract: a ghosted pile with counters and floating numbers.
+- The cap will be **set from real performance in the prototype**, by stress-testing 25, 100 and 300 dice.
+
+**[Proposed]** abstract mode details: the closest dice remain fully simulated, distant ones become a single animated "pile" mesh with sparkle and number pops, and each die type gets a counter badge ("d8 × 214"). The math is always exact, whatever is drawn. The shelf always stays fully 3D, since it holds only a few dice.
+
+---
+
+## 9. Merging
+
+**[Decided]** Merging is a core mechanic (Q37–Q42):
+- Several dice of one type merge into **the next die type**. Merging is how you climb the ladder.
+- There are **two paths up the ladder**: buy a higher die directly (costly) or merge cheaper ones (patience). This applies from the very first coin-to-d4 step.
+- The number of dice needed **grows up the ladder** (2 Flawless dice early, 4 at the top), so high dice feel rare.
+
+### Merge recipe [Proposed numbers, recomputed for quality grades]
+
+| Merge | Dice needed | Value in | Value out | Ratio | Direct buy price vs. merge |
+| --- | --- | --- | --- | --- | --- |
+| Coin → d4 | 2 Flawless Coin (= 8 Rough) | 27.0 | 40.0 | 1.48× | about 2–3× the merge cost |
+| d4 → d6 | 2 Flawless d4 (= 8 Rough) | 720 | 1,085 | 1.51× | about 2–3× the merge cost |
+| d6 → d8 | 2 Flawless d6 (= 8 Rough) | 19,530 | 29,250 | 1.50× | about 2–3× the merge cost |
+| d8 → d10 | 3 Flawless d8 (= 12 Rough) | 789,750 | 1,170,000 | 1.48× | about 2–3× the merge cost |
+| d10 → d12 | 3 Flawless d10 (= 12 Rough) | 31,590,000 | 48,100,000 | 1.52× | about 2–3× the merge cost |
+| d12 → d20 | 3 Flawless d12 (= 12 Rough) | 1,298,700,000 | 1,942,500,000 | 1.50× | about 2–3× the merge cost |
+| d20 → d100 | 4 Flawless d20 (= 16 Rough) | 69,930,000,000 | 106,050,000,000 | 1.52× | about 2–3× the merge cost |
+
+Rough to Polished to Flawless merges (2 for 1 each, 1.5× value) come first within every type, so each type step costs the player `N` Flawless dice, which is `4N` Rough dice, as shown in brackets.
+
+"Value" is the expected value per roll before upgrades. Roll time is ignored here, and slower big dice slightly reduce the advantage. That is intended, because merging also shrinks the pile, which is good for rendering and readability.
+
+**The tradeoff:** buying directly is fast but expensive. Merging is cheap but needs patience and risks themes (section 10). Both always work, so a player never gets stuck.
+
+### Merge interaction [Proposed]
+
+- The player drags dice together on the table or uses a "Merge" button in the side panel.
+- **Auto-merge [Decided]** unlocks **mid-game**, from a Smith upgrade after a few hours of play (around the 4–6 hour mark, when face editing also appears), once manual merging is well understood. It is a toggle with simple rules the player sets, for example which die types to merge and a minimum theme retention chance.
+- A merge plays a short, satisfying animation: dice spin together, flash and pop out as the new die.
+
+---
+
+## 10. Themes and synergy
+
+**[Decided]** Dice come in **themed sets**, a mix of materials, elements and whimsical themes (Q34, Q43). A theme's effect **amplifies when you have more dice of that theme in your pile** (Forest's idea). Synergy is **layered**: count-based scaling, set thresholds and cross-theme combos, introduced gradually (Q35).
+
+### Themes on a die [Decided: per-theme chance on merge, Proposed details]
+
+Forest's rule: when dice merge, **each theme has a chance to carry into the new die, and some can be lost by chance** (Q41). This implies a die can carry more than one theme.
+
+**[Proposed] theme slots per die:**
+
+| Die | Theme slots |
+| --- | --- |
+| Coin, d4 | 1 |
+| d6, d8 | 2 |
+| d10, d12 | 3 |
+| d20 | 4 |
+| d100 and oddities | 5 |
+
+### Theme retention on merge [Proposed formula]
+
+For each theme present among the merging dice:
+
+```
+retention chance = base 40%
+                 + 50% × (share of input dice carrying that theme)
+                 + Smith and upgrade bonuses
+                 (capped at 95%)
+```
+
+- Feeding in more dice of the same theme raises the chance (Q42, Decided).
+- Helper and upgrade bonuses raise the chance (Q42, Decided).
+- If more themes survive than the new die has slots, the ones carried by the most input dice are kept.
+- The chance is never 100%, so a merge always has a little tension. That is the only "risk" in the game, and it never takes away anything the player already owned outright: they always receive the new, more valuable die.
+
+**Example:** merging three d6, two of them Crystal and one Wood. Crystal: 40% + 50% × 0.67 = 73%. Wood: 40% + 50% × 0.33 = 57%. The d8 has two slots, so both can survive.
+
+### Starter themes [Proposed]
+
+| Theme | Style | Effect |
+| --- | --- | --- |
+| Wood | Material | +flat bonus to face value |
+| Bone | Material | Chance to "crit" for ×3 |
+| Crystal | Material | Rerolls this die's result if it lands on its lowest face |
+| Brass | Material | Its station helper rolls faster |
+| Fire | Element | Pays more when it lands on a high face |
+| Water | Element | Raises the minimum face (smooths luck) |
+| Earth | Element | Raises offline earnings |
+| Air | Element | Rolls faster |
+| Cheese | Whimsical | Visitors arrive more often |
+| Ghost | Whimsical | Chance to roll twice |
+| Candy | Whimsical | Chance to drop a bonus currency |
+
+### Synergy layers [Decided as layered, Proposed numbers]
+
+1. **Count scaling** (first layer): each die carrying a theme strengthens that theme's effect by +2% for the whole pile, with diminishing returns past 50 dice.
+2. **Set thresholds** (second layer): owning 2, 4, 8, 16 and 32 dice of a theme unlocks bonus tiers. For example, Fire 8 means fire crits spread to adjacent dice.
+3. **Cross-theme combos** (third layer): specific pairs unlock special effects. For example, Fire + Water gives "Steam" (temporary speed bursts), Bone + Ghost gives "Haunted" (rerolled dice keep the higher result), and Candy + Cheese gives "Picnic" (visitors bring gifts).
+
+### Where new themes come from [Decided, Q44]
+
+All three sources: **sold in the shop**, **found by merging** (a merge can rarely produce a theme none of the inputs had), and **unlocked by milestones and prestige**.
+
+---
+
+## 11. Luck shaping
+
+**[Decided]** Luck matters, but the player can shape it by biasing odds, rerolling and protecting against bad rolls (Q25).
+
+### Tools [Proposed]
+
+| Tool | Effect | Source |
+| --- | --- | --- |
+| Bias | Shifts face probabilities toward higher faces, a few percent at a time. | Luck-charmer upgrades |
+| Reroll | Automatically rerolls a die that lands on its lowest faces. | Crystal theme, special faces |
+| Floor | Sets a minimum face value for a die type. | Water theme, upgrades |
+| Loaded die | Lets the player choose a face to weight heavily on one die. | Oddity |
+| Pity | Guarantees a high roll after a run of low ones. | Late luck upgrade |
+
+All odds are visible in the die's info panel, since the nerdy core wants honest numbers. For example: "d8: faces 1–3 at 10%, faces 4–8 at 14%."
+
+---
+
+## 12. Combos
+
+**[Decided]** Combos such as pairs, straights and matching faces are a **core system** (Q14).
+
+Combos are counted across **every die in the roll**. Because the pile can hold hundreds of dice, combos are scored in categories with diminishing returns, so they stay meaningful without exploding.
+
+### Combo list [Proposed]
+
+| Combo | Condition | Bonus |
+| --- | --- | --- |
+| Pair | Two dice show the same face | +5% each, diminishing |
+| Triple / Quad / Five-of-a-kind | 3, 4 or 5+ dice show the same face | +15% / +35% / +75% |
+| Straight | Faces form a run of consecutive values (length L ≥ 3) | +10% × L |
+| Max roll | A die lands on its highest face | +3% each, diminishing |
+| Same-type sweep | Every die of one type shows the same face | ×2 for that die type |
+| Theme match | Dice sharing a theme show the same face | Theme effect triggers twice |
+| Full house | A triple and a pair in the same roll | +50% |
+
+```
+combo multiplier = 1 + (sum of combo bonuses, each category with diminishing returns)
+```
+
+The Combo-spotter helper raises bonuses and unlocks rarer combos. A small combo feed beside the scene pops up named combos ("Straight of 7!") to give the math a satisfying voice.
+
+---
+
+## 13. Face editing
+
+**[Decided]** Face editing unlocks later. **Number swaps come first, special faces later** (Q28).
+
+### Stage 1: number swaps [Proposed]
+
+- Replace a face's number with a higher one, for example turning a d6's 1 into a 4.
+- Costs a dedicated currency (section 14), and the cost rises steeply with each edit on the same die type.
+- An edit applies to **every die of that type**, so it stays manageable with a large pile.
+- Each face can be raised to at most 2× the die's maximum face, so a d6 face can go up to 12.
+
+### Stage 2: special faces [Proposed]
+
+| Special face | Effect |
+| --- | --- |
+| Double | Doubles the whole die's payout |
+| Wild | Counts as any number for combos |
+| Reroll | Rerolls and keeps the better result |
+| Gold | Drops a rare currency |
+| Echo | Repeats the previous roll's result |
+| Spark | Gives the next roll of the whole table +10% |
+
+Each die type has a limited number of special face slots, raised by Carver upgrades.
+
+---
+
+## 14. Currencies
+
+**[Decided]** There are **several currencies, unlocked over time**, each tied to a system (Q16).
+
+### Proposed currencies
+
+| Currency | Earned from | Spent on | Unlocks |
+| --- | --- | --- | --- |
+| **Pips** | Every roll | Dice, helpers, basic upgrades | Start |
+| **Tokens** | Combos | Luck and combo upgrades | Combos |
+| **Shavings** | Merging (a byproduct) | Face editing | Face editing |
+| **Gold** | Gold faces, Candy theme, visitors | Rare dice, themes, special faces | Special faces |
+| **Embers** | Prestige layer 1 | Permanent bonuses | First prestige |
+| **Sigils** | Prestige layer 2 | Layer 2 upgrades | Layer 2 |
+| **Legends** | Prestige layer 3 | Layer 3 upgrades | Layer 3 |
+| **Event tokens** | Seasonal events | Limited seasonal dice and decor | Seasonal events |
+
+All names are **[Proposed]** and easy to rename.
+
+---
+
+## 15. Upgrades
+
+**[Decided]** Simple upgrades (roll speed and multipliers) come early. Face editing comes later as a depth layer (Q11).
+
+### Upgrade categories [Proposed]
+
+| Category | Examples | Cost curve |
+| --- | --- | --- |
+| Per die type | Roll speed, payout multiplier, manual bonus | Base × 1.15^level |
+| Helpers | Hire, speed, role effects | Base × 1.18^level |
+| Shop | Bigger table, offline cap, visitor rate | Hand-tuned steps |
+| Luck | Bias, floor, pity | Tokens, base × 1.25^level |
+| Merge | Retention bonus, merge discount, auto-merge | Pips and Shavings |
+
+### Purchase prices [Proposed]
+
+- Buying the nth die of a type costs base × 1.12^n, so each extra die costs a little more.
+- Buying a higher die directly costs 2–3× what merging into it would (section 9).
+
+---
+
+## 16. Offline progress
+
+**[Decided]** Offline progress is **generous but capped**, and upgrades raise the cap (Q18).
+
+**[Proposed]** details:
+- Offline earnings use the full helper income rate, simulated with the same math as live play. Manual bonuses are not included.
+- The base cap is 8 hours, and upgrades and the Banker can raise it to 24 hours.
+- On return, a cozy "while you were away" card shows the earnings, the best combo and any visitors who left gifts.
+- Merging does not happen offline unless auto-merge is unlocked.
+
+---
+
+## 17. Prestige and reset layers
+
+**[Decided]**:
+- After a long climb through the dice tiers, prestige is a reset **back to the coin** (Q12).
+- Prestige gives **a mix of** a permanent currency, new dice shapes that persist, and permanent shop expansion (Q30).
+- The first run before the first prestige takes **a day or more** (Q17).
+- There will be **three or more nested reset layers** (Q48), each going **deeper into dice: craft, then mastery, then myth** (Q49).
+- Players are encouraged to reset by **all three**: growth slows down, a preview shows what the reset gives, and some content can only be reached through prestige (Q50).
+
+### Layer 1: Craft ("Recast") [Proposed]
+
+- **Resets:** dice, Pips, Tokens, Shavings, per-die upgrades and helper levels.
+- **Keeps:** Embers, shop expansions, discovered themes (in the collection), achievements and prestige-unlocked dice shapes.
+- **Embers gained:** based on the best die reached and total Pips earned, for example Embers = floor((total Pips / 1e9)^0.4) + 5 × (highest tier reached). The preview shows this number live.
+- **Embers buy:** permanent multipliers, starting helpers, higher starting dice, extra theme slots, a starting retention bonus, and the oddities d13 and the mirrored die.
+
+### Layer 2: Mastery ("Ascend") [Proposed]
+
+- **Resets:** everything in layer 1, including Embers.
+- **Keeps:** Sigils and all mastery unlocks.
+- **New systems:** dice mastery (each die type gains XP from rolls and unlocks perks), d1000, and dice that produce more than one result per roll.
+
+### Layer 3: Myth [Proposed]
+
+- **Resets:** layers 1 and 2.
+- **Keeps:** Legends.
+- **New systems:** mythical dice with rule-breaking effects, such as a die that rolls other dice, a die whose faces change each roll, or a die tied to the shop's history. The shop gets a matching visual transformation.
+
+More layers can be added later if play shows they are needed.
+
+### Growth wall [Proposed]
+
+Cost curves steepen past the d20 so that, without prestige, a run's income growth slows to a crawl after roughly 48–72 hours. The reset preview makes the trade clear when resetting becomes worth it.
+
+---
+
+## 18. Visitors and seasonal events
+
+**[Decided]** The game has **both random shop visitors and seasonal events** (Q51). Visitors offer **a mix of trades and deals, quests and requests, and gifts and luck** (Q52).
+
+### Visitor types [Proposed]
+
+| Visitor | Offer | Example |
+| --- | --- | --- |
+| Traveling merchant | A trade or deal | "A crystal d8 for 40% of your Pips?" |
+| Collector | A request (quest) | "Show me a straight of 5 within 10 minutes; I'll reward you." |
+| Old gambler | Gifts and luck | Leaves a temporary +50% luck burst. |
+| Apprentice | A gift | Leaves a free themed die. |
+| Odd stranger | A rare oddity | Offers a d3 or d7 for Gold. |
+
+**[Proposed]** rules: a visitor arrives every 5–15 minutes while playing and waits about 3 minutes. While offline, at most one visitor waits for you, leaving a gift. Visitors never punish you for missing them.
+
+### Seasonal events [Proposed]
+
+Holiday themes and limited dice return yearly, for example a frost theme in winter or a pumpkin die in autumn. They are earned with event tokens and never sold for money. Events are an ongoing-content feature, so they can come after the core game is stable.
+
+---
+
+## 19. Later layers: achievements, collection, challenges
+
+**[Decided]** All three are planned for later, after the core loop and prestige work (Q24).
+
+- **Achievements:** milestones with small permanent bonuses, shown on a trophy wall in the shop.
+- **Dice collection book:** an illustrated book of every die type, theme, oddity and helper, with discovery progress and flavor text.
+- **Challenge runs:** special-rule runs with permanent rewards, for example "one die only", "no helpers" or "themes always lost on merge".
+
+---
+
+## 20. Presentation: art, camera, UI, audio
+
+### Art [Decided: soft stylized 3D, Q19]
+
+**[Proposed]** guidelines:
+- Rounded, slightly chunky dice with soft bevels and warm materials.
+- Clean, readable faces with pips on d6 and numerals on others.
+- Each theme gets a clear material and color identity, with colorblind-safe palettes and patterns as a backup cue.
+- Warm lamp lighting, soft shadows and a gentle depth of field.
+
+### Camera [Proposed]
+
+A slightly elevated three-quarter view of the table. The camera pulls back slowly as the pile grows and as the shop expands. The player can orbit a little, but not freely.
+
+### Layout [Decided: scene plus side panels, Q45]
+
+```
++-----------------+----------------------------+-----------------+
+| LEFT PANEL      |                            | RIGHT PANEL     |
+| Shop / Upgrades |        3D SCENE            | Helpers         |
+| Dice to buy     |   (table, dice, helpers)   | Merging         |
+|                 |                            | Themes / Combos |
++-----------------+----------------------------+-----------------+
+| Currencies bar        |   Combo feed   |   Settings, save     |
++------------------------------------------------------------------+
+```
+
+Panels can collapse so that the scene can fill the screen for pure watching.
+
+### Audio [Decided: central to the feel, Q21]
+
+**[Proposed]**:
+- Dice clatter with several variations per material: wood knocks, crystal chimes, brass clinks.
+- Soft chimes for payouts, rising in pitch for bigger combos.
+- Ambient music: a warm, low-key loop for each shop stage and each reset layer.
+- Shop ambience such as the hearth, murmurs and doors, which grows as the shop grows.
+- Separate volume sliders for music, effects and ambience.
+
+### Accessibility [Proposed]
+
+Reduced-motion mode (fewer tumbles and more abstract results), colorblind-safe theme cues, a text size setting, and full keyboard control.
+
+---
+
+## 21. Onboarding and pacing targets
+
+### Onboarding [Decided: learn by doing, Q46]
+
+No text tutorial. The coin flip leads directly into the first hire, and gentle hints appear as each new system unlocks.
+
+**[Proposed]** first minutes:
+1. The screen shows only a coin on a table and a soft hint: "Click to flip."
+2. After a few flips, the "Buy a d4" button appears.
+3. The coin moves aside, and the "Hire someone to flip it" button appears.
+4. Each new system's panel slides in only when it unlocks, with a one-line hint.
+
+### Pacing targets [Decided: slower overall; numbers Proposed, tune in playtesting]
+
+Forest chose **slower overall** pacing, with the first prestige after about **2–3 days** of play. The very first steps stay quick so the opening hooks, and everything after stretches.
+
+| Milestone | Target time from a fresh start |
+| --- | --- |
+| First d4 | 2–3 minutes |
+| First helper | 5–10 minutes |
+| First d6 | about 20 minutes |
+| Quality grades (Polished) unlock | 30–45 minutes |
+| Merging dice types unlocks | 45–60 minutes |
+| Combos matter (several dice) | 1–1.5 hours |
+| First d8 | about 2 hours |
+| Themes unlock | about 4 hours |
+| Visitors unlock | about 6 hours |
+| Face editing and auto-merge unlock | 8–12 hours |
+| First d12 | about 20 hours |
+| First d20 | about 36 hours |
+| First prestige feels worth it | 48–72 hours |
+
+Offline progress (section 16) is what makes this pace comfortable: a player who checks in morning and evening still advances steadily.
+
+--- | --- |
+| First d4 | 1–2 minutes |
+| First helper | 3–5 minutes |
+| First d6 | about 10 minutes |
+| Merging unlocks | 20–30 minutes |
+| Combos matter (several dice) | 30–45 minutes |
+| First d8 | about 1 hour |
+| Themes unlock | about 2 hours |
+| Visitors unlock | about 3 hours |
+| Face editing unlocks | 4–6 hours |
+| First d12 | about 10 hours |
+| First d20 | about 18 hours |
+| First prestige feels worth it | 24–36 hours |
+
+---
+
+## 22. Open questions
+
+1. ~~Reconciling "the coin sits aside with a helper" and "all dice roll in a pile"~~: resolved. A separate side shelf (section 8).
+2. ~~Whether helper roles unlock one at a time or several early~~: resolved. One at a time with systems (section 7).
+3. The exact 3D dice cap, to be measured in the prototype (section 8).
+4. ~~Whether the d10 uses faces 0–9 or 1–10~~: resolved. 0–9, like percentile dice (section 5).
+5. Final currency names (section 14).
+6. Final theme list and effects (section 10).
+7. Combo bonus numbers and the diminishing-returns curve (section 12).
+8. Layer 2 and layer 3 details (section 17).
+9. ~~Whether auto-merge exists, and how early~~: resolved. Mid-game, from a Smith upgrade (section 9).
+10. Desktop wrapper choice (Tauri or Electron) when the time comes.
+11. The final game name.
+12. Monetization if sold someday: **[Decided] undecided for now.** Keep the design free of any monetization mechanics, so a choice can be made near release without rework.
+
+---
+
+## 23. Technical architecture [Proposed]
+
+### Stack
+
+| Part | Choice | Why |
+| --- | --- | --- |
+| Language | TypeScript | Safety for complex game math |
+| Build | Vite | Fast dev server, simple static builds |
+| Rendering | Three.js with instanced meshes | Mature WebGL library; instancing allows many dice |
+| Physics | A light physics library (for example Rapier or cannon-es) for visible dice only, or scripted tumbles | Real tumbles up to the cap |
+| Big numbers | break_eternity.js (or break_infinity.js) | Idle numbers go far past 1e308 |
+| Audio | Web Audio through a small wrapper (for example Howler.js) | Many layered sounds, low latency |
+| UI | Plain HTML and CSS panels over the canvas (or a small framework such as Preact) | Panels are easier as HTML than in 3D |
+| Tests | Vitest for the game logic | The math must be testable without rendering |
+
+### Structure
+
+```
+src/
+  core/         pure game logic: state, ticks, rolls, payout, merging, themes, combos, prestige
+  data/         die, theme, helper, upgrade and combo definitions as data tables
+  render/       Three.js scene, dice meshes, animations, abstract-pile mode
+  ui/           side panels, currency bar, settings, popups
+  audio/        sound manager and sound sets
+  save/         save, load, export, import, version migrations
+  main.ts
+```
+
+### Key rules
+
+- **Logic and rendering are separate.** The core runs at a fixed tick (for example 10 per second) and knows nothing about 3D. The renderer only shows what the core decided.
+- **Results first, animation second.** The core picks each face, and the animation lands on it (section 6).
+- **Offline equals online.** Offline progress runs the same core math in large steps.
+- **Data-driven content.** Dice, themes, helpers and combos live in data tables so balancing doesn't need code changes.
+- **Saves:** JSON in localStorage, autosaved every 30 seconds and on tab close, with a schema version and migrations. Export and import use a compressed text string. Cloud sync can later reuse the same format.
+
+---
+
+## 24. Prototype and milestone roadmap [Proposed]
+
+### M0: Prototype (prove the feel)
+
+- A cozy table scene with one tumbling coin, soft lighting and placeholder sounds.
+- Manual flip, face value times multiplier, and a speed upgrade.
+- Buying a d4 and a d6, both by direct purchase and by merging.
+- One hireable roller and capped offline earnings.
+- A debug stress test spawning 25, 100 and 300 dice, to measure and set the 3D cap.
+
+**Not in M0:** themes, combos, face editing, prestige, visitors and audio polish.
+
+### Later milestones
+
+| Milestone | Content |
+| --- | --- |
+| M1: Core ladder | Coin to d12, all helper stations, upgrades, offline progress, save and export, number format setting |
+| M2: Pile systems | Merging fully, themes with retention and synergy, combos, abstract pile mode, the Tokens and Shavings currencies |
+| M3: Depth | Face editing (both stages), luck shaping tools, remaining helper roles, d20 and d100 |
+| M4: Prestige 1 | Recast, Embers, shop expansion, oddities, the growth wall and reset preview |
+| M5: Life | Visitors, achievements, collection book, real audio and music |
+| M6: Deep meta | Layers 2 and 3, challenge runs, seasonal events |
+| M7: Release prep | Balance pass, accessibility, polish, optional desktop wrapper |
+
+---
+
+## 25. Decision log
+
+Every answer from the planning session on 2026-12-08, in order.
+
+| # | Question | Forest's answer |
+| --- | --- | --- |
+| 1 | What should playing feel like? | Cozy and hypnotic, plus a nerdy math toy |
+| 2 | Physical dice or abstract UI? | Physical 3D dice |
+| 3 | How many dice at the start? | Just one |
+| 4 | How should a roll feel? | Answered with a new idea instead: you start with a coin you flip, then get a d4, then a d6 |
+| 5 | How does the coin become dice? | It evolves up the ladder (coin, d4, d6) |
+| 6 | What happens to the coin when you upgrade? | It is replaced by the die, but you can hire someone to flip it automatically |
+| 7 | Who is the helper? | Answered: the same applies to every previous die |
+| 8 | What happens to the helper when you upgrade? | Answered: the coin sits aside and the helper flips it |
+| 9 | Does the old die keep paying out? | Yes, the helper flips it for income |
+| 10 | What do dice pay? | Face value times multipliers |
+| 11 | What can you spend on? | Both: speed and multipliers early, face editing later |
+| 12 | What happens at the top die? | Both: new dice tiers, then optional prestige |
+| 13 | Platform? | Browser first, others later. Also: you unlock extra dice over time, rolled together, eventually a whole bunch |
+| 14 | Should combos be part of the game? | Yes, a core system |
+| 15 | How should many dice look? | 3D up to a cap, then abstract |
+| 16 | How many currencies? | Several over time |
+| 17 | First run length before prestige? | A day or more |
+| 18 | Offline progress? | Generous but capped |
+| 19 | Art style? | Soft stylized 3D |
+| 20 | Who writes the code? | Claude builds, Forest steers |
+| 21 | Sound and music? | Central to the feel |
+| 22 | Audience? | Personal now, could be sold someday |
+| 23 | Story? | Light flavor and characters |
+| 24 | Extras? | Achievements, collection and challenges, all eventually |
+| 25 | Luck vs predictable math? | Luck you can shape |
+| 26 | Setting? | A dice shop or tavern |
+| 27 | How active is the game? | Manual early, auto later |
+| 28 | How does face editing work? | Both, in stages |
+| 29 | Helper kinds? | Distinct roles |
+| 30 | What does prestige give? | A mix of currency, dice shapes and shop expansion |
+| 31 | Big number display? | Player's choice |
+| 32 | Saving? | Local now, cloud later |
+| 33 | Game name? | Decide later |
+| 34 | Which dice types exist? | Classic plus oddities, plus themed dice whose effect amplifies with more of the same theme |
+| 35 | How does theme synergy work? | All of these, layered |
+| 36 | How is a big pile managed? | Automatic pile: all owned dice roll |
+| 37 | How do you shape the pile? | Buy and merge dice |
+| 38 | What does merging do? | Merge into the next die type |
+| 39 | Merging vs the early coin, d4, d6 steps? | Both paths: buy directly or merge |
+| 40 | How many dice per merge? | Grows up the ladder |
+| 41 | Do merged dice keep their theme? | Each theme has a chance to be kept and can be lost |
+| 42 | How to influence retention? | Both: more same-theme dice and helper bonuses |
+| 43 | First themes? | All styles, mixed |
+| 44 | How do themes become available? | All of these: shop, merges and unlocks |
+| 45 | Screen layout? | Scene plus side panels |
+| 46 | Onboarding? | Learn by doing |
+| 47 | 3D dice cap? | Decide by prototype |
+| 48 | How many reset layers? | Three or more (the helper starting roles question was shelved) |
+| 49 | What is each layer about? | Going deeper into dice |
+| 50 | What motivates a reset? | All of these: slowdown, preview and gated content |
+| 51 | Events? | Both random visitors and seasonal events |
+| 52 | What do visitors offer? | A mix of trades, quests and gifts |
+| 53 | Fail states? | Never lose anything |
+| 54 | Speed controls or time-skips? | Neither |
