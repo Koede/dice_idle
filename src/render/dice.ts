@@ -120,6 +120,48 @@ function restingRotation(tier: number, face: number): THREE.Quaternion {
   return yaw.multiply(q);
 }
 
+/** Local direction that points up when `face` is the rolled result. */
+export function upDirFor(tier: number, face: number): THREE.Vector3 {
+  if (tier === 0) return new THREE.Vector3(0, face === 0 ? -1 : 1, 0);
+  if (tier === 1) return TETRA_CORNERS[(face - 1) % 4].clone();
+  const i = D6_FACES.indexOf(face);
+  return i >= 0 ? D6_NORMALS[i].clone() : UP.clone();
+}
+
+/** Every local direction that can end up pointing up after a roll. */
+export function allUpDirs(tier: number): THREE.Vector3[] {
+  if (tier === 0) return [new THREE.Vector3(0, -1, 0), UP.clone()];
+  if (tier === 1) return TETRA_CORNERS.map((c) => c.clone());
+  return D6_NORMALS.map((n) => n.clone());
+}
+
+const symmetryCache = new Map<number, THREE.Quaternion[]>();
+
+/** The rotations that map the die's shape onto itself (used to relabel faces without a visible jump). */
+export function symmetryGroup(tier: number): THREE.Quaternion[] {
+  const kind = Math.min(tier, 2);
+  const cached = symmetryCache.get(kind);
+  if (cached) return cached;
+  const axis = (x: number, y: number, z: number, a: number) =>
+    new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(x, y, z).normalize(), a);
+  const gens =
+    kind === 0
+      ? [axis(1, 0, 0, Math.PI)]
+      : kind === 1
+        ? [axis(1, 1, 1, (2 * Math.PI) / 3), axis(1, 0, 0, Math.PI)]
+        : [axis(1, 0, 0, Math.PI / 2), axis(0, 1, 0, Math.PI / 2)];
+  const group: THREE.Quaternion[] = [new THREE.Quaternion()];
+  const same = (a: THREE.Quaternion, b: THREE.Quaternion) => Math.abs(a.dot(b)) > 0.999;
+  for (let i = 0; i < group.length; i++) {
+    for (const g of gens) {
+      const q = g.clone().multiply(group[i]);
+      if (!group.some((h) => same(h, q))) group.push(q);
+    }
+  }
+  symmetryCache.set(kind, group);
+  return group;
+}
+
 /** Height of the die's centre when it rests on the table. */
 function restHeight(tier: number, scale: number): number {
   if (tier === 0) return 0.06 * scale;
@@ -132,7 +174,11 @@ export class DieVisual {
   readonly tier: number;
   readonly grade: number;
   private home: THREE.Vector3;
-  private scale: number;
+  readonly scale: number;
+  /** True while the physics table moves this die instead of the scripted tumble. */
+  physical = false;
+  /** Shape symmetry applied on top of the physics pose so the decided face shows on top. */
+  correction = new THREE.Quaternion();
   private animStart = 0;
   private animDuration = 0;
   private endQuat = new THREE.Quaternion();
@@ -157,6 +203,7 @@ export class DieVisual {
 
   /** World position just above the die, for floating payout numbers. */
   labelPosition(): THREE.Vector3 {
+    if (this.physical) return this.mesh.position.clone().add(new THREE.Vector3(0, 0.7 * this.scale, 0));
     return new THREE.Vector3(this.home.x, this.home.y + restHeight(this.tier, this.scale) + 0.7 * this.scale, this.home.z);
   }
 
@@ -171,7 +218,7 @@ export class DieVisual {
   }
 
   update(now: number): void {
-    if (this.animDuration === 0) return;
+    if (this.animDuration === 0 || this.physical) return;
     const t = Math.min(1, (now - this.animStart) / this.animDuration);
     const ease = 1 - (1 - t) ** 3;
     // Rotation: tumble around a random axis that unwinds onto the resting face.

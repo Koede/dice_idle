@@ -12,6 +12,7 @@ setMuted(game.state.settings.muted);
 
 const stage = $('stage');
 const scene = new TableScene($<HTMLCanvasElement>('scene'), game);
+scene.setPhysics(game.state.settings.physics);
 const popups = $('popups');
 const modal = $('modal');
 const fmt = (n: number) => formatNumber(n, game.state.settings.numberFormat);
@@ -32,6 +33,8 @@ scene.onLand = ({ position, payout, big }) => {
   popups.appendChild(el);
   el.addEventListener('animationend', () => el.remove());
 };
+
+scene.onImpact = (strength) => clack(Math.min(0.22, 0.025 * strength));
 
 // ---------- modal ----------
 
@@ -61,6 +64,7 @@ function replaceState(state: ReturnType<typeof newState>): void {
   game.state = state;
   game.tableCooldown = 0;
   setMuted(state.settings.muted);
+  scene.setPhysics(state.settings.physics);
   saveGame(game.state);
 }
 
@@ -97,6 +101,11 @@ function handleAction(act: string, arg: string): void {
     case 'mute':
       game.state.settings.muted = !game.state.settings.muted;
       setMuted(game.state.settings.muted);
+      break;
+    case 'physics':
+      game.state.settings.physics = !game.state.settings.physics;
+      scene.setPhysics(game.state.settings.physics);
+      saveGame(game.state);
       break;
     case 'stress': scene.setStressDice(Number(arg)); return;
     case 'export':
@@ -169,7 +178,7 @@ function drawUi(force = false): void {
   setHtml('left', renderLeft(game));
   // Do not rebuild the right panel while its dropdown is open.
   if (!(document.activeElement instanceof HTMLSelectElement)) {
-    setHtml('right', renderRight(game, { fps, stressCount: scene.stressCount() }));
+    setHtml('right', renderRight(game, { fps, stressCount: scene.stressCount(), physicsMs: scene.physicsSimMs() }));
   }
   setHtml('hint', hintText(game));
 }

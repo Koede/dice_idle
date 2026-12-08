@@ -7,6 +7,7 @@ import type { Game } from '../core/game';
 
 export interface UiExtras {
   fps: number;
+  physicsMs: number;
   stressCount: number;
 }
 
@@ -121,6 +122,7 @@ export function renderRight(game: Game, extras: UiExtras): string {
         <option value="sci" ${s.settings.numberFormat === 'sci' ? 'selected' : ''}>1.20e3</option>
         <option value="full" ${s.settings.numberFormat === 'full' ? 'selected' : ''}>1,200</option>
       </select></div>
+    <div class="row"><span>Table physics</span><button class="small" data-act="physics">${s.settings.physics ? 'On' : 'Off'}</button></div>
     <div class="row"><span>Sound</span><button class="small" data-act="mute">${s.settings.muted ? 'Off' : 'On'}</button></div>
     <div class="row"><button class="small" data-act="export">Export save</button><button class="small" data-act="import">Import save</button><button class="small" data-act="reset">Reset</button></div>
     <h2>Stress test</h2>
@@ -132,7 +134,8 @@ export function renderRight(game: Game, extras: UiExtras): string {
       <button class="small" data-act="stress" data-arg="1000">1000</button>
       <button class="small" data-act="stress" data-arg="0">Clear</button>
     </div>
-    <div class="row"><span>${extras.stressCount} test dice</span><span><b>${extras.fps.toFixed(0)}</b> frames per second</span></div>`;
+    <div class="row"><span>${extras.stressCount} test dice</span><span><b>${extras.fps.toFixed(0)}</b> frames per second</span></div>
+    ${s.settings.physics ? `<div class="row"><span>Last physics throw</span><span><b>${extras.physicsMs.toFixed(0)}</b> ms to simulate</span></div>` : ''}`;
   return html;
 }
 

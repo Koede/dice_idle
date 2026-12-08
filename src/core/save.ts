@@ -26,6 +26,7 @@ export function normalize(raw: unknown): GameState {
   s.shelfHelpers = DICE.map((_, t) => r.shelfHelpers?.[t] === true);
   if (!['suffix', 'sci', 'full'].includes(s.settings.numberFormat)) s.settings.numberFormat = 'suffix';
   s.settings.muted = s.settings.muted === true;
+  s.settings.physics = s.settings.physics === true;
   return s;
 }
 
