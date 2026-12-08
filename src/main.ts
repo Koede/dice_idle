@@ -1,4 +1,4 @@
-import { chime, clack, setMuted } from './audio';
+import { chime, clack, setMuted, unlockAudio } from './audio';
 import { formatDuration, formatNumber, type NumberFormat } from './core/format';
 import { Game, newState } from './core/game';
 import { clearSave, exportSave, importSave, loadGame, saveGame } from './core/save';
@@ -67,6 +67,7 @@ function replaceState(state: ReturnType<typeof newState>): void {
 // ---------- input ----------
 
 function manualRoll(): void {
+  unlockAudio();
   game.rollTable(true);
 }
 
