@@ -1,6 +1,7 @@
 import * as CANNON from 'cannon-es';
 import * as THREE from 'three';
 import { allUpDirs, symmetryGroup, upDirFor, type DieVisual } from './dice';
+import { BALL_RADIUS, isBall, isPoly, polyShape } from './shapes';
 
 // Physics table mode. The game still decides every result first. When the
 // table is thrown, the whole throw is simulated ahead of time, then played
@@ -24,6 +25,7 @@ const tmp = new CANNON.Vec3();
 
 /** How squarely a die sits: 1 when a face is flat on the felt, lower when tipped or on an edge. */
 function flatness(e: Entry): number {
+  if (e.dirs.length === 0) return 1;
   let best = -1;
   for (const d of e.dirs) {
     e.body.quaternion.vmult(d, tmp);
@@ -51,9 +53,19 @@ interface Playback {
   /** Frame and strength of each knock, for the clatter sounds. */
   impacts: [number, number][];
   played: number;
+  /** Number swaps for polyhedral dice, done at the switch frame. */
+  relabels: (() => void)[];
 }
 
 function shapeFor(tier: number, scale: number): CANNON.Shape {
+  if (isPoly(tier)) {
+    const shape = polyShape(tier);
+    return new CANNON.ConvexPolyhedron({
+      vertices: shape.vertices.map((v) => new CANNON.Vec3(v.x * scale, v.y * scale, v.z * scale)),
+      faces: shape.faces.map((f) => [...f]),
+    });
+  }
+  if (isBall(tier)) return new CANNON.Sphere(BALL_RADIUS * scale);
   // Coins get a slightly thicker body than they look, so they cannot get wedged under a die.
   if (tier === 0) return new CANNON.Cylinder(0.5 * scale, 0.5 * scale, Math.max(0.12 * scale, 0.09), 24);
   if (tier === 1) {
@@ -122,10 +134,7 @@ export class TablePhysics {
       wall.quaternion.setFromEuler(0, -a, 0);
       world.addBody(wall);
     }
-    // The side shelf is a solid block, so table dice bounce off it.
-    const shelf = new CANNON.Body({ mass: 0, material: felt, shape: new CANNON.Box(new CANNON.Vec3(0.85, 2, 1.95)) });
-    shelf.position.set(-4.4, 2, 0.2);
-    world.addBody(shelf);
+
   }
 
   /** Replaces the dice in the world with these visuals, at their current poses. */
@@ -139,7 +148,7 @@ export class TablePhysics {
         material: this.diceMaterial,
         shape: shapeFor(visual.tier, s),
         linearDamping: 0.25,
-        angularDamping: 0.3,
+        angularDamping: isBall(visual.tier) ? 0.6 : 0.3,
         sleepSpeedLimit: 0.3,
         sleepTimeLimit: 0.2,
       });
@@ -227,10 +236,15 @@ export class TablePhysics {
 
     // Pick, for each thrown die, the symmetry that puts the decided face on top.
     const before = this.entries.map((e) => e.visual.correction.clone());
+    const relabels: (() => void)[] = [];
     for (const t of throws) {
       const e = this.entries.find((x) => x.visual === t.visual);
       if (!e) continue;
       const bq = new THREE.Quaternion(e.body.quaternion.x, e.body.quaternion.y, e.body.quaternion.z, e.body.quaternion.w);
+      if (t.visual.relabels) {
+        relabels.push(() => t.visual.relabelForLanding(bq, t.face));
+        continue;
+      }
       let landed = UP;
       let best = -Infinity;
       for (const d of allUpDirs(t.visual.tier)) {
@@ -268,6 +282,7 @@ export class TablePhysics {
       after,
       impacts: this.impacts,
       played: 0,
+      relabels,
     };
     this.lastSimMs = performance.now() - t0;
     this.lastSeconds = seconds;
@@ -288,6 +303,10 @@ export class TablePhysics {
       q1.set(fr[b + 3], fr[b + 4], fr[b + 5], fr[b + 6]);
       m.quaternion.copy(q0.slerp(q1, f)).multiply(frame < pb.switchFrame ? pb.before[i] : pb.after[i]);
     });
+    if (frame >= pb.switchFrame && pb.relabels.length) {
+      for (const r of pb.relabels) r();
+      pb.relabels = [];
+    }
   }
 
   /** Jumps any running throw to its end, so the meshes rest where the world is. */

@@ -1,23 +1,29 @@
 import * as THREE from 'three';
-import { BAL, DICE, GRADES } from '../core/data';
+import { BAL, DICE, HELPERS, gradesFor } from '../core/data';
 import type { Game, RollEvent } from '../core/game';
-import { COIN_SCALE, DieVisual, StressDie } from './dice';
+import { DieVisual, StressDie } from './dice';
+import { portrait } from './portraits';
 import { TablePhysics, type Throw } from './physics';
 
 export interface LandInfo {
   position: THREE.Vector3;
   payout: number;
   big: boolean;
+  event: RollEvent;
 }
 
-/** The cozy table: a hand die in the middle, the shelf on the left, the pile around it. */
+/** The cozy table: the hand die in the middle, the pile around it, helpers standing behind. */
 export class TableScene {
   readonly renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera: THREE.PerspectiveCamera;
   private hand: DieVisual | null = null;
-  private shelf: (DieVisual | null)[] = [];
   private pile: DieVisual[] = [];
+  /** A warm ring on the felt under the die in your hand. */
+  private handRing: THREE.Mesh;
+  /** Hired helpers standing around the table. */
+  private helperSprites = new Map<string, { sprite: THREE.Sprite; base: THREE.Vector3; hop: number }>();
+  private helperSignature = '';
   private stress: StressDie[] = [];
   private signature = '';
   private clock = new THREE.Clock();
@@ -64,15 +70,13 @@ export class TableScene {
     felt.position.y = 0.005;
     felt.receiveShadow = true;
     this.scene.add(felt);
-    // The side shelf where retired dice sit with their helpers.
-    const shelf = new THREE.Mesh(
-      new THREE.BoxGeometry(1.5, 0.12, 3.6),
-      new THREE.MeshStandardMaterial({ color: '#5a3520', roughness: 0.7 }),
+    this.handRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.55, 0.72, 48),
+      new THREE.MeshStandardMaterial({ color: '#ffd27a', emissive: new THREE.Color('#ffb84a'), emissiveIntensity: 0.6, transparent: true, opacity: 0.75 }),
     );
-    shelf.position.set(-4.4, 0.06, 0.2);
-    shelf.receiveShadow = true;
-    shelf.castShadow = true;
-    this.scene.add(shelf);
+    this.handRing.rotation.x = -Math.PI / 2;
+    this.handRing.position.y = 0.02;
+    this.scene.add(this.handRing);
 
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -122,13 +126,12 @@ export class TableScene {
     const slots: THREE.Vector3[] = [];
     let ring = 0;
     while (slots.length < count) {
-      const radius = 2.3 + ring * 1.05;
+      const radius = 1.35 + ring * 1.05;
       const perRing = Math.floor((2 * Math.PI * radius) / 1.15);
       for (let i = 0; i < perRing && slots.length < count; i++) {
         const a = (i / perRing) * Math.PI * 2 + ring * 0.4;
         const x = Math.cos(a) * radius;
         const z = Math.sin(a) * radius * 0.85 + 0.3;
-        if (x < -3.3) continue; // keep clear of the shelf
         slots.push(new THREE.Vector3(x, 0, z));
       }
       ring++;
@@ -142,31 +145,23 @@ export class TableScene {
     const s = this.game.state;
     const visible: { tier: number; grade: number }[] = [];
     for (let tier = DICE.length - 1; tier >= 0; tier--) {
-      for (let grade = GRADES.length - 1; grade >= 0; grade--) {
+      for (let grade = gradesFor(tier).length - 1; grade >= 0; grade--) {
         for (let i = 0; i < s.pile[tier][grade] && visible.length < BAL.maxVisiblePileDice; i++) {
           visible.push({ tier, grade });
         }
       }
     }
-    const signature = `${s.handTier}|${visible.map((v) => `${v.tier}${v.grade}`).join('')}`;
+    const signature = `${s.handTier}:${s.handGrade}|${visible.map((v) => `${v.tier}${v.grade}`).join('')}`;
     if (signature === this.signature) return;
     this.signature = signature;
 
     this.physics?.finishPlayback();
     const old = [this.hand, ...this.pile].filter((d): d is DieVisual => !!d && d.physical);
-    for (const d of [this.hand, ...this.shelf, ...this.pile]) if (d) this.scene.remove(d.mesh);
-    this.hand = new DieVisual(s.handTier, -1, new THREE.Vector3(0, 0, 0.3), 1.5);
+    for (const d of [this.hand, ...this.pile]) if (d) this.scene.remove(d.mesh);
+    this.hand = new DieVisual(s.handTier, s.handGrade, new THREE.Vector3(0, 0, 0.3));
     this.scene.add(this.hand.mesh);
-    this.shelf = [];
-    for (let t = 0; t < s.handTier; t++) {
-      const d = new DieVisual(t, -1, new THREE.Vector3(-4.4, 0.12, -0.9 + t * 1.2), 0.9);
-      this.shelf.push(d);
-      this.scene.add(d.mesh);
-    }
     const slots = this.pileSlots(visible.length);
-    this.pile = visible
-      .slice(0, slots.length)
-      .map((v, i) => new DieVisual(v.tier, v.grade, slots[i], v.tier === 0 ? COIN_SCALE[v.grade] : 0.7));
+    this.pile = visible.slice(0, slots.length).map((v, i) => new DieVisual(v.tier, v.grade, slots[i]));
     for (const d of this.pile) this.scene.add(d.mesh);
     if (this.physics) this.placeForPhysics(old);
   }
@@ -211,38 +206,47 @@ export class TableScene {
   showRoll(e: RollEvent): void {
     this.sync();
     const now = this.clock.getElapsedTime();
-    if (e.source === 'shelf') {
-      const d = this.shelf[e.shelfTier ?? 0];
-      const r = e.pile[0];
-      const duration = this.game.rollTime(r.tier) * 0.8;
-      d?.roll(r.face, now, duration, () => this.onLand({ position: d.labelPosition(), payout: r.payout, big: false }));
-      return;
-    }
+    const roller = this.helperSprites.get('roller');
+    if (roller && !e.manual) roller.hop = now;
     const hand = this.hand;
+    const land = () => hand && this.onLand({ position: hand.labelPosition(), payout: e.total, big: true, event: e });
     if (this.physics) {
       const throws: Throw[] = [];
-      if (hand && e.hand) {
-        throws.push({
-          visual: hand,
-          face: e.hand.face,
-          onLand: () => this.onLand({ position: hand.labelPosition(), payout: e.total, big: true }),
-        });
-      }
+      if (hand) throws.push({ visual: hand, face: e.hand.face, onLand: land });
       e.pile.forEach((r, i) => {
         const d = this.pile[i];
         if (d && d.tier === r.tier && d.grade === r.grade) throws.push({ visual: d, face: r.face });
       });
-      this.physics.throwDice(throws, now, this.game.rollTime(this.game.state.handTier) * 0.92);
+      this.physics.throwDice(throws, now, this.game.rollTime() * 0.92);
       return;
     }
-    const duration = this.game.rollTime(this.game.state.handTier) * 0.8;
-    if (hand && e.hand) {
-      const r = e.hand;
-      hand.roll(r.face, now, duration, () => this.onLand({ position: hand.labelPosition(), payout: e.total, big: true }));
-    }
+    const duration = this.game.rollTime() * 0.8;
+    hand?.roll(e.hand.face, now, duration, land);
     e.pile.forEach((r, i) => {
       const d = this.pile[i];
       if (d && d.tier === r.tier && d.grade === r.grade) d.roll(r.face, now, duration * (0.85 + Math.random() * 0.15));
+    });
+  }
+
+  /** Adds a standing figure for every hired helper, around the back of the table. */
+  private syncHelpers(): void {
+    const hired = HELPERS.filter((h) => this.game.state.helpers[h.id] > 0);
+    const signature = hired.map((h) => h.id).join(',');
+    if (signature === this.helperSignature) return;
+    this.helperSignature = signature;
+    for (const { sprite } of this.helperSprites.values()) this.scene.remove(sprite);
+    this.helperSprites.clear();
+    HELPERS.forEach((h, i) => {
+      if (!this.game.state.helpers[h.id]) return;
+      const tex = new THREE.CanvasTexture(portrait(h));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, fog: false }));
+      const a = (-160 + i * 35) * (Math.PI / 180);
+      const base = new THREE.Vector3(Math.cos(a) * 7.3, 1.15, Math.sin(a) * 7.3);
+      sprite.position.copy(base);
+      sprite.scale.set(1.9, 2.375, 1);
+      this.scene.add(sprite);
+      this.helperSprites.set(h.id, { sprite, base, hop: -10 });
     });
   }
 
@@ -268,7 +272,15 @@ export class TableScene {
     const now = this.clock.getElapsedTime();
     this.physics?.update(now);
     this.hand?.update(now);
-    for (const d of this.shelf) d?.update(now);
+    if (this.hand) this.handRing.position.set(this.hand.mesh.position.x, 0.02, this.hand.mesh.position.z);
+    this.syncHelpers();
+    let k = 0;
+    for (const h of this.helperSprites.values()) {
+      // A gentle sway, and a little hop when the Roller throws.
+      const t = now - h.hop;
+      const hop = t >= 0 && t < 0.35 ? Math.sin((t / 0.35) * Math.PI) * 0.35 : 0;
+      h.sprite.position.y = h.base.y + Math.sin(now * 1.6 + k++ * 1.3) * 0.04 + hop;
+    }
     for (const d of this.pile) d.update(now);
     for (const d of this.stress) d.update(now);
     this.renderer.render(this.scene, this.camera);

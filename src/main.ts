@@ -1,6 +1,7 @@
 import { chime, clack, setMuted, unlockAudio } from './audio';
 import { formatDuration, formatNumber, type NumberFormat } from './core/format';
 import { Game, newState } from './core/game';
+import type { HelperId, PerkId, TokenUpgradeId, UpgradeId } from './core/data';
 import { clearSave, exportSave, importSave, loadGame, saveGame } from './core/save';
 import { TableScene } from './render/scene';
 import { hintText, renderLeft, renderRight, renderTopbar } from './ui/panels';
@@ -21,17 +22,31 @@ const fmt = (n: number) => formatNumber(n, game.state.settings.numberFormat);
 
 game.onRoll = (e) => scene.showRoll(e);
 
-scene.onLand = ({ position, payout, big }) => {
-  clack(big ? 0.3 : 0.12);
+function popup(text: string, cls: string, x: number, y: number): void {
   if (popups.childElementCount > 40) return;
-  const p = scene.project(position);
   const el = document.createElement('div');
-  el.className = big ? 'popup big' : 'popup';
-  el.textContent = `+${fmt(payout)}`;
-  el.style.left = `${p.x}px`;
-  el.style.top = `${p.y}px`;
+  el.className = `popup ${cls}`;
+  el.textContent = text;
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
   popups.appendChild(el);
   el.addEventListener('animationend', () => el.remove());
+}
+
+let lastComboPopup = 0;
+scene.onLand = ({ position, payout, big, event }) => {
+  clack(big ? 0.3 : 0.12);
+  const p = scene.project(position);
+  popup(`+${fmt(payout)}`, big ? 'big' : '', p.x, p.y);
+  // Name the combos, but not on every fast automatic roll.
+  const now = performance.now();
+  if (event.combo.parts.length && (event.manual || now - lastComboPopup > 1200)) {
+    lastComboPopup = now;
+    const names = event.combo.parts.map((c) => c.name).join(' · ');
+    popup(`${names}  ×${event.combo.mult.toFixed(2)}`, 'combo', p.x, p.y - 34);
+    if (event.combo.mult >= 1.5) chime(990);
+  }
+  if (event.luckyCount && event.manual) popup(event.luckyCount > 1 ? `${event.luckyCount} lucky rolls!` : 'Lucky roll!', 'lucky', p.x, p.y + 30);
 };
 
 scene.onImpact = (strength) => clack(Math.min(0.22, 0.025 * strength));
@@ -87,17 +102,37 @@ function handleAction(act: string, arg: string): void {
   let ok = true;
   switch (act) {
     case 'buy': ok = game.buyDie(Number(arg)); break;
-    case 'speed': ok = game.buySpeed(Number(arg)); break;
-    case 'mult': ok = game.buyMult(); break;
-    case 'hireShelf': ok = game.hireShelfHelper(Number(arg)); break;
-    case 'hireTable': ok = game.hireTableRoller(); break;
+    case 'upgrade': ok = game.buyUpgrade(arg as UpgradeId); break;
+    case 'helper': ok = game.hireHelper(arg as HelperId); break;
+    case 'token': ok = game.buyTokenUpgrade(arg as TokenUpgradeId); break;
+    case 'perk': ok = game.buyPerk(arg as PerkId); break;
     case 'mergeGrade': {
       const [t, g] = arg.split(':').map(Number);
       ok = game.mergeGrade(t, g);
       break;
     }
     case 'mergeUp': ok = game.mergeUp(Number(arg)); break;
+    case 'mergeHand': ok = game.mergeHand(); break;
     case 'mergeAll': ok = game.mergeAll() > 0; break;
+    case 'autoMerge': game.state.autoMerge = !game.state.autoMerge; break;
+    case 'recast': {
+      const gain = game.embersPreview();
+      showModal(
+        `<h3>Recast?</h3>
+         <p>Your dice, Pips, Tokens, upgrades and helpers melt down, and you start again from the coin.</p>
+         <p style="font-size:22px;color:#ff9a5a">+${fmt(gain)} Embers</p>
+         <p>Embers buy permanent perks, and every Ember ever earned adds 2% to all payouts.</p>
+         <div class="buttons"><button data-modal="recast">Recast</button><button data-modal="cancel">Not yet</button></div>`,
+        (action) => {
+          if (action !== 'recast') return;
+          game.recast();
+          saveGame(game.state);
+          chime(440);
+          drawUi(true);
+        },
+      );
+      return;
+    }
     case 'mute':
       game.state.settings.muted = !game.state.settings.muted;
       setMuted(game.state.settings.muted);
@@ -140,15 +175,24 @@ function handleAction(act: string, arg: string): void {
       );
       return;
   }
-  if (ok && act !== 'mute') chime(act.startsWith('merge') ? 880 : act.startsWith('hire') ? 520 : 660);
+  if (ok && act !== 'mute') chime(act.startsWith('merge') ? 880 : act === 'helper' ? 520 : 660);
   drawUi(true);
 }
 
 for (const id of ['left', 'right']) {
   const panel = $(id);
-  panel.addEventListener('click', (ev) => {
+  // Panels redraw often (prices light up as Pips come in), so buttons act on
+  // press rather than on release: a redraw between the two would eat the click.
+  const act = (ev: Event) => {
     const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
     if (el && !(el as HTMLButtonElement).disabled) handleAction(el.dataset.act!, el.dataset.arg ?? '');
+  };
+  panel.addEventListener('pointerdown', (ev) => {
+    if (ev.button === 0) act(ev);
+  });
+  // Keyboard presses (Enter or Space on a focused button) arrive as clicks with no pointer.
+  panel.addEventListener('click', (ev) => {
+    if (ev.detail === 0) act(ev);
   });
   panel.addEventListener('change', (ev) => {
     const el = ev.target as HTMLSelectElement;
@@ -196,7 +240,7 @@ function frame(now: number): void {
   } else {
     game.tick(Math.min(elapsed, 0.25));
   }
-  const rollTime = game.rollTime(game.state.handTier);
+  const rollTime = game.rollTime();
   $('cooldown-fill').style.width = `${(1 - game.tableCooldown / rollTime) * 100}%`;
   scene.render();
   drawUi();
