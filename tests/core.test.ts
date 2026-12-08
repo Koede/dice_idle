@@ -11,9 +11,16 @@ describe('rolling', () => {
   it('pays face value times multipliers, with a manual bonus on the hand die', () => {
     const g = new Game(newState(), high);
     const e = g.rollTable(true)!;
-    expect(e.hand!.face).toBe(2);
-    expect(e.total).toBeCloseTo(2 * BAL.manualBonus);
-    expect(g.state.pips).toBeCloseTo(2 * BAL.manualBonus);
+    expect(e.hand!.face).toBe(1);
+    expect(e.total).toBeCloseTo(1 * BAL.manualBonus);
+    expect(g.state.pips).toBeCloseTo(1 * BAL.manualBonus);
+  });
+
+  it('pays nothing when the coin lands on tails', () => {
+    const g = new Game(newState(), () => 0);
+    const e = g.rollTable(true)!;
+    expect(e.hand!.face).toBe(0);
+    expect(e.total).toBe(0);
   });
 
   it('cannot roll again until the roll time has passed', () => {
@@ -29,8 +36,8 @@ describe('rolling', () => {
     g.state.pile[0][0] = 3;
     g.state.pile[0][1] = 1;
     const e = g.rollTable(false)!;
-    // hand 2, three Rough coins 2 each, one Polished coin 2 x 3
-    expect(e.total).toBeCloseTo(2 + 3 * 2 + 2 * GRADES[1].mult);
+    // hand 1, three Rough coins 1 each, one Polished coin 1 x 3
+    expect(e.total).toBeCloseTo(1 + 3 * 1 + 1 * GRADES[1].mult);
     expect(e.pile).toHaveLength(4);
   });
 });
@@ -48,7 +55,7 @@ describe('buying and the shelf', () => {
 
   it('raises the price with each purchase and refuses when too poor', () => {
     const g = new Game(newState(), high);
-    g.state.pips = 10;
+    g.state.pips = 5;
     const first = g.diePrice(0);
     expect(g.buyDie(0)).toBe(true);
     expect(g.diePrice(0)).toBeGreaterThan(first);
@@ -63,7 +70,7 @@ describe('buying and the shelf', () => {
     g.state.pips = BAL.shelfHelperCost[0];
     expect(g.hireShelfHelper(0)).toBe(true);
     g.tick(0.1);
-    expect(g.state.pips).toBeCloseTo(2);
+    expect(g.state.pips).toBeCloseTo(1);
   });
 });
 
@@ -109,7 +116,7 @@ describe('offline progress', () => {
     const g = new Game(newState(now), high);
     g.state.tableRoller = true;
     const perSec = g.incomePerSecond();
-    expect(perSec).toBeCloseTo(1.5);
+    expect(perSec).toBeCloseTo(0.5);
     const hour = g.applyOffline(now + 3600_000)!;
     expect(hour.earned).toBeCloseTo(perSec * 3600);
     expect(hour.capped).toBe(false);

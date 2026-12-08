@@ -77,8 +77,8 @@ function materialFor(tier: number, grade: number): THREE.Material | THREE.Materi
   let m = materialCache.get(key);
   if (m) return m;
   if (tier === 0) {
-    // Cylinder groups: side, top cap (Heads = 2), bottom cap (Tails = 1).
-    m = [standard(tier, grade), standard(tier, grade, '2'), standard(tier, grade, '1')];
+    // Cylinder groups: side, top cap (Heads = 1), bottom cap (Tails = 0).
+    m = [standard(tier, grade), standard(tier, grade, '1'), standard(tier, grade, '0')];
   } else if (tier === 2) {
     m = D6_FACES.map((f) => standard(tier, grade, String(f)));
   } else {
@@ -101,7 +101,7 @@ const TETRA_CORNERS = [
 function restingRotation(tier: number, face: number): THREE.Quaternion {
   const q = new THREE.Quaternion();
   if (tier === 0) {
-    if (face === 1) q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
+    if (face === 0) q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
   } else if (tier === 1) {
     q.setFromUnitVectors(TETRA_CORNERS[(face - 1) % 4], UP);
   } else {
@@ -142,7 +142,7 @@ export class DieVisual {
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
     this.mesh.scale.setScalar(scale);
-    this.mesh.quaternion.copy(restingRotation(tier, tier === 0 ? 2 : 1));
+    this.mesh.quaternion.copy(restingRotation(tier, 1));
     this.mesh.position.set(home.x, home.y + restHeight(tier, scale), home.z);
   }
 

@@ -4,7 +4,7 @@
 export interface DieDef {
   id: string;
   name: string;
-  /** Face values. The coin is Tails = 1, Heads = 2. */
+  /** Face values. The coin is Tails = 0, Heads = 1. */
   faces: number[];
   /** Tier multiplier T: makes a merged die worth about 1.5x what went into it. */
   tierMult: number;
@@ -18,9 +18,9 @@ export interface DieDef {
 
 /** Prototype (M0) covers the first three steps of the ladder. */
 export const DICE: DieDef[] = [
-  { id: 'coin', name: 'Coin', faces: [1, 2], tierMult: 1, rollTime: 1.0, basePrice: 10, mergeNeed: 2 },
-  { id: 'd4', name: 'd4', faces: [1, 2, 3, 4], tierMult: 16, rollTime: 1.2, basePrice: 300, mergeNeed: 2 },
-  { id: 'd6', name: 'd6', faces: [1, 2, 3, 4, 5, 6], tierMult: 310, rollTime: 1.5, basePrice: 20000, mergeNeed: 2 },
+  { id: 'coin', name: 'Coin', faces: [0, 1], tierMult: 1, rollTime: 1.0, basePrice: 5, mergeNeed: 2 },
+  { id: 'd4', name: 'd4', faces: [1, 2, 3, 4], tierMult: 6, rollTime: 1.2, basePrice: 100, mergeNeed: 2 },
+  { id: 'd6', name: 'd6', faces: [1, 2, 3, 4, 5, 6], tierMult: 116, rollTime: 1.5, basePrice: 6000, mergeNeed: 2 },
 ];
 
 export interface GradeDef {
@@ -45,16 +45,16 @@ export const BAL = {
   /** Each speed level multiplies that die type's roll time by this. */
   speedStep: 0.9,
   speedMaxLevel: 15,
-  speedBaseCost: [25, 400, 8000],
+  speedBaseCost: [10, 150, 3000],
   speedCostGrowth: 1.6,
   /** Each multiplier level adds this much to the global payout multiplier. */
   multStep: 0.25,
-  multBaseCost: 50,
+  multBaseCost: 20,
   multCostGrowth: 1.7,
   /** Cost to hire the helper who rolls a retired die on the shelf. */
-  shelfHelperCost: [100, 2500, 60000],
+  shelfHelperCost: [40, 1000, 25000],
   /** Cost to hire the helper who rolls the table (hand die and pile). */
-  tableRollerCost: 1500,
+  tableRollerCost: 600,
   /** Offline earnings stop accumulating after this many hours. */
   offlineCapHours: 8,
   /** Offline time shorter than this is ignored. */
