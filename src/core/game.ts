@@ -1,4 +1,4 @@
-import { BAL, DICE, GRADES, averageFace } from './data';
+import { BAL, DICE, GRADES, averageFace, gradeMult } from './data';
 import type { NumberFormat } from './format';
 
 export interface GameState {
@@ -89,9 +89,9 @@ export class Game {
     return DICE[tier].rollTime * BAL.speedStep ** this.state.speedLvl[tier];
   }
 
-  /** Expected payout of one die per roll, without the manual bonus. */
+  /** Expected payout of one die per roll, without the manual bonus. Grade -1 is the hand or shelf die. */
   expectedDie(tier: number, grade: number): number {
-    return averageFace(tier) * DICE[tier].tierMult * GRADES[grade].mult * this.globalMult();
+    return averageFace(tier) * DICE[tier].tierMult * gradeMult(tier, grade) * this.globalMult();
   }
 
   pileCount(): number {
@@ -113,10 +113,10 @@ export class Game {
     const s = this.state;
     let perSec = 0;
     if (s.tableRoller) {
-      perSec += (this.expectedDie(s.handTier, 0) + this.expectedPile()) / this.rollTime(s.handTier);
+      perSec += (this.expectedDie(s.handTier, -1) + this.expectedPile()) / this.rollTime(s.handTier);
     }
     for (let t = 0; t < s.handTier; t++) {
-      if (s.shelfHelpers[t]) perSec += this.expectedDie(t, 0) / this.rollTime(t);
+      if (s.shelfHelpers[t]) perSec += this.expectedDie(t, -1) / this.rollTime(t);
     }
     return perSec;
   }
@@ -126,7 +126,7 @@ export class Game {
   private rollDie(tier: number, grade: number, bonus = 1): DieResult {
     const faces = DICE[tier].faces;
     const face = faces[Math.floor(this.rng() * faces.length)];
-    const payout = face * DICE[tier].tierMult * GRADES[grade].mult * this.globalMult() * bonus;
+    const payout = face * DICE[tier].tierMult * gradeMult(tier, grade) * this.globalMult() * bonus;
     return { tier, grade, face, payout };
   }
 
@@ -139,7 +139,7 @@ export class Game {
   rollTable(manual: boolean): RollEvent | null {
     if (this.tableCooldown > 0) return null;
     const s = this.state;
-    const hand = this.rollDie(s.handTier, 0, manual ? BAL.manualBonus : 1);
+    const hand = this.rollDie(s.handTier, -1, manual ? BAL.manualBonus : 1);
     let total = hand.payout;
     const pile: DieResult[] = [];
     const simulate = this.pileCount() <= BAL.maxSimulatedDice;
@@ -168,7 +168,7 @@ export class Game {
   }
 
   private rollShelf(tier: number): void {
-    const r = this.rollDie(tier, 0);
+    const r = this.rollDie(tier, -1);
     this.earn(r.payout);
     this.onRoll({ source: 'shelf', manual: false, shelfTier: tier, pile: [r], total: r.payout });
   }
@@ -205,7 +205,9 @@ export class Game {
   // ---------- buying ----------
 
   diePrice(tier: number): number {
-    return Math.ceil(DICE[tier].basePrice * BAL.priceGrowth ** this.state.bought[tier]);
+    // Stepping up to a new hand die has a fixed price; extra dice for the pile get pricier each time.
+    if (tier > this.state.handTier) return DICE[tier].handPrice;
+    return Math.ceil(DICE[tier].basePrice * (DICE[tier].priceGrowth ?? BAL.priceGrowth) ** this.state.bought[tier]);
   }
 
   /** You can buy any type you already hold, plus the next one up. */
@@ -231,7 +233,7 @@ export class Game {
 
   buyDie(tier: number): boolean {
     if (!this.canSeeDie(tier) || !this.spend(this.diePrice(tier))) return false;
-    this.state.bought[tier]++;
+    if (tier <= this.state.handTier) this.state.bought[tier]++;
     this.gainDie(tier);
     return true;
   }

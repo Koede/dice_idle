@@ -10,6 +10,12 @@ const GRADE_LOOK = [
 ];
 
 const TIER_COLORS = ['#e2b23c', '#d9774a', '#f3ead8'];
+/** Coin denominations: Copper, Silver, Gold. Grade -1 (hand and shelf) is Gold. */
+const COIN_COLORS = ['#b8733a', '#cfd4d8', '#e2b23c'];
+const COIN_INK = ['#3d1d08', '#2f3438', '#5b3b06'];
+const COIN_HEADS = ['.1', '.3', '1'];
+/** Pile coins get smaller with lower denominations. */
+export const COIN_SCALE = [0.45, 0.55, 0.7];
 const INK = ['#5b3b06', '#4a1c0a', '#3a2a1a'];
 
 const textureCache = new Map<string, THREE.CanvasTexture>();
@@ -48,11 +54,14 @@ function geometryFor(tier: number): THREE.BufferGeometry {
 }
 
 function standard(tier: number, grade: number, label?: string): THREE.MeshStandardMaterial {
-  const look = GRADE_LOOK[grade];
-  const color = TIER_COLORS[tier];
+  const coin = tier === 0;
+  const look = coin ? GRADE_LOOK[1] : GRADE_LOOK[Math.max(0, grade)];
+  const g = grade < 0 ? 2 : grade;
+  const color = coin ? COIN_COLORS[g] : TIER_COLORS[tier];
+  const ink = coin ? COIN_INK[g] : INK[tier];
   return new THREE.MeshStandardMaterial({
     color: label ? '#ffffff' : color,
-    map: label ? faceTexture(label, color, INK[tier]) : null,
+    map: label ? faceTexture(label, color, ink) : null,
     roughness: look.roughness,
     metalness: tier === 0 ? Math.max(look.metalness, 0.5) : look.metalness,
     emissive: new THREE.Color(color),
@@ -77,8 +86,8 @@ function materialFor(tier: number, grade: number): THREE.Material | THREE.Materi
   let m = materialCache.get(key);
   if (m) return m;
   if (tier === 0) {
-    // Cylinder groups: side, top cap (Heads = 1), bottom cap (Tails = 0).
-    m = [standard(tier, grade), standard(tier, grade, '1'), standard(tier, grade, '0')];
+    // Cylinder groups: side, top cap (heads), bottom cap (tails = 0).
+    m = [standard(tier, grade), standard(tier, grade, COIN_HEADS[grade < 0 ? 2 : grade]), standard(tier, grade, '0')];
   } else if (tier === 2) {
     m = D6_FACES.map((f) => standard(tier, grade, String(f)));
   } else {

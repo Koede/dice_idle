@@ -1,4 +1,4 @@
-import { BAL, DICE, GRADES } from '../core/data';
+import { BAL, DICE, GRADES, gradeName } from '../core/data';
 import { formatNumber } from '../core/format';
 import type { Game } from '../core/game';
 
@@ -42,7 +42,7 @@ export function renderLeft(game: Game): string {
   const pileOpen = s.handTier > 0 || s.totalPips >= 3 || game.pileCount() > 0;
   if (pileOpen) {
     for (let t = s.handTier; t >= 0; t--) {
-      const label = s.handTier === 0 ? 'Buy another coin to flip' : `Rough ${DICE[t].name} for the pile`;
+      const label = t === 0 ? 'Copper coin (heads pays 0.1)' : `Rough ${DICE[t].name} for the pile`;
       shop.push(buyButton('buy', t, label, game.diePrice(t), s.pips, fmt));
     }
   }
@@ -99,11 +99,11 @@ export function renderRight(game: Game, extras: UiExtras): string {
         if (counts[g] === 0) continue;
         let button = '';
         if (g < GRADES.length - 1) {
-          button = `<button class="small" data-act="mergeGrade" data-arg="${t}:${g}" ${game.canMergeGrade(t, g) ? '' : 'disabled'}>${BAL.gradeMergeNeed} → 1 ${GRADES[g + 1].name}</button>`;
+          button = `<button class="small" data-act="mergeGrade" data-arg="${t}:${g}" ${game.canMergeGrade(t, g) ? '' : 'disabled'}>${BAL.gradeMergeNeed} → 1 ${gradeName(t, g + 1)}</button>`;
         } else if (t < DICE.length - 1) {
           button = `<button class="small" data-act="mergeUp" data-arg="${t}" ${game.canMergeUp(t) ? '' : 'disabled'}>${DICE[t].mergeNeed} → 1 ${DICE[t + 1].name}</button>`;
         }
-        html += `<div class="row"><span>${GRADES[g].name} ${DICE[t].name} <span class="count">× ${counts[g]}</span></span>${button}</div>`;
+        html += `<div class="row"><span>${gradeName(t, g)} ${DICE[t].name} <span class="count">× ${counts[g]}</span></span>${button}</div>`;
       }
     }
     html += `<button class="wide" data-act="mergeAll"><span>Merge everything possible</span></button>`;
@@ -141,8 +141,8 @@ export function hintText(game: Game): string {
   if (s.handTier === 0) {
     if (s.rolls < 3) return 'Click the table to flip your coin. Heads pays 1, tails pays 0.';
     if (s.pips >= game.diePrice(1)) return 'You can afford a d4. Look in the shop.';
-    if (game.pileCount() === 0 && s.pips >= game.diePrice(0)) return 'You can buy another coin. They all flip together.';
-    if (game.canMergeGrade(0, 0)) return 'Two coins can merge into a Polished coin. Merging can take you up to a d4.';
+    if (game.pileCount() === 0 && s.pips >= game.diePrice(0)) return 'You can buy copper coins. They all flip together.';
+    if (game.canMergeGrade(0, 0)) return '2 Copper make a Silver, 2 Silver make a Gold, and 2 Gold make a d4.';
     return '';
   }
   if (!s.shelfHelpers[0]) return 'Your coin is resting on the shelf. Hire someone to flip it.';
