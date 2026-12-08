@@ -38,14 +38,17 @@ export function renderLeft(game: Game): string {
   if (next < DICE.length && (s.totalPips >= 8 || s.handTier > 0)) {
     shop.push(buyButton('buy', next, `Buy a ${DICE[next].name} (new hand die)`, game.diePrice(next), s.pips, fmt));
   }
-  if (s.handTier > 0) {
+  // Extra dice for the pile are available from the very first coins.
+  const pileOpen = s.handTier > 0 || s.totalPips >= 3 || game.pileCount() > 0;
+  if (pileOpen) {
     for (let t = s.handTier; t >= 0; t--) {
-      shop.push(buyButton('buy', t, `Rough ${DICE[t].name} for the pile`, game.diePrice(t), s.pips, fmt));
+      const label = s.handTier === 0 ? 'Buy another coin to flip' : `Rough ${DICE[t].name} for the pile`;
+      shop.push(buyButton('buy', t, label, game.diePrice(t), s.pips, fmt));
     }
   }
   if (shop.length) {
     html += `<h2>Shop</h2>${shop.join('')}`;
-    if (s.handTier > 0) html += `<p class="note">Every die in the pile rolls together with your hand die.</p>`;
+    if (pileOpen) html += `<p class="note">Every die you own rolls together with the one in your hand.</p>`;
   }
 
   // ----- Upgrades -----
@@ -138,6 +141,8 @@ export function hintText(game: Game): string {
   if (s.handTier === 0) {
     if (s.rolls < 3) return 'Click the table to flip your coin. Heads pays 1, tails pays 0.';
     if (s.pips >= game.diePrice(1)) return 'You can afford a d4. Look in the shop.';
+    if (game.pileCount() === 0 && s.pips >= game.diePrice(0)) return 'You can buy another coin. They all flip together.';
+    if (game.canMergeGrade(0, 0)) return 'Two coins can merge into a Polished coin. Merging can take you up to a d4.';
     return '';
   }
   if (!s.shelfHelpers[0]) return 'Your coin is resting on the shelf. Hire someone to flip it.';

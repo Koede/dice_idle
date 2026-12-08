@@ -276,7 +276,7 @@ Forest chose a **separate side shelf** (decision after the first draft):
 - Combos and theme synergies apply to the **pile only**, so the shelf stays simple and readable.
 - Shelf dice are one per tier, and each tier on the shelf is a **permanent fixture** that grows with its own helper upgrades. It is the cozy, slow, background income.
 - Shelf income is a **fraction of the pile's** by the mid game (a flat helper-boosted rate), so it matters early and fades into a nice trickle later. The Banker can raise it.
-- The pile unlocks when merging unlocks (around 20–30 minutes). Before that, the table shows only the hand die and the shelf.
+- **[Decided]** The pile opens right at the start: you can **buy more coins before the d4**, as a first tier of its own. Extra coins flip together with the one in your hand, and they can be merged up through the grades into a d4, so both paths up the ladder exist from the first minute.
 - There are no slots and no loadouts. You shape the pile by **buying** and **merging** only (Q36, Q37).
 
 ### Rendering many dice [Decided, Q15 and Q47]
@@ -639,11 +639,10 @@ Forest chose **slower overall** pacing, with the first prestige after about **2�
 
 | Milestone | Target time from a fresh start |
 | --- | --- |
-| First d4 | 2–3 minutes |
+| Extra coins and grade merging | within the first minute |
+| First d4 (bought or merged) | 2–3 minutes |
 | First helper | 5–10 minutes |
 | First d6 | about 20 minutes |
-| Quality grades (Polished) unlock | 30–45 minutes |
-| Merging dice types unlocks | 45–60 minutes |
 | Combos matter (several dice) | 1–1.5 hours |
 | First d8 | about 2 hours |
 | Themes unlock | about 4 hours |
@@ -654,20 +653,6 @@ Forest chose **slower overall** pacing, with the first prestige after about **2�
 | First prestige feels worth it | 48–72 hours |
 
 Offline progress (section 16) is what makes this pace comfortable: a player who checks in morning and evening still advances steadily.
-
---- | --- |
-| First d4 | 1–2 minutes |
-| First helper | 3–5 minutes |
-| First d6 | about 10 minutes |
-| Merging unlocks | 20–30 minutes |
-| Combos matter (several dice) | 30–45 minutes |
-| First d8 | about 1 hour |
-| Themes unlock | about 2 hours |
-| Visitors unlock | about 3 hours |
-| Face editing unlocks | 4–6 hours |
-| First d12 | about 10 hours |
-| First d20 | about 18 hours |
-| First prestige feels worth it | 24–36 hours |
 
 ---
 
