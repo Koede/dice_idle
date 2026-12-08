@@ -35,7 +35,7 @@ export function renderLeft(game: Game): string {
   // ----- Shop -----
   const shop: string[] = [];
   const next = s.handTier + 1;
-  if (next < DICE.length && (s.totalPips >= 20 || s.handTier > 0)) {
+  if (next < DICE.length && (s.totalPips >= 8 || s.handTier > 0)) {
     shop.push(buyButton('buy', next, `Buy a ${DICE[next].name} (new hand die)`, game.diePrice(next), s.pips, fmt));
   }
   if (s.handTier > 0) {
@@ -50,7 +50,7 @@ export function renderLeft(game: Game): string {
 
   // ----- Upgrades -----
   const ups: string[] = [];
-  if (s.totalPips >= 15 || s.speedLvl.some((l) => l > 0)) {
+  if (s.totalPips >= 5 || s.speedLvl.some((l) => l > 0)) {
     for (let t = 0; t <= s.handTier; t++) {
       if (s.speedLvl[t] >= BAL.speedMaxLevel) {
         ups.push(`<div class="hired">${DICE[t].name} speed: max</div>`);
@@ -59,7 +59,7 @@ export function renderLeft(game: Game): string {
       }
     }
   }
-  if (s.totalPips >= 40 || s.multLvl > 0) {
+  if (s.totalPips >= 12 || s.multLvl > 0) {
     ups.push(buyButton('mult', 0, `Payout ×${game.globalMult().toFixed(2)} → ×${(game.globalMult() + BAL.multStep).toFixed(2)}`, game.multCost(), s.pips, fmt));
   }
   if (ups.length) html += `<h2>Upgrades</h2>${ups.join('')}`;
@@ -136,7 +136,7 @@ export function renderRight(game: Game, extras: UiExtras): string {
 export function hintText(game: Game): string {
   const s = game.state;
   if (s.handTier === 0) {
-    if (s.rolls < 3) return 'Click the table to flip your coin';
+    if (s.rolls < 3) return 'Click the table to flip your coin. Heads pays 1, tails pays 0.';
     if (s.pips >= game.diePrice(1)) return 'You can afford a d4. Look in the shop.';
     return '';
   }

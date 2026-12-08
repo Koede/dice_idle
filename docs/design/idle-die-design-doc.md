@@ -133,20 +133,22 @@ Each reset layer goes **deeper into dice**: craft, then mastery, then myth (Q49)
 
 | Tier | Die | Faces | Average face | Tier multiplier (T) | Expected value per Rough roll (avg × T) | Base roll time |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0 | Coin | Heads = 2, Tails = 1 | 1.5 | 1 | 1.5 | 1.0 s |
-| 1 | d4 | 1–4 | 2.5 | 16 | 40.0 | 1.2 s |
-| 2 | d6 | 1–6 | 3.5 | 310 | 1,085 | 1.5 s |
-| 3 | d8 | 1–8 | 4.5 | 6,500 | 29,250 | 1.8 s |
-| 4 | d10 | 0–9 (like percentile dice) | 4.5 | 260,000 | 1,170,000 | 2.0 s |
-| 5 | d12 | 1–12 | 6.5 | 7,400,000 | 48,100,000 | 2.2 s |
-| 6 | d20 | 1–20 | 10.5 | 185,000,000 | 1,942,500,000 | 2.8 s |
-| 7 | d100 | 1–100 | 50.5 | 2,100,000,000 | 106,050,000,000 | 3.5 s |
+| 0 | Coin | Tails = 0, Heads = 1 | 0.5 | 1 | 0.5 | 1.0 s |
+| 1 | d4 | 1–4 | 2.5 | 6 | 15.0 | 1.2 s |
+| 2 | d6 | 1–6 | 3.5 | 116 | 406 | 1.5 s |
+| 3 | d8 | 1–8 | 4.5 | 2,500 | 11,250 | 1.8 s |
+| 4 | d10 | 0–9 (like percentile dice) | 4.5 | 110,000 | 495,000 | 2.0 s |
+| 5 | d12 | 1–12 | 6.5 | 3,100,000 | 20,150,000 | 2.2 s |
+| 6 | d20 | 1–20 | 10.5 | 78,000,000 | 819,000,000 | 2.8 s |
+| 7 | d100 | 1–100 | 50.5 | 880,000,000 | 44,440,000,000 | 3.5 s |
 
 The expected values are for the **Rough** grade (see "Quality grades" below). Tier multipliers T were recomputed so that a merge up to the next die type always pays about **1.5×** what went into it, now that every type has three grades.
 
+**Coin note [Decided]:** the coin is **0/1**: tails pays 0 and heads pays 1. Half of all flips pay nothing, which makes the first d4 feel like a real step up. The whole ladder was rebalanced around this.
+
 **d10 note [Decided]:** the d10 uses faces 0–9, like real percentile dice. A 0 face pays nothing, which makes face editing (section 13) especially valuable on d10, and its tier multiplier is set so merging into it still beats 1.5×.
 
-**Why tier multipliers exist:** merging up must feel like an upgrade. Without T, a few d6 (about 3.5 each) would become one d8 (4.5) and the player would lose income. The rule is: **a merged die is worth about 1.5 times (never less than 1.45×) the dice that went into it.** T is set to guarantee that (see section 9).
+**Why tier multipliers exist:** merging up must feel like an upgrade. Without T, a few d6 (about 3.5 each) would become one d8 (4.5) and the player would lose income. The rule is: **a merged die is worth about 1.5 times (never less than 1.5×) the dice that went into it.** T is set to guarantee that (see section 9).
 
 Bigger dice roll more slowly, so speed upgrades matter more on them. Slow, heavy rolls also feel weighty, which suits the cozy feel.
 
@@ -297,13 +299,13 @@ Forest chose a **separate side shelf** (decision after the first draft):
 
 | Merge | Dice needed | Value in | Value out | Ratio | Direct buy price vs. merge |
 | --- | --- | --- | --- | --- | --- |
-| Coin → d4 | 2 Flawless Coin (= 8 Rough) | 27.0 | 40.0 | 1.48× | about 2–3× the merge cost |
-| d4 → d6 | 2 Flawless d4 (= 8 Rough) | 720 | 1,085 | 1.51× | about 2–3× the merge cost |
-| d6 → d8 | 2 Flawless d6 (= 8 Rough) | 19,530 | 29,250 | 1.50× | about 2–3× the merge cost |
-| d8 → d10 | 3 Flawless d8 (= 12 Rough) | 789,750 | 1,170,000 | 1.48× | about 2–3× the merge cost |
-| d10 → d12 | 3 Flawless d10 (= 12 Rough) | 31,590,000 | 48,100,000 | 1.52× | about 2–3× the merge cost |
-| d12 → d20 | 3 Flawless d12 (= 12 Rough) | 1,298,700,000 | 1,942,500,000 | 1.50× | about 2–3× the merge cost |
-| d20 → d100 | 4 Flawless d20 (= 16 Rough) | 69,930,000,000 | 106,050,000,000 | 1.52× | about 2–3× the merge cost |
+| Coin → d4 | 2 Flawless Coin (= 8 Rough) | 9.0 | 15.0 | 1.67× | about 2–3× the merge cost |
+| d4 → d6 | 2 Flawless d4 (= 8 Rough) | 270 | 406 | 1.50× | about 2–3× the merge cost |
+| d6 → d8 | 2 Flawless d6 (= 8 Rough) | 7,308 | 11,250 | 1.54× | about 2–3× the merge cost |
+| d8 → d10 | 3 Flawless d8 (= 12 Rough) | 303,750 | 495,000 | 1.63× | about 2–3× the merge cost |
+| d10 → d12 | 3 Flawless d10 (= 12 Rough) | 13,365,000 | 20,150,000 | 1.51× | about 2–3× the merge cost |
+| d12 → d20 | 3 Flawless d12 (= 12 Rough) | 544,050,000 | 819,000,000 | 1.51× | about 2–3× the merge cost |
+| d20 → d100 | 4 Flawless d20 (= 16 Rough) | 29,484,000,000 | 44,440,000,000 | 1.51× | about 2–3× the merge cost |
 
 Rough to Polished to Flawless merges (2 for 1 each, 1.5× value) come first within every type, so each type step costs the player `N` Flawless dice, which is `4N` Rough dice, as shown in brackets.
 
