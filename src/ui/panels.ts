@@ -225,7 +225,7 @@ export function hintText(game: Game): string {
     if (game.canMergeHand()) return 'A pile coin can merge into your own coin. Look under Merging.';
     if (game.canMergeGrade(0, 0)) {
       return s.handGrade <= COIN_START_GRADE
-        ? '2 coins of one kind make the next: Tin, Copper, Bronze, Silver, Electrum, Gold. A Gold coin turns your own coin into Platinum.'
+        ? '2 coins of one kind make the next: Tin, Copper, Bronze, Silver, Nickel, Gold. A Gold coin turns your own coin into Platinum.'
         : 'Keep merging: a Platinum coin turns yours into a Crown, and a Crown coin turns it into a d4.';
     }
     return '';

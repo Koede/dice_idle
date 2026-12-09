@@ -50,7 +50,7 @@ export function normalize(raw: unknown): GameState {
   if (old) s.handTier = Math.max(0, tierOf(OLD_LADDER[Math.min(int(r.handTier), OLD_LADDER.length - 1)]));
   s.handGrade = Math.min(int(r.handGrade, startGrade(s.handTier)), gradesFor(s.handTier).length - 1);
   s.pile = DICE.map((_, t) => gradesFor(t).map((_, g) => int(r.pile?.[from(t)]?.[g])));
-  // Version 4 added more small coins (Tin, Bronze, Electrum): old coin grades move to their new places.
+  // Version 4 added more small coins (Tin, Bronze, Nickel): old coin grades move to their new places.
   if (!r.version || r.version < 4) {
     const grade = [1, 2, 5, 6, 7]; // Copper, Silver, Gold, Platinum, Crown
     if (s.handTier === 0) s.handGrade = grade[Math.min(int(r.handGrade, 2), 4)];
