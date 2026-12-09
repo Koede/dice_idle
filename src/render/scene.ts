@@ -14,6 +14,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 // Helpers are drawn from the waist up and stand just behind the rim, so the table hides their legs.
 /** How far from the middle of the table the mystery dice sit. */
 const MYSTERY_RING = 5.0;
+/** At most this many mystery dice sit on the table (the best ones); the rest still roll and pay, off to the side. */
+const MYSTERY_VISIBLE = 30;
 const HELPER_W = 2.32;
 const HELPER_H = 2.9;
 const HELPER_Y = -0.2 + HELPER_H / 2;
@@ -241,7 +243,7 @@ export class TableScene {
   /** Rebuilds the meshes when the set of owned dice changes. */
   private sync(): void {
     const s = this.game.state;
-    const themed = this.game.ownedMystery();
+    const themed = this.game.ownedMystery().slice(0, MYSTERY_VISIBLE);
     // With mystery dice on the outer ring, the pile keeps to the three rings inside it.
     const cap = themed.length ? Math.min(BAL.maxVisiblePileDice, 38) : BAL.maxVisiblePileDice;
     const visible: { tier: number; grade: number }[] = [];

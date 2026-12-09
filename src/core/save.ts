@@ -63,6 +63,7 @@ export function normalize(raw: unknown): GameState {
     s.goalTarget = 0;
   }
   s.goalHit = r.goalHit === true;
+  s.goalFrom = Math.min(s.runPips, num(r.goalFrom, s.runPips));
   // Mystery dice: keep only dice that exist, with sane stars.
   s.mystery = {};
   const kept = (r.mystery ?? {}) as Record<string, { stars?: unknown; chase?: unknown } | undefined>;

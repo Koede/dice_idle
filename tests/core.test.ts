@@ -388,7 +388,7 @@ describe('mystery bags', () => {
       expect(BAGS[1].odds[r]).toBeGreaterThan(BAGS[0].odds[r]);
       expect(BAGS[2].odds[r]).toBeGreaterThan(BAGS[1].odds[r]);
     }
-    expect(MYSTERY.length).toBe(30);
+    expect(MYSTERY.length).toBe(60);
   });
 
   it('a bag costs Tokens, gives a die, and the next one of its kind is dearer', () => {
@@ -517,7 +517,7 @@ describe('mystery bags', () => {
     // Every die lands on its top face: thirty matching faces would be a huge combo if they counted.
     const g = new Game(state, () => 0.999);
     const e = g.rollTable(true)!;
-    expect(e.mystery).toHaveLength(30);
+    expect(e.mystery).toHaveLength(MYSTERY.length);
     expect(e.mystery.map((m) => m.id)).toEqual(g.ownedMystery().map((m) => m.def.id));
     // The combo is the one the hand die makes alone.
     expect(e.combo.parts).toEqual(scoreCombos([{ tier: e.hand.tier, face: e.hand.face }], g.comboBoost()).parts);
@@ -525,20 +525,63 @@ describe('mystery bags', () => {
     expect(e.total).toBeCloseTo(paid * e.combo.mult);
   });
 
-  it('the collection and bag prices survive a Recast and a save', () => {
+  it('the newer themes each change their own number', () => {
+    const g = atD6(seq(0.5));
+    g.state.mystery['wood-d6'] = { stars: 0, chase: false };
+    const wood = g.ownedMystery()[0];
+    const before = { lucky: g.luckyMult(), bag: g.bagCost('pouch'), up: g.upgradeCost('mult'), hire: g.helperCost('roller'), combo: g.comboBoost(), off: g.offlineCapHours(), unit: g.mysteryUnit(wood.def, wood.own) };
+    for (const m of MYSTERY) if (['obsidian', 'ember', 'frost', 'moss', 'cheese', 'star'].includes(m.theme)) g.state.mystery[m.id] = { stars: 0, chase: false };
+    g.refreshSynergy();
+    // A full set is 5 dice + 3 set points = 8... plus the steps at 2 and 4: 5 + 1 + 2 + 3 = 11 points.
+    expect(g.luckyMult()).toBeCloseTo(before.lucky + 11 * 0.05);
+    expect(g.bagCost('pouch')).toBe(Math.ceil(BAGS[0].base * (1 - 0.11)));
+    expect(g.upgradeCost('mult')).toBeLessThan(before.up);
+    expect(g.helperCost('roller')).toBeLessThan(before.hire);
+    expect(g.comboBoost()).toBeCloseTo(before.combo + 11 * 0.015);
+    expect(g.offlineCapHours()).toBeCloseTo(before.off + 11 / 6);
+    expect(g.mysteryUnit(wood.def, wood.own)).toBeCloseTo(before.unit * (1 + 11 * 0.03));
+  });
+
+  it('a goal pays a fifth of what you earned on it, from a few seconds to two minutes of income', () => {
+    const g = atD6(seq(0.5));
+    g.state.helpers.roller = 1;
+    g.goalInfo();
+    const perSecond = g.rollValue() / g.rollTime();
+    // Done at once: a few seconds' worth.
+    // (Rewards are rounded to two figures, so compare within 6%.)
+    const near = (x: number, want: number) => expect(Math.abs(x / want - 1)).toBeLessThan(0.06);
+    near(g.goalPips(), Math.max(3, BAL.goalMinSeconds * perSecond));
+    // A fifth of what was earned meanwhile.
+    g.state.runPips += 300 * perSecond;
+    near(g.goalPips() / perSecond, 60);
+    // Never more than two minutes' worth, however long it took.
+    g.state.runPips += 1e6 * perSecond;
+    expect(g.goalPips() / perSecond).toBeLessThanOrEqual(BAL.goalMaxSeconds * 1.06);
+    // Offline earnings do not count.
+    const claimed = g.claimGoal();
+    expect(claimed).not.toBeNull();
+    g.state.lastSeen = Date.now() - 3600e3;
+    g.applyOffline();
+    expect(g.goalPips() / perSecond).toBeLessThanOrEqual(BAL.goalMinSeconds * 1.06);
+  });
+
+  it('a save keeps mystery dice and bag prices, and a Recast clears them', () => {
     const g = atD6(seq(0.01, 0.99, 0));
     g.openBag('pouch');
     g.openBag('pouch');
     g.state.handTier = BAL.recastTier;
     g.state.runPips = 1e12;
-    expect(g.recast()).toBeGreaterThan(0);
-    expect(g.state.handTier).toBe(0);
     expect(g.state.mystery['wood-d6']).toEqual({ stars: 1, chase: false });
-    expect(g.state.bags.bought.pouch).toBe(2);
-    expect(g.bagsUnlocked()).toBe(true);
     const back = importSave(exportSave(g.state))!;
     expect(back.mystery).toEqual(g.state.mystery);
     expect(back.bags).toEqual(g.state.bags);
+    expect(g.recast()).toBeGreaterThan(0);
+    expect(g.state.handTier).toBe(0);
+    expect(g.state.mystery).toEqual({});
+    expect(g.state.bags.bought.pouch).toBe(0);
+    expect(g.bagCost('pouch')).toBe(BAGS[0].base);
+    expect(g.themeBonus('wood')).toBe(0);
+    expect(g.bagsUnlocked()).toBe(false);
     // Junk in a save is dropped.
     const odd = normalize({ ...g.state, mystery: { 'wood-d6': { stars: 99, chase: 1 }, nonsense: { stars: 1 } } });
     expect(odd.mystery).toEqual({ 'wood-d6': { stars: 5, chase: false } });

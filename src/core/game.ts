@@ -57,7 +57,7 @@ export interface GameState {
   bought: number[];
   /** How much was bought for the pile since the hand die last changed type, counted in dice of the hand's type (drives the price). */
   shopHeat: number;
-  /** Mystery dice found in bags, by id. They are kept through a Recast. */
+  /** Mystery dice found in bags, by id. They are part of the run's dice pool, so a Recast clears them. */
   mystery: Record<string, OwnedMystery>;
   /** Bag prices and streak counters. */
   bags: BagState;
@@ -67,6 +67,8 @@ export interface GameState {
   goalTarget: number;
   /** For goals reached by a single roll (a good combo). */
   goalHit: boolean;
+  /** Pips earned this run when the current goal started, not counting offline time (sets its reward). */
+  goalFrom: number;
   /** The biggest single table roll this run. */
   bestRoll: number;
   upgrades: Record<UpgradeId, number>;
@@ -155,6 +157,7 @@ export function newState(now = Date.now()): GameState {
     goalStart: 0,
     goalTarget: 0,
     goalHit: false,
+    goalFrom: 0,
     bestRoll: 0,
     upgrades: zeroes(UPGRADES),
     helpers: zeroes(HELPERS),
@@ -226,8 +229,13 @@ export class Game {
     return BAL.manualBonus + 0.5 * this.up('grip');
   }
 
+  /** What a lucky roll multiplies by (Star dice raise it). */
+  luckyMult(): number {
+    return BAL.luckyMult + this.themeBonus('star');
+  }
+
   comboBoost(): number {
-    return 1 + 0.2 * this.state.helpers.spotter + 0.1 * this.state.tokenUps.eyes;
+    return 1 + 0.2 * this.state.helpers.spotter + 0.1 * this.state.tokenUps.eyes + this.themeBonus('ember');
   }
 
   /** Seconds per table roll, set by the hand die. */
@@ -239,7 +247,7 @@ export class Game {
   }
 
   offlineCapHours(): number {
-    return BAL.offlineCapHours + 2 * this.state.helpers.banker + 4 * this.state.perks.coals;
+    return BAL.offlineCapHours + 2 * this.state.helpers.banker + 4 * this.state.perks.coals + this.themeBonus('frost');
   }
 
   /** Expected face after the low-face reroll and the keep-the-higher bias. */
@@ -273,7 +281,7 @@ export class Game {
       DICE[tier].tierMult *
       this.gradeValue(tier, grade) *
       this.globalMult() *
-      (1 + (BAL.luckyMult - 1) * this.pLucky())
+      (1 + (this.luckyMult() - 1) * this.pLucky())
     );
   }
 
@@ -336,12 +344,12 @@ export class Game {
   mysteryUnit(def: MysteryDef, own: OwnedMystery): number {
     const s = this.state;
     const hand = averageFace(s.handTier) * DICE[s.handTier].tierMult * this.gradeValue(s.handTier, s.handGrade);
-    return (hand / averageFace(def.tier)) * RARITIES[def.rarity].share * (1 + BAG_RULES.starBonus * own.stars) * (own.chase ? BAG_RULES.chaseMult : 1);
+    return (hand / averageFace(def.tier)) * RARITIES[def.rarity].share * (1 + BAG_RULES.starBonus * own.stars) * (own.chase ? BAG_RULES.chaseMult : 1) * (1 + this.themeBonus('moss'));
   }
 
   expectedMystery(): number {
     let ev = 0;
-    const tail = this.globalMult() * (1 + (BAL.luckyMult - 1) * this.pLucky());
+    const tail = this.globalMult() * (1 + (this.luckyMult() - 1) * this.pLucky());
     for (const { def, own } of this.ownedMystery()) ev += this.expectedFace(def.tier) * this.mysteryUnit(def, own) * tail;
     return ev;
   }
@@ -350,7 +358,7 @@ export class Game {
     let face = this.drawFace(def.tier);
     if (this.rng() < this.pBias()) face = Math.max(face, this.drawFace(def.tier));
     const lucky = this.rng() < this.pLucky();
-    const payout = face * this.mysteryUnit(def, own) * this.globalMult() * (lucky ? BAL.luckyMult : 1);
+    const payout = face * this.mysteryUnit(def, own) * this.globalMult() * (lucky ? this.luckyMult() : 1);
     return { id: def.id, tier: def.tier, face, payout, lucky, chase: own.chase };
   }
 
@@ -361,7 +369,7 @@ export class Game {
 
   bagCost(id: BagId): number {
     const b = BAGS.find((x) => x.id === id)!;
-    return Math.ceil(b.base * b.growth ** this.state.bags.bought[id]);
+    return Math.ceil(b.base * b.growth ** this.state.bags.bought[id] * (1 - this.themeBonus('cheese')));
   }
 
   /** Buys a bag with Tokens and opens it. Returns what was inside, in order. */
@@ -401,7 +409,7 @@ export class Game {
         outcome = 'star';
       } else {
         // Already at full stars: the shop trades it back for a share of the bag's price (double for a chaser).
-        tokens = Math.round((cost / bag.dice) * RARITIES[rarity].refund * (chase ? 2 : 1));
+        tokens = Math.round((cost / bag.dice) * RARITIES[rarity].refund * (chase ? BAG_RULES.chaseRefund : 1));
         s.tokens += tokens;
         outcome = 'tokens';
       }
@@ -434,7 +442,7 @@ export class Game {
     if (forcedFace === undefined && this.rng() < this.pBias()) face = Math.max(face, this.drawFace(tier));
     const lucky = this.rng() < this.pLucky();
     const payout =
-      face * DICE[tier].tierMult * this.gradeValue(tier, grade) * this.globalMult() * bonus * (lucky ? BAL.luckyMult : 1);
+      face * DICE[tier].tierMult * this.gradeValue(tier, grade) * this.globalMult() * bonus * (lucky ? this.luckyMult() : 1);
     const result: DieResult = { tier, grade, face, payout, lucky };
     if (charm !== null && charm !== face) result.charmed = charm;
     return result;
@@ -527,6 +535,7 @@ export class Game {
     const earned = this.incomePerSecond() * seconds;
     if (earned <= 0) return null;
     this.earn(earned);
+    this.state.goalFrom += earned;
     return { seconds, capped: elapsed > cap, earned };
   }
 
@@ -688,7 +697,7 @@ export class Game {
 
   upgradeCost(id: UpgradeId): number {
     const d = UPGRADES.find((u) => u.id === id)!;
-    return Math.ceil(d.base * d.growth ** this.state.upgrades[id]);
+    return Math.ceil(d.base * d.growth ** this.state.upgrades[id] * (1 - this.themeBonus('obsidian')));
   }
 
   buyUpgrade(id: UpgradeId): boolean {
@@ -700,7 +709,7 @@ export class Game {
 
   helperCost(id: HelperId): number {
     const d = HELPERS.find((h) => h.id === id)!;
-    return Math.ceil(d.hire * d.growth ** this.state.helpers[id]);
+    return Math.ceil(d.hire * d.growth ** this.state.helpers[id] * (1 - this.themeBonus('obsidian')));
   }
 
   helperVisible(id: HelperId): boolean {
@@ -759,9 +768,6 @@ export class Game {
     s.recasts = old.recasts + 1;
     s.perks = { ...old.perks };
     s.settings = { ...old.settings };
-    // The mystery dice collection and bag prices stay.
-    s.mystery = old.mystery;
-    s.bags = old.bags;
     s.bestCombo = old.bestCombo;
     if (s.perks.friends) s.helpers.roller = 1;
     if (s.perks.start) {
@@ -789,6 +795,7 @@ export class Game {
     const s = this.state;
     const def = goalAt(s.goal);
     s.goalHit = false;
+    s.goalFrom = s.runPips;
     s.goalStart = 0;
     s.goalTarget = 1;
     if (def.kind === 'earn') {
@@ -850,7 +857,19 @@ export class Game {
       }
     }
     const done = progress >= 1;
-    return { text, progress, done, pips: Math.max(3, tidy(10 * this.rollValue())), tokens };
+    return { text, progress, done, pips: this.goalPips(), tokens };
+  }
+
+  /**
+   * A goal's Pips: a fifth of what you earned while you worked on it (offline time left out), at least a few
+   * seconds' worth and at most two minutes' worth of what the table makes now, so a reward never outruns the time it took.
+   */
+  goalPips(): number {
+    const s = this.state;
+    const perSecond = this.rollValue() / this.rollTime();
+    const share = BAL.goalShare * Math.max(0, s.runPips - s.goalFrom);
+    const pips = Math.min(BAL.goalMaxSeconds * perSecond, Math.max(BAL.goalMinSeconds * perSecond, share));
+    return Math.max(3, roundTo2(pips));
   }
 
   /** Collects the reward for a finished goal and starts the next one. */
@@ -879,4 +898,11 @@ export class Game {
     s.perks[id]++;
     return true;
   }
+}
+
+/** Rounds to two significant figures, so a reward reads as a tidy number. */
+function roundTo2(n: number): number {
+  if (n <= 0) return 0;
+  const p = 10 ** (Math.floor(Math.log10(n)) - 1);
+  return Math.round(n / p) * p;
 }
