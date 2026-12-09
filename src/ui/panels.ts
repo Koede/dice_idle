@@ -1,4 +1,4 @@
-import { BAL, DICE, HELPERS, PERKS, TOKEN_UPGRADES, UPGRADES, gradeName, gradesFor } from '../core/data';
+import { BAL, COIN_START_GRADE, DICE, HELPERS, PERKS, TOKEN_UPGRADES, UPGRADES, gradeName, gradesFor } from '../core/data';
 import { formatNumber } from '../core/format';
 import { topGrade, type Game } from '../core/game';
 import { portraitUrl } from '../render/portraits';
@@ -49,13 +49,14 @@ export function renderLeft(game: Game): string {
   const pileOpen = s.handTier > 0 || s.totalPips >= 3 || game.pileCount() > 0;
   if (pileOpen) {
     for (let t = s.handTier; t >= 0; t--) {
+      if (!game.canSeeDie(t)) break;
       const label = t === 0 ? 'Copper coin (heads pays 0.1)' : `Rough ${DICE[t].name} for the pile`;
       shop.push(buyButton('buy', t, label, game.diePrice(t), s.pips, fmt));
     }
   }
   if (shop.length) {
     html += `<h2>Shop</h2>${shop.join('')}`;
-    if (pileOpen) html += `<p class="note">Every die you own rolls with the one in your hand. A new hand die sends your old one to the pile.</p>`;
+    if (pileOpen) html += `<p class="note">Every die you own rolls with the one in your hand. A new hand die sends your old one to the pile. The shop gets dearer as you buy, and settles again when a new type of die reaches your hand. A small die costs its fair share of a big one, so merging up never loses value.</p>`;
   }
 
   // ----- Upgrades -----
@@ -209,7 +210,12 @@ export function hintText(game: Game): string {
     if (s.rolls < 3) return 'Click the table to flip your coin. Heads pays 1, tails pays 0.';
     if (s.pips >= game.diePrice(1)) return 'You can afford a d4. Look in the shop.';
     if (game.pileCount() === 0 && s.pips >= game.diePrice(0)) return 'You can buy copper coins. They all flip together.';
-    if (game.canMergeGrade(0, 0)) return '2 Copper make a Silver, 2 Silver make a Gold, and a Gold merges your coin into a d4.';
+    if (game.canMergeHand()) return 'A pile coin can merge into your own coin. Look under Merging.';
+    if (game.canMergeGrade(0, 0)) {
+      return s.handGrade <= COIN_START_GRADE
+        ? '2 Copper make a Silver, 2 Silver make a Gold. A Gold coin turns your own coin into Platinum.'
+        : 'Keep merging: a Platinum coin turns yours into a Crown, and a Crown coin turns it into a d4.';
+    }
     return '';
   }
   if (!s.helpers.roller) return 'Hire Pip the Roller to roll the table for you.';

@@ -138,9 +138,15 @@ Each reset layer goes **deeper into dice**: craft, then mastery, then myth (Q49)
 | 2 | d6 | 1–6 | 3.5 | 116 | 406 | 1.5 s |
 | 3 | d8 | 1–8 | 4.5 | 2,500 | 11,250 | 1.8 s |
 | 4 | d10 | 0–9 (like percentile dice) | 4.5 | 110,000 | 495,000 | 2.0 s |
-| 5 | d12 | 1–12 | 6.5 | 3,100,000 | 20,150,000 | 2.2 s |
-| 6 | d20 | 1–20 | 10.5 | 78,000,000 | 819,000,000 | 2.8 s |
-| 7 | d100 | 1–100 | 50.5 | 880,000,000 | 44,440,000,000 | 3.5 s |
+| 5 | d12 | 1–12 | 6.5 | 3.1 million | 20.15 million | 2.2 s |
+| 6 | d16 | 1–16 | 8.5 | 95 million | 807.5 million | 2.5 s |
+| 7 | d20 | 1–20 | 10.5 | 3.1 billion | 32.55 billion | 2.8 s |
+| 8 | d24 | 1–24 | 12.5 | 140 billion | 1.75 trillion | 2.9 s |
+| 9 | d30 | 1–30 | 15.5 | 6.1 trillion | 94.55 trillion | 3.1 s |
+| 10 | d60 | 1–60 | 30.5 | 170 trillion | 5.185 quadrillion | 3.3 s |
+| 11 | d100 | 1–100 | 50.5 | 7 quadrillion | 353.5 quadrillion | 3.5 s |
+
+**[Decided, 2026-12-09] More dice tiers.** Forest asked for "more tiers of coins, more dice tiers" and chose **new coins and new dice shapes**. Four dice joined the ladder, each with its own shape: the **d16** (two eight-sided pyramids base to base), the **d24** (a cube with a low pyramid on each face), the **d30** (thirty diamond faces) and the **d60** (a twelve-sided die with a low five-sided pyramid on each face). The coin got two denominations above Gold (section 8). Saves from the shorter ladder are moved over when they load.
 
 The expected values are for the **Rough** grade (see "Quality grades" below). Tier multipliers T were recomputed so that a merge up to the next die type always pays about **1.5×** what went into it, now that every type has three grades.
 
@@ -154,7 +160,7 @@ Bigger dice roll more slowly, so speed upgrades matter more on them. Slow, heavy
 
 ### Quality grades [Decided: grades per die, Proposed numbers]
 
-Coins are the exception: their grades are denominations (Copper 0.1, Silver 0.3, Gold 1), described in section 8.
+Coins are the exception: their grades are denominations (Copper 0.1, Silver 0.3, Gold 1, Platinum 3, Crown 9), described in section 8.
 
 Forest chose **quality grades per die** as the way to add more tiers to the climb. Every die type exists in **three grades**:
 
@@ -164,7 +170,7 @@ Forest chose **quality grades per die** as the way to add more tiers to the clim
 | 2 | **Polished** | 3 | Merge **2 Rough** dice of the same type |
 | 3 | **Flawless** | 9 | Merge **2 Polished** dice of the same type |
 
-So the climb has **24 steps** (8 die types × 3 grades) instead of 8, and each step is a small, frequent reward. Merging the highest grade into the next die type works like this:
+So the climb has **36 steps** (the coin in your hand as Gold, Platinum and Crown, then 11 die types × 3 grades) instead of 12, and each step is a small, frequent reward. Merging the highest grade into the next die type works like this:
 
 - Merging **Flawless** dice of one type (the number needed is in section 9) produces **one Rough die of the next type**.
 - Grades and die types use the same merge interaction, so the player learns one mechanic.
@@ -289,10 +295,10 @@ Forest asked that every helper **visibly does their job at the table**, the way 
 
 - **Hand die**: the one die you hold, rolled by clicking (with the manual bonus) or by the Roller. It is drawn the same size as every other die, with a warm ring on the felt under it.
 - **The pile**: every other die you own. All of them roll with the hand die every time (Q36), and combos are counted across the hand die and the pile.
-- **Stepping up**: buying a die of the next type puts it in your hand, and your old hand die joins the pile at its grade (a coin joins as a Gold coin).
+- **Stepping up**: buying a die of the next type puts it in your hand, and your old hand die joins the pile at its grade (a coin joins at its denomination).
 - **[Decided] The hand die has grades and merges with pile dice.** The hand die can be Rough, Polished or Flawless like any die. Merging one pile die of the same type and grade into it raises its grade (the hand counts as one of the pair). When it is Flawless, merging in (merge need − 1) Flawless pile dice of its type turns it into a Rough die of the **next type**, so the hand die can climb the ladder by merging as well as by buying.
 - **[Decided]** The pile opens right at the start: you can **buy more coins before the d4**. Extra coins flip together with the one in your hand, and they merge up through the coin denominations.
-- **[Decided] Coin denominations.** Bought coins are **small change**: their heads pays **0.1** (tails 0), before upgrades. 2 **Copper** (0.1) make 1 **Silver** (0.3), 2 Silver make 1 **Gold** (1, the same as your main coin). A Gold coin merges with your main coin into a d4, and 2 Gold coins in the pile merge into a d4.
+- **[Decided] Coin denominations.** Bought coins are **small change**: their heads pays **0.1** (tails 0), before upgrades. 2 **Copper** (0.1) make 1 **Silver** (0.3), 2 Silver make 1 **Gold** (1, the coin you start with). **[Decided, 2026-12-09]** Two more denominations sit above Gold: 2 Gold make 1 **Platinum** (3) and 2 Platinum make 1 **Crown** (9). The coin in your hand climbs Gold, Platinum, Crown by merging, and 2 Crowns make a d4 (the Crown in your hand plus one from the pile, or 2 in the pile). The card Forest picked named a Bronze coin; it was built as Copper, Silver, Gold, Platinum, Crown so the first three keep their names, and it is a one-word change if Forest wants Bronze.
 - **[Decided] One size.** All dice, hand and pile, are drawn the same size (Forest: "make side die same size as others").
 - There are no slots and no loadouts. You shape the pile by **buying** and **merging** only (Q36, Q37).
 
@@ -310,19 +316,23 @@ Forest asked that every helper **visibly does their job at the table**, the way 
 **[Decided]** Merging is a core mechanic (Q37–Q42):
 - Several dice of one type merge into **the next die type**. Merging is how you climb the ladder.
 - There are **two paths up the ladder**: buy a higher die directly (costly) or merge cheaper ones (patience). This applies from the very first coin-to-d4 step.
-- The number of dice needed **grows up the ladder** (2 Flawless dice early, 4 at the top), so high dice feel rare.
+- The number of dice needed **grows up the ladder** (2 Flawless dice early, 5 at the top), so high dice feel rare.
 
 ### Merge recipe [Proposed numbers, recomputed for quality grades]
 
 | Merge | Dice needed | Value in | Value out | Ratio | Direct buy price vs. merge |
 | --- | --- | --- | --- | --- | --- |
-| Coin → d4 | 2 Gold coins (= 8 Copper) | 1.0 | 15.0 | 15× | about 2–3× the merge cost |
-| d4 → d6 | 2 Flawless d4 (= 8 Rough) | 270 | 406 | 1.50× | about 2–3× the merge cost |
-| d6 → d8 | 2 Flawless d6 (= 8 Rough) | 7,308 | 11,250 | 1.54× | about 2–3× the merge cost |
-| d8 → d10 | 3 Flawless d8 (= 12 Rough) | 303,750 | 495,000 | 1.63× | about 2–3× the merge cost |
-| d10 → d12 | 3 Flawless d10 (= 12 Rough) | 13,365,000 | 20,150,000 | 1.51× | about 2–3× the merge cost |
-| d12 → d20 | 3 Flawless d12 (= 12 Rough) | 544,050,000 | 819,000,000 | 1.51× | about 2–3× the merge cost |
-| d20 → d100 | 4 Flawless d20 (= 16 Rough) | 29,484,000,000 | 44,440,000,000 | 1.51× | about 2–3× the merge cost |
+| Coin → d4 | 2 Crown coins (= 32 Copper) | 9.0 | 15.0 | 1.67× | far below the merge cost (the d4 is the first purchase) |
+| d4 → d6 | 2 Flawless d4 (= 8 Rough) | 270 | 406 | 1.50× | far above the merge cost |
+| d6 → d8 | 2 Flawless d6 (= 8 Rough) | 7,308 | 11,250 | 1.54× | far above the merge cost |
+| d8 → d10 | 3 Flawless d8 (= 12 Rough) | 303,750 | 495,000 | 1.63× | 2× the cost of climbing by merging |
+| d10 → d12 | 3 Flawless d10 (= 12 Rough) | 13.37 million | 20.15 million | 1.51× | 2× |
+| d12 → d16 | 3 Flawless d12 (= 12 Rough) | 544 million | 807.5 million | 1.48× | 2× |
+| d16 → d20 | 3 Flawless d16 (= 12 Rough) | 21.8 billion | 32.55 billion | 1.49× | 2× |
+| d20 → d24 | 4 Flawless d20 (= 16 Rough) | 1.17 trillion | 1.75 trillion | 1.49× | 2× |
+| d24 → d30 | 4 Flawless d24 (= 16 Rough) | 63 trillion | 94.55 trillion | 1.50× | 2× |
+| d30 → d60 | 4 Flawless d30 (= 16 Rough) | 3.4 quadrillion | 5.185 quadrillion | 1.52× | 2× |
+| d60 → d100 | 5 Flawless d60 (= 20 Rough) | 233 quadrillion | 353.5 quadrillion | 1.52× | 2× |
 
 Rough to Polished to Flawless merges (2 for 1 each, 1.5× value) come first within every type, so each type step costs the player `N` Flawless dice, which is `4N` Rough dice, as shown in brackets.
 
@@ -518,18 +528,31 @@ All names are **[Proposed]** and easy to rename.
 
 ### Purchase prices [Decided direction, numbers from M1 tuning]
 
-| Die | Hand price (buy it into your hand) | Pile price (first one) | Growth per pile die of this type |
+| Die | Hand price (buy it into your hand) | Shelf price while it is your hand die | Shop growth per die's worth bought |
 | --- | --- | --- | --- |
-| Coin (Copper) | n/a | 2 | 1.2× |
-| d4 | 100 | 400 | 1.15× |
-| d6 | 400,000 | 80,000 | 1.18× |
-| d8 | 150M | 30M | 1.22× |
-| d10 | 20B | 12B | 1.26× |
-| d12 | 20T | 1.7T | 1.3× |
-| d20 | 10 quadrillion | 600T | 1.35× |
-| d100 | 2 quintillion | 400 quadrillion | 1.4× |
+| Coin (Copper) | n/a | 2 | 1.32× |
+| d4 | 100 | 400 | 1.27× |
+| d6 | 400,000 | 80,000 | 1.3× |
+| d8 | 150 million | 120 million | 1.34× |
+| d10 | 17 billion | 190 billion | 1.39× |
+| d12 | 35 trillion | 250 trillion | 1.43× |
+| d16 | 5.8e16 | 3.4e16 | 1.45× |
+| d20 | 8.9e18 | 7.5e18 | 1.38× |
+| d24 | 4.9e21 | 1.3e21 | 1.38× |
+| d30 | 8.5e23 | 3.2e23 | 1.38× |
+| d60 | 2.1e26 | 4.5e25 | 1.31× |
+| d100 | 4.9e28 | 5e28 | 1.31× |
 
-- **Each pile die bought makes every pile die 10% dearer, until your hand reaches a new die type** [Built after M1 for Forest's "fixed pacing" ask]. The counter starts again at each new hand die. Before, the counter never reset: dozens of cheap coins and d4s bought early made the d8 and d10 pile dice hundreds of times dearer, which stalled the climb for 30 to 60 minutes with nothing to buy.
+**[Built 2026-12-09 for the late-game pacing ask; rule Proposed] One shared shop price.**
+
+- The whole shelf follows **one price level**, set by the type of die in your hand. It starts at that type's shelf price, and every die's worth you buy multiplies it by the growth in the table.
+- A **smaller die costs its fair share** of the hand's type: the price of the hand's type divided by how many of the small die merge into one. Eight Rough d4 make a d6, so a d4 costs an eighth of a d6. Buying small and merging up costs the same as buying big; small dice simply let you spend sooner.
+- The Smith's refunds are counted in: with refunds every merge needs fewer dice, so each small die is worth, and costs, a little more.
+- When a **new type of die reaches your hand** (bought or merged), the shop settles at that type's shelf price.
+- The shop stocks the hand's type and the **three types below it**. Older dice leave the shelf (the ones you own stay in the pile).
+
+**Why.** The rule before this one priced every type on its own ("each type costs more the more of it you buy"). Simulated players then differed by up to 10 times depending on which types they bought: the type just below the hand die was a bargain, old types were a trap, and a player who only bought the newest type waited up to 2 hours between purchases. With one shared price the type you buy stops mattering, the longest wait for a player who buys what they can afford is a few minutes, and the price table can be tuned one number at a time. The rule before that (a shared 10% counter that started again at each new hand die) is replaced too.
+
 - Hand prices are high on purpose: the usual way up is **merging into the hand die** (section 8), and buying is the expensive shortcut.
 - Haggling (an upgrade) takes 8% off every die price per level.
 
@@ -696,7 +719,7 @@ Forest asked for a cozy dice shop, a better table, better helpers, nicer dice an
 - **The shop.** The table stands in a small wood-panelled shop: a plank floor with a red rug, shelves along the back wall with jars of dice, books, display dice and coin stacks, a window onto a night sky, a shop sign, two candles, the flicker of a hearth off to the left and dust drifting in the lamp light.
 - **The table.** A wooden rim with a polished bumper, a brass inlay, and green felt with a stitched border and a pip emblem. It stands at waist height on a pedestal.
 - **Helpers.** Drawn from the waist up with arms reaching to the table edge, their prop held in both hands, soft shading and eye glints. They stand just behind the rim, so the table hides their legs and they read as people gathered around it.
-- **Dice.** The d6 is a rounded cube with carved pips. The d4 is read at the top corner, like a real one: each face shows every corner's value next to that corner. Grades differ in finish: Rough is matte, Polished has a lacquer coat, Flawless gleams and glows a little. Coins are metal.
+- **Dice.** Every die from the d8 up is a faceted solid with its number on each face, drawn in one go from one sheet of numbers per type; the d16, d24, d30 and d60 have their own shapes and colours (section 5). In table physics the d30 and d60 roll as balls and rock onto a face at the end, like the d100. The d6 is a rounded cube with carved pips. The d4 is read at the top corner, like a real one: each face shows every corner's value next to that corner. Grades differ in finish: Rough is matte, Polished has a lacquer coat, Flawless gleams and glows a little. Coins are metal: copper, silver, gold, pale platinum and a purple Crown.
 - **Rendering.** Glossy things reflect a soft room, bright things (sparkles, flames, gold) bloom, and the corners of the picture darken a little. Settings has a **Glow effects** switch. If the table runs under 24 frames a second for 8 seconds, the game switches the glow off once by itself and says so; it never overrides a choice the player made with the switch.
 
 **Cost.** [Measured in a software renderer, which has no graphics card, so only the ratios mean anything.] With 15 dice the new look takes about 3 times the old frame time with the glow on and about 2 times with it off; table physics adds nothing to drawing. The scene is small in absolute terms: about 20,000 triangles and 140 draw calls with 15 dice, 250 with 41. Every d4 and d6 is drawn in one go (one sheet of faces each), and the shelf props are baked into three meshes. Frame rate on a real device is still to be measured by Forest.
@@ -751,7 +774,34 @@ No text tutorial. The coin flip leads directly into the first hire, and gentle h
 
 **Before the pacing fix:** d8 14 minutes, d10 48 minutes, d12 2.5 hours, d20 5.5 hours, but with 30 to 60 minute stretches after the d8 where nothing new could be bought.
 
-**After the pacing fix and goals** (simulated players that save up for the next hand die when it is 2.5 or 5 minutes away, three seeds each): first d4 about 2.5 minutes, d6 3 minutes, d8 (Recast unlocks) 5 to 6 minutes, d10 about 23 minutes, d12 35 to 55 minutes, d20 about 1 to 2 hours, d100 about 2.5 to 4.5 hours. In the first hour, the longest wait between two purchases is 2 to 8 minutes, and about 30 goals are reached. Later stretches still get long once most upgrades are maxed, which is where a Recast (and the stage 2 systems) come in. Each new die takes roughly twice as long as the one before.
+**After the pacing fix and goals (8-die ladder, replaced below):** d8 5 to 6 minutes, d10 about 23 minutes, d12 35 to 55 minutes, d20 about 1 to 2 hours, d100 about 2.5 to 4.5 hours. A later test showed the d100 could fall in about 1 hour for a merge-focused player and 12 hours or more for a cheapest-first player.
+
+### Measured pacing on the 12-die ladder [2026-12-09, simulated, no Recast]
+
+Forest said yes to slowing the late game so that every play style takes a day or more to reach the d100, keeping the early pace. Ten simulated players, two seeds each, time from a fresh start to each new die in hand:
+
+| Play style | d8 | d10 | d12 | d16 | d20 | d24 | d30 | d60 | d100 | Longest wait |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Checks the shop every minute | 3m to 5m | 19m to 22m | 39m to 46m | 1.1h to 1.3h | 2.1h to 2.3h | 3.7h to 4.9h | 6.0h to 8.9h | 13.3h to 13.8h | 23.6h to 30.5h | 3m / 3m |
+| Checks the shop every 10 minutes | 5m to 6m | 1.0h | 2.2h to 2.3h | 3.5h to 3.7h | 5.0h to 5.2h | 6.8h to 8.2h | 9.8h to 11.5h | 15.0h to 19.8h | 23.3h to 27.3h | 10m / 20m |
+| Checks in less and less often, down to hourly | 5m to 6m | 22m to 28m | 43m to 51m | 1.2h | 2.7h | 5.6h to 9.2h | 10.1h to 13.0h | 19.9h to 24.0h | 31.0h to 32.0h | 1.0h / 1.0h |
+| Always buying, never saves up | 4m | 14m to 15m | 49m to 50m | 2.6h to 3.5h | 3.4h to 4.8h | 6.2h to 8.4h | 11.0h to 12.9h | 20.4h to 22.1h | 30.6h to 56.3h | 2m / 4m |
+| Always buying, saves 2 minutes for the next die | 4m | 15m to 16m | 35m to 48m | 1.2h to 1.7h | 3.2h to 4.7h | 8.5h to 12.9h | 15.1h to 23.4h | 34.1h to 35.4h | 48.8h to 59.7h | 4m / 3m |
+| Always buying, saves 10 minutes for the next die | 6m | 24m to 28m | 46m to 53m | 1.1h to 1.4h | 2.5h to 4.2h | 6.5h to 12.2h | 9.3h to 18.3h | 18.2h to 35.2h | 40.6h to 51.2h | 10m / 10m |
+| Always buying, upgrades before dice | 4m to 5m | 15m to 16m | 42m to 46m | 1.7h to 2.5h | 2.2h to 3.8h | 4.7h to 7.8h | 11.8h to 13.2h | 24.9h to 27.4h | 42.2h to 45.1h | 1m / 3m |
+| Only buys the newest die type, saves 2 minutes | 8m | 45m to 46m | 1.3h | 2.6h to 2.7h | 4.1h to 5.4h | 10.1h to 12.6h | 16.1h to 19.0h | 30.0h to 33.4h | 46.8h to 48.5h | 5.2h / 5.5h |
+| Only buys the newest die type, saves 10 minutes | 7m | 48m to 49m | 2.1h to 2.2h | 3.2h to 3.4h | 5.4h to 5.6h | 8.4h to 10.6h | 15.1h to 15.4h | 24.3h to 31.3h | 36.2h to 46.9h | 3.7h / 5.5h |
+| Only buys the newest die type, never saves (worst case) | 6m | 37m to 38m | 3.0h to 3.1h | 7.0h to 10.8h | 10.3h to 14.8h | 22.4h to 31.8h | 40.4h to 57.7h | 65.8h to 115.5h | 119.6h to over 130h | 21.6h / 19.4h |
+| **All styles but the worst case** | 3m to 8m | 14m to 1.0h | 35m to 2.3h | 1.1h to 3.7h | 2.1h to 5.6h | 3.7h to 12.9h | 6.0h to 23.4h | 13.3h to 35.4h | 23.3h to 59.7h | |
+| **Middle (geometric mean)** | 5m | 26m | 1.0h | 2.0h | 3.6h | 7.7h | 12.7h | 23.5h | 38.5h | |
+
+- **Every style but the worst case reaches the d100 in about 1 to 2.5 days** (23 to 60 hours, middle about 38 hours). The pacing test before this had 1 hour against 12 hours or more.
+- The early pace is kept: the d8 in 3 to 8 minutes and the d10 in about 15 to 30 minutes for anyone at the table (a player who only looks every 10 minutes gets it at about an hour).
+- Each new die takes roughly 1.5 to 2 times as long as the one before.
+- "Longest wait" is the longest time between two purchases. Players who buy the best die they can afford never wait more than a few minutes, because a smaller die is always within reach.
+- The worst case (only ever buys the newest type and never saves up) keeps no pile, so it rolls almost no combos and earns few Tokens. It is listed to show what the pile is worth, not as a way anyone is expected to play.
+- The spread that is left comes from luck (the Smith's refunds) and from how well a style keeps up with upgrades.
+- The simulator and the price tuner are in the project files under `pacing/` (`pacing-sim-v2.ts`, `pacing-tune-v2.ts`).
 
 ### Pacing targets [Decided: slower overall; numbers Proposed, tune in playtesting]
 
@@ -947,3 +997,6 @@ Every answer from the planning session on 2026-12-08, in order.
 | 67 | Pacing | Forest asked to fix the pacing; built: the pile price counter resets at each new hand die, so new dice come at a steady, roughly doubling rhythm |
 | 68 | Feel | Forest asked for "dopamine" moments; built: goals with rewards, banners, confetti, sparkles and sounds |
 | 69 | Look | Forest asked for a cozy dice shop, a better table, better helpers, nicer dice and better rendering; built as described in section 20, with a Glow effects switch |
+| 70 | More tiers | Forest asked for more coin and dice tiers and chose new coins and new dice shapes; built: Platinum and Crown coins, and the d16, d24, d30 and d60 |
+| 71 | Late-game pacing | Forest said yes to slowing the late game so every play style takes a day or more to the d100; measured: 1 to 2.5 days |
+| 72 | Shop prices | To close the gap between play styles the shop now follows one shared price, a small die costs its fair share of a big one, and the shop stocks the four newest types [rule Proposed, Forest has not played it yet] |
