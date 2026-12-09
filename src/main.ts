@@ -185,6 +185,12 @@ scene.onLand = ({ position, payout, big, event }) => {
   if (event.luckyCount && event.manual) popup(event.luckyCount > 1 ? `${event.luckyCount} lucky rolls!` : 'Lucky roll!', 'lucky', p.x, p.y + 30);
 };
 
+scene.onTokens = (amount, position) => {
+  const p = scene.project(position);
+  chime(1480, 0.05);
+  popup(`+${amount < 10 ? Number(amount.toFixed(1)) : fmt(Math.round(amount))} Tokens`, 'tokens', p.x, p.y - 30);
+};
+
 scene.onImpact = (strength) => clack(Math.min(0.22, 0.025 * strength));
 
 // ---------- modal ----------
@@ -335,6 +341,7 @@ function handleAction(act: string, arg: string, el?: Element): void {
   let ok = true;
   switch (act) {
     case 'buy': ok = game.buyDie(Number(arg)); break;
+    case 'coin': ok = game.buyCoin(Number(arg)); break;
     case 'upgrade': ok = game.buyUpgrade(arg as UpgradeId); break;
     case 'helper': ok = game.hireHelper(arg as HelperId); break;
     case 'token': ok = game.buyTokenUpgrade(arg as TokenUpgradeId); break;
@@ -470,10 +477,11 @@ for (const id of ['left', 'right']) {
 const goalEl = $('goal');
 function goalHtml(): string {
   const g = game.goalInfo(fmt);
-  const reward = `+${fmt(g.pips)} Pips${g.tokens ? ` · +${g.tokens} Tokens` : ''}`;
+  const parts = [g.pips > 0 ? `+${fmt(g.pips)} Pips` : '', g.tokens ? `+${g.tokens} Tokens` : ''].filter(Boolean);
+  const reward = parts.join(' · ');
   return `<div class="goal ${g.done ? 'done' : ''}">
     <div class="row"><span class="label">Goal ${game.state.goal + 1}</span><span class="text">${g.text}</span>
-    ${g.done ? `<button data-goal="claim">Claim ${reward}</button>` : `<span class="reward">${reward}</span>`}</div>
+    ${g.done ? `<button data-goal="claim">Claim ${reward}</button>` : reward ? `<span class="reward">${reward}</span>` : ''}</div>
     <div class="bar"><div style="width:${Math.round(g.progress * 100)}%"></div></div>
   </div>`;
 }
@@ -488,7 +496,7 @@ goalEl.addEventListener('pointerdown', (ev) => {
   if (!got) return;
   fanfare(0.07);
   confetti(r.left + r.width / 2, r.top + r.height / 2, 40);
-  popup(`+${fmt(got.pips)} Pips`, 'goalpop', r.left - stage.getBoundingClientRect().left + r.width / 2, r.top - stage.getBoundingClientRect().top + r.height + 18);
+  if (got.pips > 0) popup(`+${fmt(got.pips)} Pips`, 'goalpop', r.left - stage.getBoundingClientRect().left + r.width / 2, r.top - stage.getBoundingClientRect().top + r.height + 18);
   bumpPips();
   drawUi(true);
 });

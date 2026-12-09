@@ -160,7 +160,7 @@ Bigger dice roll more slowly, so speed upgrades matter more on them. Slow, heavy
 
 ### Quality grades [Decided: grades per die, Proposed numbers]
 
-Coins are the exception: their grades are denominations (Copper 0.1, Silver 0.3, Gold 1, Platinum 3, Crown 9), described in section 8.
+Coins are the exception: their grades are denominations (Tin 0.05, Copper 0.1, Bronze 0.25, Silver 0.5, Electrum 0.75, Gold 1, Platinum 3, Crown 9), described in section 8.
 
 Forest chose **quality grades per die** as the way to add more tiers to the climb. Every die type exists in **three grades**:
 
@@ -298,7 +298,7 @@ Forest asked that every helper **visibly does their job at the table**, the way 
 - **Stepping up**: buying a die of the next type puts it in your hand, and your old hand die joins the pile at its grade (a coin joins at its denomination).
 - **[Decided] The hand die has grades and merges with pile dice.** The hand die can be Rough, Polished or Flawless like any die. Merging one pile die of the same type and grade into it raises its grade (the hand counts as one of the pair). When it is Flawless, merging in (merge need − 1) Flawless pile dice of its type turns it into a Rough die of the **next type**, so the hand die can climb the ladder by merging as well as by buying.
 - **[Decided]** The pile opens right at the start: you can **buy more coins before the d4**. Extra coins flip together with the one in your hand, and they merge up through the coin denominations.
-- **[Decided] Coin denominations.** Bought coins are **small change**: their heads pays **0.1** (tails 0), before upgrades. 2 **Copper** (0.1) make 1 **Silver** (0.3), 2 Silver make 1 **Gold** (1, the coin you start with). **[Decided, 2026-12-09]** Two more denominations sit above Gold: 2 Gold make 1 **Platinum** (3) and 2 Platinum make 1 **Crown** (9). The coin in your hand climbs Gold, Platinum, Crown by merging, and 2 Crowns make a d4 (the Crown in your hand plus one from the pile, or 2 in the pile). The card Forest picked named a Bronze coin; it was built as Copper, Silver, Gold, Platinum, Crown so the first three keep their names, and it is a one-word change if Forest wants Bronze.
+- **[Decided] Coin denominations.** Bought coins are **small change**: a Tin coin's heads pays **0.05** (tails 0), before upgrades. **[Decided by Forest, 2026-12-09]** The small coins run **0.05, 0.10, 0.25, 0.50, 0.75, 1** (Tin, Copper, Bronze, Silver, Electrum, Gold), and 2 of one kind make the next. Gold (1) is the coin you start with. Two merges near the top of the small change (2 Silver into an Electrum, 2 Electrum into a Gold) give back a little less than went in; Forest said that is just how the smaller ones go. Above Gold, 2 Gold make 1 **Platinum** (3) and 2 Platinum make 1 **Crown** (9), as before. The coin in your hand climbs Gold, Platinum, Crown by merging, and 2 Crowns make a d4 (256 Tin coins in all). Names are Claude's; the words are easy to change. **[Decided by Forest, 2026-12-09]** In the coin stage every denomination can be bought straight from the shop (a coin costs a Tin's price times 2 for each step up, so a Crown is 128 Tin), and coins leave the shop once a d4 is in your hand: otherwise a d4 holder could buy so many cheap coins per flip that merging raced ahead.
 - **[Decided] One size.** All dice, hand and pile, are drawn the same size (Forest: "make side die same size as others").
 - There are no slots and no loadouts. You shape the pile by **buying** and **merging** only (Q36, Q37).
 
@@ -554,8 +554,8 @@ All names are **[Proposed]** and easy to rename.
 | Die | Hand price (buy it into your hand) | Shelf price while it is your hand die | Shop growth per die's worth bought |
 | --- | --- | --- | --- |
 | Coin (Copper) | n/a | 2 | 1.32× |
-| d4 | 100 | 400 | 1.27× |
-| d6 | 400,000 | 40,000 | 1.3× |
+| d4 | 1,500 | 3,000 | 1.27× |
+| d6 | 6 million | 400,000 | 1.3× |
 | d8 | 150 million | 67 million | 1.34× |
 | d10 | 9.5 billion | 110 billion | 1.39× |
 | d12 | 21 trillion | 360 trillion | 1.43× |
@@ -701,7 +701,7 @@ There is always one goal at the top of the table, with a progress bar and a rewa
 
 - The goals follow the run: earn some Pips, have more dice in the pile, buy more upgrade levels, roll a good combo, hire each helper as they arrive, and get each die type in your hand at Rough, Polished and Flawless. After a Flawless d100, they keep coming (earn, upgrade, combo, pile).
 - Targets set themselves when a goal starts: "earn" is about half a minute of rolling, "pile" is two more dice, "upgrades" is three more levels, "combo" is a little better than your recent average.
-- **Reward [Decided by Forest 2026-12-09: rewards must not be too much money for the time they show up]:** a goal pays **a twentieth of the Pips you earned while working on it** (offline earnings left out), at least 2 seconds and at most 20 seconds of what the table makes now. Goals for a new die type also give 5 Tokens per die step, and combo goals give 5 Tokens.
+- **Reward [Decided by Forest 2026-12-09: rewards must not be too much money for the time they show up]:** a goal pays **a twentieth of the Pips you earned while working on it** (offline earnings left out), at least 2 seconds and at most 20 seconds of what the table makes now. Goals pay nothing in the coin stage [Decided by Forest: less bonuses in coin stage]. Goals for a new die type also give 5 Tokens per die step, and combo goals give 5 Tokens.
 - **Why the reward changed.** The first rule paid about 10 table rolls' worth per goal, whatever the goal took. In the first 10 minutes goals come every few seconds, so goal rewards were more than half of all Pips a new player earned. A goal that finished on the roll that brought a new die also paid out at the new die's rate. Under the new rule goal rewards are about a tenth of the Pips earned in the first hour and about 1% after that, and a reward never outruns the time it took. The early dice prices were lowered to keep the early pace (section 15).
 - Goals and bag trade-backs are the only rewards that pay out; the banners, fanfares and confetti (below) are cheers only and pay nothing.
 - Goals restart with each Recast.
@@ -1009,6 +1009,9 @@ Every answer from the planning session on 2026-12-08, in order.
 | 52 | What do visitors offer? | A mix of trades, quests and gifts |
 | 53 | Fail states? | Never lose anything |
 | 54 | Speed controls or time-skips? | Neither |
+| 79 | Token coin | Forest: Tokens come from a separate coin flip with a coin that looks like an arcade token. Built: a brass arcade token flips beside the dice every roll once a d4 is in hand; heads pays the combo's Tokens twice over, tails pays none (same average as before) |
+| 80 | Opening pace | Forest got the d6 in under 10 minutes and said so; d4 and d6 prices raised: d4 about 3 to 8 minutes, d6 about 13 to 20, d8 21 to 34, d10 33 to 50 |
+| 78 | Coin denominations | Forest: coins in 0.05, 0.10, 0.25, 0.5, 0.75, 1, and bigger coins above 1 stay; goals pay nothing in the coin stage; d4 hand price lowered to 30 to keep the opening pace |
 | 55 | Coin values (after playing M0) | Coin is 0/1; bought coins are small change (Copper 0.1, Silver 0.3, Gold 1) |
 | 56 | Pacing (after playing M0) | Too fast at first, then a much slower curve was "impossible"; went back and re-tuned in between |
 | 57 | Table physics | Dice should really roll and knock into each other, as a toggle |
