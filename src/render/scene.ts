@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { BAL, DICE, HELPERS, gradeName, gradesFor } from '../core/data';
 import type { DieResult, Game, RollEvent } from '../core/game';
 import { formatNumber } from '../core/format';
-import { DieVisual, StressDie } from './dice';
+import { THEMES } from '../core/bags';
+import { DIE_SCALE, DieVisual, StressDie } from './dice';
 import { portrait } from './portraits';
 import { TablePhysics, type Throw } from './physics';
 import { buildRoom, type Room } from './room';
@@ -11,6 +12,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 /** Helpers are drawn this big, standing on the shop floor with the table at their waist. */
 // Helpers are drawn from the waist up and stand just behind the rim, so the table hides their legs.
+/** How far from the middle of the table the mystery dice sit. */
+const MYSTERY_RING = 5.0;
 const HELPER_W = 2.32;
 const HELPER_H = 2.9;
 const HELPER_Y = -0.2 + HELPER_H / 2;
@@ -93,6 +96,8 @@ export class TableScene {
   private camera: THREE.PerspectiveCamera;
   private hand: DieVisual | null = null;
   private pile: DieVisual[] = [];
+  /** Themed dice from mystery bags, in the order of game.ownedMystery(). */
+  private mystery: DieVisual[] = [];
   /** A warm ring on the felt under the die in your hand. */
   private handRing: THREE.Mesh;
   /** Hired helpers standing around the table. */
@@ -221,25 +226,40 @@ export class TableScene {
     return slots;
   }
 
+  /** Mystery dice sit in a ring near the rim, the best ones at the front. */
+  private mysterySlots(count: number): THREE.Vector3[] {
+    const slots: THREE.Vector3[] = [];
+    for (let i = 0; i < count; i++) {
+      // Alternate left and right of the front of the table.
+      const step = (i % 2 ? 1 : -1) * Math.ceil(i / 2);
+      const a = Math.PI / 2 + (step * 2 * Math.PI) / 30;
+      slots.push(new THREE.Vector3(Math.cos(a) * MYSTERY_RING, 0, Math.sin(a) * MYSTERY_RING * 0.85 + 0.3));
+    }
+    return slots;
+  }
+
   /** Rebuilds the meshes when the set of owned dice changes. */
   private sync(): void {
     const s = this.game.state;
+    const themed = this.game.ownedMystery();
+    // With mystery dice on the outer ring, the pile keeps to the three rings inside it.
+    const cap = themed.length ? Math.min(BAL.maxVisiblePileDice, 38) : BAL.maxVisiblePileDice;
     const visible: { tier: number; grade: number }[] = [];
     for (let tier = DICE.length - 1; tier >= 0; tier--) {
       for (let grade = gradesFor(tier).length - 1; grade >= 0; grade--) {
-        for (let i = 0; i < s.pile[tier][grade] && visible.length < BAL.maxVisiblePileDice; i++) {
+        for (let i = 0; i < s.pile[tier][grade] && visible.length < cap; i++) {
           visible.push({ tier, grade });
         }
       }
     }
-    const signature = `${s.handTier}:${s.handGrade}|${visible.map((v) => `${v.tier}${v.grade}`).join('')}`;
+    const signature = `${s.handTier}:${s.handGrade}|${visible.map((v) => `${v.tier}${v.grade}`).join('')}|${themed.map((m) => `${m.def.id}${m.own.chase ? '*' : ''}`).join(',')}`;
     if (signature === this.signature) return;
     this.signature = signature;
 
     this.physics?.finishPlayback();
     const before = [this.hand, ...this.pile].filter((d): d is DieVisual => !!d);
-    const old = before.filter((d) => d.physical);
-    for (const d of [this.hand, ...this.pile]) {
+    const old = [...before, ...this.mystery].filter((d) => d.physical);
+    for (const d of [this.hand, ...this.pile, ...this.mystery]) {
       if (!d) continue;
       this.scene.remove(d.mesh);
       d.dispose();
@@ -249,6 +269,12 @@ export class TableScene {
     const slots = this.pileSlots(visible.length);
     this.pile = visible.slice(0, slots.length).map((v, i) => new DieVisual(v.tier, v.grade, slots[i]));
     for (const d of this.pile) this.scene.add(d.mesh);
+    const ring = this.mysterySlots(themed.length);
+    this.mystery = themed.map(({ def, own }, i) => {
+      const look = THEMES.find((t) => t.id === def.theme)!.look;
+      return new DieVisual(def.tier, 0, ring[i], DIE_SCALE, { id: def.id, ...look, chase: own.chase });
+    });
+    for (const d of this.mystery) this.scene.add(d.mesh);
     if (this.physics) this.placeForPhysics(old);
     if (this.smithPending) {
       this.smithPending = false;
@@ -375,12 +401,12 @@ export class TableScene {
 
   /** Keeps dice where they lay, and finds room for new ones. */
   private placeForPhysics(old: DieVisual[]): void {
-    const dice = [this.hand!, ...this.pile];
+    const dice = [this.hand!, ...this.pile, ...this.mystery];
     const used = new Set<DieVisual>();
     const taken: { p: THREE.Vector3; r: number }[] = [];
     const fresh: DieVisual[] = [];
     for (const d of dice) {
-      const match = old.find((o) => !used.has(o) && o.tier === d.tier && o.grade === d.grade);
+      const match = old.find((o) => !used.has(o) && o.tier === d.tier && o.grade === d.grade && o.skin?.id === d.skin?.id);
       if (!match) {
         fresh.push(d);
         continue;
@@ -442,6 +468,10 @@ export class TableScene {
         const d = this.pile[i];
         if (d && d.tier === r.tier && d.grade === r.grade) throws.push({ visual: d, face: r.face });
       });
+      e.mystery.forEach((r, i) => {
+        const d = this.mystery[i];
+        if (d && d.skin?.id === r.id) throws.push({ visual: d, face: r.face });
+      });
       this.physics.throwDice(throws, now, this.game.rollTime() * 0.92, roller && !e.manual ? roller.base : undefined);
       // Wren's sparkles chase the charmed dice while they tumble.
       for (const [d, r] of charms) this.wrenTrail(d, 0.55, () => charmHit(d, r));
@@ -465,6 +495,10 @@ export class TableScene {
     e.pile.forEach((r, i) => {
       const d = this.pile[i];
       if (d && d.tier === r.tier && d.grade === r.grade) roll(d, r, duration * (0.85 + Math.random() * 0.15));
+    });
+    e.mystery.forEach((r, i) => {
+      const d = this.mystery[i];
+      if (d && d.skin?.id === r.id) d.roll(r.face, now, duration * (0.85 + Math.random() * 0.15));
     });
   }
 
@@ -771,6 +805,10 @@ export class TableScene {
       h.sprite.rotation.z = h.base.x < -0.5 ? -lean : h.base.x > 0.5 ? lean : 0;
     }
     for (const d of this.pile) d.update(now);
+    for (const d of this.mystery) {
+      d.update(now);
+      d.shimmer(now);
+    }
     this.updateSmith(now);
     this.updateFx(now);
     for (const d of this.stress) d.update(now);

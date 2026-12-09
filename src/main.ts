@@ -7,6 +7,8 @@ import { DICE } from './core/data';
 import { dieLabel } from './core/goals';
 import { TableScene } from './render/scene';
 import { hintText, renderLeft, renderRight, renderTopbar } from './ui/panels';
+import { collectionHtml, oddsHtml, revealCardHtml } from './ui/bags';
+import { BAGS, type BagId, type BagReveal } from './core/bags';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -187,8 +189,8 @@ scene.onImpact = (strength) => clack(Math.min(0.22, 0.025 * strength));
 
 // ---------- modal ----------
 
-function showModal(html: string, onAction?: (action: string) => void): void {
-  modal.innerHTML = `<div class="card">${html}</div>`;
+function showModal(html: string, onAction?: (action: string) => void, cls = ''): void {
+  modal.innerHTML = `<div class="card ${cls}">${html}</div>`;
   modal.hidden = false;
   modal.onclick = (ev) => {
     const action = (ev.target as HTMLElement).closest<HTMLElement>('[data-modal]')?.dataset.modal;
@@ -221,6 +223,99 @@ function replaceState(state: ReturnType<typeof newState>): void {
   saveGame(game.state);
 }
 
+// ---------- mystery bags ----------
+
+const bagLayer = document.createElement('div');
+bagLayer.id = 'bagreveal';
+bagLayer.hidden = true;
+document.body.appendChild(bagLayer);
+let bagTimers: number[] = [];
+
+/** Opens a bag on screen: it shakes, bursts, and hands out its dice one card at a time. */
+function revealBag(id: BagId, reveals: BagReveal[]): void {
+  const bag = BAGS.find((b) => b.id === id)!;
+  bagTimers.forEach((t) => clearTimeout(t));
+  bagTimers = [];
+  bagLayer.hidden = false;
+  bagLayer.className = '';
+  bagLayer.innerHTML = `<div class="headline"></div>
+    <div class="sackwrap"><div class="sack ${id}"><div class="neck"></div><div class="tie"></div></div><div class="bagname">${bag.name}</div></div>
+    <div class="cards"></div>
+    <div class="foot"><span class="skip">Click to hurry</span><button hidden>Lovely</button></div>`;
+  const cards = bagLayer.querySelector<HTMLElement>('.cards')!;
+  const headline = bagLayer.querySelector<HTMLElement>('.headline')!;
+  const done = bagLayer.querySelector<HTMLButtonElement>('button')!;
+  const skip = bagLayer.querySelector<HTMLElement>('.skip')!;
+  let shown = 0;
+  let best = -1;
+  const finish = () => {
+    skip.hidden = true;
+    done.hidden = false;
+    saveGame(game.state);
+  };
+  const show = (quiet = false) => {
+    const r = reveals[shown++];
+    if (!r) return;
+    cards.insertAdjacentHTML('beforeend', revealCardHtml(r, fmt));
+    const el = cards.lastElementChild as HTMLElement;
+    const box = el.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    // The better the die, the bigger the cheer. A chaser tops everything.
+    const rank = r.chase ? 5 : r.def.rarity;
+    if (rank > best && rank >= 2) {
+      best = rank;
+      headline.textContent = r.chase ? 'A chaser!' : `${['', '', 'Rare', 'Epic', 'Legendary'][r.def.rarity]}!`;
+      headline.className = `headline show ${r.chase ? 'chase' : `r${r.def.rarity}`}`;
+    }
+    if (!quiet) {
+      if (r.chase) {
+        fanfare(0.1);
+        confetti(x, y, 90, 1.5);
+      } else if (r.def.rarity >= 4) {
+        fanfare(0.09);
+        confetti(x, y, 70, 1.3);
+      } else if (r.def.rarity === 3) {
+        arpeggio(4, 659, 0.07);
+        confetti(x, y, 36);
+      } else if (r.def.rarity === 2) {
+        arpeggio(3, 587, 0.06);
+        confetti(x, y, 14, 0.8);
+      } else {
+        chime(620 + 120 * r.def.rarity, 0.07);
+      }
+    }
+    if (shown >= reveals.length) finish();
+  };
+  // Shake, then burst, then one die at a time.
+  clack(0.12);
+  bagTimers.push(window.setTimeout(() => clack(0.16), 260));
+  bagTimers.push(
+    window.setTimeout(() => {
+      bagLayer.classList.add('open');
+      coin(0.08);
+      const sack = bagLayer.querySelector('.sack')!.getBoundingClientRect();
+      confetti(sack.left + sack.width / 2, sack.top + sack.height / 2, 18, 0.7);
+    }, 720),
+  );
+  reveals.forEach((_, i) => bagTimers.push(window.setTimeout(() => show(), 980 + i * 620)));
+  bagLayer.onclick = (ev) => {
+    if ((ev.target as HTMLElement).closest('button')) {
+      bagLayer.hidden = true;
+      scene.celebrate(best >= 3 ? 'tier' : 'goal');
+      drawUi(true);
+      return;
+    }
+    // A click anywhere else deals out the rest at once.
+    if (shown < reveals.length) {
+      bagTimers.forEach((t) => clearTimeout(t));
+      bagTimers = [];
+      bagLayer.classList.add('open');
+      while (shown < reveals.length) show(shown < reveals.length - 1);
+    }
+  };
+}
+
 // ---------- input ----------
 
 function manualRoll(): void {
@@ -244,6 +339,19 @@ function handleAction(act: string, arg: string, el?: Element): void {
     case 'helper': ok = game.hireHelper(arg as HelperId); break;
     case 'token': ok = game.buyTokenUpgrade(arg as TokenUpgradeId); break;
     case 'perk': ok = game.buyPerk(arg as PerkId); break;
+    case 'bag': {
+      unlockAudio();
+      const reveals = game.openBag(arg as BagId);
+      if (reveals) revealBag(arg as BagId, reveals);
+      drawUi(true);
+      return;
+    }
+    case 'collection':
+      showModal(collectionHtml(game), undefined, 'wide collection');
+      return;
+    case 'odds':
+      showModal(oddsHtml(game, fmt), undefined, 'wide');
+      return;
     case 'mergeGrade': {
       const [t, g] = arg.split(':').map(Number);
       ok = game.mergeGrade(t, g);

@@ -412,6 +412,29 @@ All three sources: **sold in the shop**, **found by merging** (a merge can rarel
 
 ---
 
+## 10b. Mystery dice bags [Built 2026-12-09 from Forest's ask; details Proposed]
+
+Forest asked for "mystery dice bags that have various mystery themed dice with rarities and chasers". This is the first themed-dice system in the game. The full odds sheet is in the project files (`design/mystery-bag-odds.md`), and every number lives in `src/core/bags.ts`.
+
+- **Bags.** Three bags in the shop from the d6 on, bought with **Tokens** only: the Linen pouch (1 die, 300 Tokens, +15% per pouch bought), the Velvet bag (3 dice, one Uncommon or better, 5,000 Tokens, +25%) and the Starlit satchel (5 dice, one Rare or better, 60,000 Tokens, +40%). No real money is involved anywhere, in line with the rule that monetization stays out of the design until near release.
+- **Rarities.** Common, Uncommon, Rare, Epic, Legendary. Per die: pouch 70 / 22 / 6.5 / 1.3 / 0.2%, Velvet bag 50 / 30 / 15 / 4.2 / 0.8%, satchel 30 / 35 / 24 / 9 / 2%.
+- **Chasers.** Any die can come as a chaser, a shimmering version that pays double and counts double for its theme: 1%, 2% and 4% per die for the three bags.
+- **Streaks.** After 12 dice in a row below Rare the next is Rare or better. Every die without a chaser adds 0.1% to the chaser chance until one drops.
+- **The dice.** 30 mystery dice: six themes (Wood, Bone, Crystal, Brass, Ghost, Candy) with five dice each, one per rarity; bigger shapes are rarer (d6, d8, d12, d20, d30). They sit in a ring near the rim of the table in their theme's look and roll with everything else, in both table modes.
+- **What they pay.** Each mystery die pays a share of what the hand die pays: 0.5%, 1%, 2.5%, 6% and 15% by rarity. It follows the hand die up the ladder, so it never goes out of date.
+- **Duplicates.** A duplicate adds a star (up to 5, +20% each). A chaser of a die you own turns yours into a chaser. At full stars a duplicate is traded back for Tokens.
+- **Set synergy.** This is the theme design of section 10 in its first form: a theme gets 1 point per die owned and 1 more per chaser (count scaling), with steps at 2, 4 and all 5 dice (set thresholds). Each point gives the theme's effect once: Wood all dice pay +1%; Bone +0.25% lucky chance; Crystal +0.75% chance to reroll a low face; Brass dice cost 0.5% less; Ghost +0.5% chance to roll twice and keep the higher; Candy +2% Tokens. Cross-theme combos are left for stage 2.
+- **Not in combos.** Mystery dice score on their own. In a first version they counted in combos, and thirty extra dice maxed out every combo and tripled Token income, which undid the pacing.
+- **Recast.** The collection and bag prices are kept.
+- **The reveal.** The bag shakes and bursts, then deals its dice one card at a time, with a bigger cheer the rarer the die: a chime for a Common, an arpeggio and confetti for a Rare or Epic, a fanfare and a rainbow headline for a Legendary or a chaser. A click deals the rest at once.
+- **Collection and odds.** Two screens from the shop: the collection (every die, found or not, with stars, what it pays and what each set gives) and the odds (the table above with the streaks as they stand right now).
+
+**Open question for Forest.** Bag dice are a collection of their own beside the pile: they do not merge with plain dice, so the merge-retention rule of section 10 is not used yet. The other way (bag dice as ordinary pile dice that carry a theme through merges) is a much bigger build. A card asks which way to go; this version is built so that either can follow.
+
+**Measured.** The first pouch is affordable after about 7 minutes; about 20 dice are opened in the first hour and 115 to 145 by the d100, by when a simulated player owns 20 to 26 of the 30 dice, 2 to 6 chasers and 60 to 80 of 150 stars. With the prices as they were, bags made the climb about a third faster (the d100 in 15 to 43 hours), so the late prices were tuned again with bags in play (section 21).
+
+---
+
 ## 11. Luck shaping
 
 **[Decided]** Luck matters, but the player can shape it by biasing odds, rerolling and protecting against bad rolls (Q25).
@@ -500,7 +523,7 @@ Each die type has a limited number of special face slots, raised by Carver upgra
 | Currency | Earned from | Spent on | Unlocks |
 | --- | --- | --- | --- |
 | **Pips** | Every roll | Dice, helpers, basic upgrades | Start |
-| **Tokens** | Combos | Luck and combo upgrades | Combos |
+| **Tokens** | Combos | Luck and combo upgrades, mystery dice bags | Combos |
 | **Shavings** | Merging (a byproduct) | Face editing | Face editing |
 | **Gold** | Gold faces, Candy theme, visitors | Rare dice, themes, special faces | Special faces |
 | **Embers** | Prestige layer 1 | Permanent bonuses | First prestige |
@@ -536,12 +559,14 @@ All names are **[Proposed]** and easy to rename.
 | d8 | 150 million | 120 million | 1.34× |
 | d10 | 17 billion | 190 billion | 1.39× |
 | d12 | 35 trillion | 250 trillion | 1.43× |
-| d16 | 5.8e16 | 3.4e16 | 1.45× |
-| d20 | 8.9e18 | 7.5e18 | 1.38× |
-| d24 | 4.9e21 | 1.3e21 | 1.38× |
-| d30 | 8.5e23 | 3.2e23 | 1.38× |
-| d60 | 2.1e26 | 4.5e25 | 1.31× |
-| d100 | 4.9e28 | 5e28 | 1.31× |
+| d16 | 5.8e16 | 7.0e16 | 1.45× |
+| d20 | 1.8e19 | 1.1e19 | 1.38× |
+| d24 | 7.2e21 | 1.3e21 | 1.38× |
+| d30 | 8.5e23 | 6.3e23 | 1.38× |
+| d60 | 4.1e26 | 8.1e25 | 1.31× |
+| d100 | 8.8e28 | 5e28 | 1.31× |
+
+The prices from the d16 shelf price on were raised a second time on 2026-12-09, after mystery bags went in (section 10b), to hold the pacing curve of section 21.
 
 **[Built 2026-12-09 for the late-game pacing ask; rule Proposed] One shared shop price.**
 
@@ -776,31 +801,32 @@ No text tutorial. The coin flip leads directly into the first hire, and gentle h
 
 **After the pacing fix and goals (8-die ladder, replaced below):** d8 5 to 6 minutes, d10 about 23 minutes, d12 35 to 55 minutes, d20 about 1 to 2 hours, d100 about 2.5 to 4.5 hours. A later test showed the d100 could fall in about 1 hour for a merge-focused player and 12 hours or more for a cheapest-first player.
 
-### Measured pacing on the 12-die ladder [2026-12-09, simulated, no Recast]
+### Measured pacing on the 12-die ladder [2026-12-09, simulated, no Recast, mystery bags in play]
 
-Forest said yes to slowing the late game so that every play style takes a day or more to reach the d100, keeping the early pace. Ten simulated players, two seeds each, time from a fresh start to each new die in hand:
+Forest said yes to slowing the late game so that every play style takes a day or more to reach the d100, keeping the early pace. Ten simulated players, two seeds each, time from a fresh start to each new die in hand. Every player also buys mystery bags with spare Tokens (section 10b):
 
 | Play style | d8 | d10 | d12 | d16 | d20 | d24 | d30 | d60 | d100 | Longest wait |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Checks the shop every minute | 3m to 5m | 19m to 22m | 39m to 46m | 1.1h to 1.3h | 2.1h to 2.3h | 3.7h to 4.9h | 6.0h to 8.9h | 13.3h to 13.8h | 23.6h to 30.5h | 3m / 3m |
-| Checks the shop every 10 minutes | 5m to 6m | 1.0h | 2.2h to 2.3h | 3.5h to 3.7h | 5.0h to 5.2h | 6.8h to 8.2h | 9.8h to 11.5h | 15.0h to 19.8h | 23.3h to 27.3h | 10m / 20m |
-| Checks in less and less often, down to hourly | 5m to 6m | 22m to 28m | 43m to 51m | 1.2h | 2.7h | 5.6h to 9.2h | 10.1h to 13.0h | 19.9h to 24.0h | 31.0h to 32.0h | 1.0h / 1.0h |
-| Always buying, never saves up | 4m | 14m to 15m | 49m to 50m | 2.6h to 3.5h | 3.4h to 4.8h | 6.2h to 8.4h | 11.0h to 12.9h | 20.4h to 22.1h | 30.6h to 56.3h | 2m / 4m |
-| Always buying, saves 2 minutes for the next die | 4m | 15m to 16m | 35m to 48m | 1.2h to 1.7h | 3.2h to 4.7h | 8.5h to 12.9h | 15.1h to 23.4h | 34.1h to 35.4h | 48.8h to 59.7h | 4m / 3m |
-| Always buying, saves 10 minutes for the next die | 6m | 24m to 28m | 46m to 53m | 1.1h to 1.4h | 2.5h to 4.2h | 6.5h to 12.2h | 9.3h to 18.3h | 18.2h to 35.2h | 40.6h to 51.2h | 10m / 10m |
-| Always buying, upgrades before dice | 4m to 5m | 15m to 16m | 42m to 46m | 1.7h to 2.5h | 2.2h to 3.8h | 4.7h to 7.8h | 11.8h to 13.2h | 24.9h to 27.4h | 42.2h to 45.1h | 1m / 3m |
-| Only buys the newest die type, saves 2 minutes | 8m | 45m to 46m | 1.3h | 2.6h to 2.7h | 4.1h to 5.4h | 10.1h to 12.6h | 16.1h to 19.0h | 30.0h to 33.4h | 46.8h to 48.5h | 5.2h / 5.5h |
-| Only buys the newest die type, saves 10 minutes | 7m | 48m to 49m | 2.1h to 2.2h | 3.2h to 3.4h | 5.4h to 5.6h | 8.4h to 10.6h | 15.1h to 15.4h | 24.3h to 31.3h | 36.2h to 46.9h | 3.7h / 5.5h |
-| Only buys the newest die type, never saves (worst case) | 6m | 37m to 38m | 3.0h to 3.1h | 7.0h to 10.8h | 10.3h to 14.8h | 22.4h to 31.8h | 40.4h to 57.7h | 65.8h to 115.5h | 119.6h to over 130h | 21.6h / 19.4h |
-| **All styles but the worst case** | 3m to 8m | 14m to 1.0h | 35m to 2.3h | 1.1h to 3.7h | 2.1h to 5.6h | 3.7h to 12.9h | 6.0h to 23.4h | 13.3h to 35.4h | 23.3h to 59.7h | |
-| **Middle (geometric mean)** | 5m | 26m | 1.0h | 2.0h | 3.6h | 7.7h | 12.7h | 23.5h | 38.5h | |
+| Checks the shop every minute | 3m to 5m | 20m to 23m | 42m | 59m to 1.3h | 1.7h to 2.5h | 4.3h to 5.2h | 7.0h to 7.6h | 13.4h to 13.5h | 20.1h to 25.2h | 3m / 3m |
+| Checks the shop every 10 minutes | 5m to 6m | 1.0h | 2.2h | 3.0h to 4.0h | 4.7h to 5.7h | 8.0h to 9.7h | 10.2h to 11.0h | 16.2h to 18.7h | 27.8h to 31.0h | 10m / 20m |
+| Checks in less and less often, down to hourly | 5m to 6m | 21m to 28m | 40m to 50m | 1.1h to 1.3h | 2.7h to 2.9h | 3.9h to 4.3h | 7.1h to 8.3h | 24.0h | 33.0h to 35.0h | 1.0h / 1.0h |
+| Always buying, never saves up | 4m | 14m to 15m | 51m to 52m | 2.3h to 2.6h | 4.3h to 4.9h | 7.3h to 8.2h | 10.3h to 16.2h | 20.1h to 30.1h | 40.3h to 54.5h | 2m / 2m |
+| Always buying, saves 2 minutes for the next die | 4m | 15m to 18m | 21m to 57m | 54m to 2.6h | 2.7h to 6.8h | 7.3h to 9.3h | 10.0h to 13.5h | 18.2h to 27.9h | 27.8h to 44.5h | 3m / 2m |
+| Always buying, saves 10 minutes for the next die | 6m | 23m to 28m | 42m to 51m | 1.2h to 1.3h | 2.6h to 4.6h | 7.8h to 10.0h | 11.3h to 13.7h | 21.7h to 26.3h | 33.3h to 41.1h | 11m / 10m |
+| Always buying, upgrades before dice | 4m to 5m | 15m to 16m | 40m to 43m | 1.3h to 1.6h | 3.3h to 6.2h | 7.7h to 11.3h | 11.4h to 14.5h | 23.0h to 34.2h | 40.4h to 50.4h | 2m / 3m |
+| Only buys the newest die type, saves 2 minutes | 8m | 45m to 46m | 1.3h to 1.4h | 3.1h to 3.8h | 7.5h to 8.3h | 10.8h to 13.9h | 15.7h to 17.8h | 25.6h to 36.3h | 45.9h to 51.9h | 7.0h / 7.7h |
+| Only buys the newest die type, saves 10 minutes | 7m | 48m to 49m | 2.1h to 2.2h | 3.4h to 3.8h | 5.3h to 7.5h | 10.6h to 11.3h | 13.7h to 15.6h | 22.9h to 25.1h | 36.1h to 49.9h | 5.3h / 7.9h |
+| Only buys the newest die type, never saves (worst case) | 6m | 37m to 38m | 3.0h to 3.1h | 6.9h to 10.5h | 12.9h to 25.0h | 29.7h to 35.0h | 45.3h to 52.4h | 85.2h to 98.8h | 129.1h to over 130h | 18.2h / 13.5h |
+| **All styles but the worst case** | 3m to 8m | 14m to 1.0h | 21m to 2.2h | 54m to 4.0h | 1.7h to 8.3h | 3.9h to 13.9h | 7.0h to 17.8h | 13.4h to 36.3h | 20.1h to 54.5h | |
+| **Middle (geometric mean)** | 5m | 27m | 59m | 1.9h | 4.3h | 7.9h | 11.5h | 22.6h | 36.9h | |
 
-- **Every style but the worst case reaches the d100 in about 1 to 2.5 days** (23 to 60 hours, middle about 38 hours). The pacing test before this had 1 hour against 12 hours or more.
+- **Every style but the worst case reaches the d100 in about 1 to 2 days** (20 to 55 hours of play, middle about 37 hours). Only the player who checks the shop every minute around the clock gets under a day, at 20 hours in one of two runs. The pacing test before the tuning had 1 hour against 12 hours or more.
 - The early pace is kept: the d8 in 3 to 8 minutes and the d10 in about 15 to 30 minutes for anyone at the table (a player who only looks every 10 minutes gets it at about an hour).
 - Each new die takes roughly 1.5 to 2 times as long as the one before.
 - "Longest wait" is the longest time between two purchases. Players who buy the best die they can afford never wait more than a few minutes, because a smaller die is always within reach.
 - The worst case (only ever buys the newest type and never saves up) keeps no pile, so it rolls almost no combos and earns few Tokens. It is listed to show what the pile is worth, not as a way anyone is expected to play.
-- The spread that is left comes from luck (the Smith's refunds) and from how well a style keeps up with upgrades.
+- The spread that is left comes from luck (the Smith's refunds, what the bags hold) and from how well a style keeps up with upgrades.
+- **Bags and prices.** The curve was first tuned without bags (23 to 60 hours, middle 38.5 hours; table in the project files, `pacing/final-curve.md`). Bags then made the climb about a third faster (15 to 43 hours), so the prices from the d16 shelf price to the d100 were raised until the curve was back: the d20 and d60 hand prices about double, the d24 about 1.5 times, the d100 about 1.8 times.
 - The simulator and the price tuner are in the project files under `pacing/` (`pacing-sim-v2.ts`, `pacing-tune-v2.ts`).
 
 ### Pacing targets [Decided: slower overall; numbers Proposed, tune in playtesting]
@@ -1000,3 +1026,4 @@ Every answer from the planning session on 2026-12-08, in order.
 | 70 | More tiers | Forest asked for more coin and dice tiers and chose new coins and new dice shapes; built: Platinum and Crown coins, and the d16, d24, d30 and d60 |
 | 71 | Late-game pacing | Forest said yes to slowing the late game so every play style takes a day or more to the d100; measured: 1 to 2.5 days |
 | 72 | Shop prices | To close the gap between play styles the shop now follows one shared price, a small die costs its fair share of a big one, and the shop stocks the four newest types [rule Proposed, Forest has not played it yet] |
+| 73 | Mystery dice bags | Forest asked for mystery bags with themed dice, rarities and chasers; built: three bags for Tokens, five rarities, 30 themed dice in six sets, chasers, streak promises, stars, set synergy, a reveal with cheers, collection and odds screens [how bag dice relate to merging is with Forest] |

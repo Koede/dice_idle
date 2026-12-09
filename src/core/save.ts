@@ -1,4 +1,5 @@
 import { DICE, HELPERS, PERKS, TOKEN_UPGRADES, UPGRADES, gradesFor, tierOf } from './data';
+import { BAGS, BAG_RULES, MYSTERY, newBagState } from './bags';
 import { GOALS } from './goals';
 import { newState, startGrade, type GameState } from './game';
 
@@ -62,6 +63,18 @@ export function normalize(raw: unknown): GameState {
     s.goalTarget = 0;
   }
   s.goalHit = r.goalHit === true;
+  // Mystery dice: keep only dice that exist, with sane stars.
+  s.mystery = {};
+  const kept = (r.mystery ?? {}) as Record<string, { stars?: unknown; chase?: unknown } | undefined>;
+  for (const m of MYSTERY) {
+    const o = kept[m.id];
+    if (o && typeof o === 'object') s.mystery[m.id] = { stars: Math.min(BAG_RULES.maxStars, int(o.stars)), chase: o.chase === true };
+  }
+  s.bags = newBagState();
+  for (const b of BAGS) s.bags.bought[b.id] = int(r.bags?.bought?.[b.id]);
+  s.bags.sinceRare = int(r.bags?.sinceRare);
+  s.bags.sinceChase = int(r.bags?.sinceChase);
+  s.bags.opened = int(r.bags?.opened);
   s.bestRoll = num(r.bestRoll, 0);
   const levels = <K extends string>(src: unknown, defs: readonly { id: K; max: number }[]) =>
     Object.fromEntries(defs.map((d) => [d.id, Math.min(d.max, int((src as Record<string, unknown> | undefined)?.[d.id]))])) as Record<K, number>;

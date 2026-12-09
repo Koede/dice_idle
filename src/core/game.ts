@@ -19,6 +19,23 @@ import {
 import type { NumberFormat } from './format';
 import { dieLabel, goalAt, tidy } from './goals';
 import { scoreCombos, type ComboResult } from './combos';
+import {
+  BAGS,
+  BAG_RULES,
+  MYSTERY,
+  RARITIES,
+  THEMES,
+  chaseChance,
+  newBagState,
+  pickRarity,
+  themePoints,
+  type BagId,
+  type BagReveal,
+  type BagState,
+  type MysteryDef,
+  type OwnedMystery,
+  type ThemeId,
+} from './bags';
 
 export interface GameState {
   version: number;
@@ -40,6 +57,10 @@ export interface GameState {
   bought: number[];
   /** How much was bought for the pile since the hand die last changed type, counted in dice of the hand's type (drives the price). */
   shopHeat: number;
+  /** Mystery dice found in bags, by id. They are kept through a Recast. */
+  mystery: Record<string, OwnedMystery>;
+  /** Bag prices and streak counters. */
+  bags: BagState;
   /** Which goal you are on in this run, and its numbers (set when the goal starts; a target of 0 means not started). */
   goal: number;
   goalStart: number;
@@ -73,9 +94,21 @@ export interface DieResult {
   charmed?: number;
 }
 
+/** One mystery die's part in a roll. `tier` is the die type whose shape it has. */
+export interface MysteryResult {
+  id: string;
+  tier: number;
+  face: number;
+  payout: number;
+  lucky: boolean;
+  chase: boolean;
+}
+
 export interface RollEvent {
   manual: boolean;
   hand: DieResult;
+  /** Mystery dice, in the order of ownedMystery(). */
+  mystery: MysteryResult[];
   /** Per-die results in pile order, limited to the dice that are drawn. */
   pile: DieResult[];
   total: number;
@@ -116,6 +149,8 @@ export function newState(now = Date.now()): GameState {
     pile: DICE.map((_, t) => gradesFor(t).map(() => 0)),
     bought: DICE.map(() => 0),
     shopHeat: 0,
+    mystery: {},
+    bags: newBagState(),
     goal: 0,
     goalStart: 0,
     goalTarget: 0,
@@ -162,7 +197,8 @@ export class Game {
       (1 + 0.15 * s.helpers.banker) *
       (1 + 0.2 * Math.max(0, s.helpers.roller - 1)) *
       1.5 ** s.perks.kindling *
-      (1 + EMBER_BONUS * s.totalEmbers)
+      (1 + EMBER_BONUS * s.totalEmbers) *
+      (1 + this.themeBonus('wood'))
     );
   }
 
@@ -174,16 +210,16 @@ export class Game {
 
   /** Chance that a face below average is rolled again. */
   pLow(): number {
-    return Math.min(0.6, 0.04 * this.state.helpers.charmer);
+    return Math.min(0.6, 0.04 * this.state.helpers.charmer) + this.themeBonus('crystal');
   }
 
   /** Chance that a die rolls twice and keeps the higher face. */
   pBias(): number {
-    return Math.min(0.5, 0.04 * this.state.tokenUps.bias);
+    return Math.min(0.5, 0.04 * this.state.tokenUps.bias) + this.themeBonus('ghost');
   }
 
   pLucky(): number {
-    return Math.min(0.5, 0.02 * this.up('lucky') + 0.01 * this.state.helpers.charmer);
+    return Math.min(0.5, 0.02 * this.up('lucky') + 0.01 * this.state.helpers.charmer) + this.themeBonus('bone');
   }
 
   manualBonus(): number {
@@ -262,7 +298,117 @@ export class Game {
   /** Expected Pips per second from the Roller (used for the HUD and offline progress). */
   incomePerSecond(): number {
     if (!this.state.helpers.roller) return 0;
-    return ((this.expectedHand() + this.expectedPile()) * this.state.comboAvg) / this.rollTime();
+    return ((this.expectedHand() + this.expectedPile() + this.expectedMystery()) * this.state.comboAvg) / this.rollTime();
+  }
+
+  // ---------- mystery dice ----------
+
+  private synergyFor: GameState | null = null;
+  private synergy: Record<string, number> = {};
+
+  /** Call after changing state.mystery by hand (the game does it itself when a bag is opened). */
+  refreshSynergy(): void {
+    this.synergyFor = null;
+  }
+
+  /** The total bonus a theme gives right now: its per-point effect times its synergy points. */
+  themeBonus(id: ThemeId): number {
+    if (this.synergyFor !== this.state) {
+      this.synergyFor = this.state;
+      this.synergy = Object.fromEntries(THEMES.map((t) => [t.id, t.per * themePoints(this.state.mystery, t.id)]));
+    }
+    return this.synergy[id] ?? 0;
+  }
+
+  /** Your mystery dice, best first. */
+  ownedMystery(): { def: MysteryDef; own: OwnedMystery }[] {
+    const s = this.state;
+    return MYSTERY.filter((m) => s.mystery[m.id])
+      .map((def) => ({ def, own: s.mystery[def.id] }))
+      .sort((a, b) => b.def.rarity - a.def.rarity || Number(b.own.chase) - Number(a.own.chase));
+  }
+
+  /**
+   * What one face point of a mystery die pays before the usual multipliers.
+   * A mystery die echoes the die in your hand: on average it pays a share of what that die pays,
+   * so it keeps its worth as you climb.
+   */
+  mysteryUnit(def: MysteryDef, own: OwnedMystery): number {
+    const s = this.state;
+    const hand = averageFace(s.handTier) * DICE[s.handTier].tierMult * this.gradeValue(s.handTier, s.handGrade);
+    return (hand / averageFace(def.tier)) * RARITIES[def.rarity].share * (1 + BAG_RULES.starBonus * own.stars) * (own.chase ? BAG_RULES.chaseMult : 1);
+  }
+
+  expectedMystery(): number {
+    let ev = 0;
+    const tail = this.globalMult() * (1 + (BAL.luckyMult - 1) * this.pLucky());
+    for (const { def, own } of this.ownedMystery()) ev += this.expectedFace(def.tier) * this.mysteryUnit(def, own) * tail;
+    return ev;
+  }
+
+  private rollMystery(def: MysteryDef, own: OwnedMystery): MysteryResult {
+    let face = this.drawFace(def.tier);
+    if (this.rng() < this.pBias()) face = Math.max(face, this.drawFace(def.tier));
+    const lucky = this.rng() < this.pLucky();
+    const payout = face * this.mysteryUnit(def, own) * this.globalMult() * (lucky ? BAL.luckyMult : 1);
+    return { id: def.id, tier: def.tier, face, payout, lucky, chase: own.chase };
+  }
+
+  bagsUnlocked(): boolean {
+    const s = this.state;
+    return s.handTier >= BAG_RULES.unlockTier || s.bags.opened > 0;
+  }
+
+  bagCost(id: BagId): number {
+    const b = BAGS.find((x) => x.id === id)!;
+    return Math.ceil(b.base * b.growth ** this.state.bags.bought[id]);
+  }
+
+  /** Buys a bag with Tokens and opens it. Returns what was inside, in order. */
+  openBag(id: BagId): BagReveal[] | null {
+    const s = this.state;
+    const bag = BAGS.find((x) => x.id === id);
+    if (!bag || !this.bagsUnlocked()) return null;
+    const cost = this.bagCost(id);
+    if (s.tokens < cost) return null;
+    s.tokens -= cost;
+    s.bags.bought[id]++;
+    const reveals: BagReveal[] = [];
+    let promised = bag.floor > 0;
+    for (let i = 0; i < bag.dice; i++) {
+      // The promise ("one die is Rare or better") is kept by the last die if no earlier one did.
+      let min = promised && i === bag.dice - 1 ? bag.floor : 0;
+      if (s.bags.sinceRare >= BAG_RULES.rarePity) min = Math.max(min, 2);
+      const rarity = pickRarity(bag.odds, this.rng(), min);
+      if (rarity >= bag.floor) promised = false;
+      const chase = this.rng() < chaseChance(bag, s.bags.sinceChase);
+      const theme = THEMES[Math.min(THEMES.length - 1, Math.floor(this.rng() * THEMES.length))];
+      const def = MYSTERY.find((m) => m.theme === theme.id && m.rarity === rarity)!;
+      s.bags.opened++;
+      s.bags.sinceRare = rarity >= 2 ? 0 : s.bags.sinceRare + 1;
+      s.bags.sinceChase = chase ? 0 : s.bags.sinceChase + 1;
+      const own = s.mystery[def.id];
+      let outcome: BagReveal['outcome'];
+      let tokens = 0;
+      if (!own) {
+        s.mystery[def.id] = { stars: 0, chase };
+        outcome = 'new';
+      } else if (chase && !own.chase) {
+        own.chase = true;
+        outcome = 'chase';
+      } else if (own.stars < BAG_RULES.maxStars) {
+        own.stars++;
+        outcome = 'star';
+      } else {
+        // Already at full stars: the shop trades it back for a share of the bag's price (double for a chaser).
+        tokens = Math.round((cost / bag.dice) * RARITIES[rarity].refund * (chase ? 2 : 1));
+        s.tokens += tokens;
+        outcome = 'tokens';
+      }
+      reveals.push({ def, chase, outcome, stars: s.mystery[def.id].stars, tokens });
+    }
+    this.refreshSynergy();
+    return reveals;
   }
 
   // ---------- rolling ----------
@@ -333,8 +479,17 @@ export class Game {
       }
     }
     const combo = scoreCombos(rolled, this.comboBoost());
+    // Mystery dice roll with everything else. They score on their own: they are not part of
+    // combos (thirty extra dice would max out every combo), but the combo bonus lifts them too.
+    const mystery: MysteryResult[] = [];
+    for (const { def, own } of this.ownedMystery()) {
+      const r = this.rollMystery(def, own);
+      sum += r.payout;
+      if (r.lucky) luckyCount++;
+      mystery.push(r);
+    }
     const total = sum * combo.mult;
-    const tokens = combo.tokens * (1 + 0.25 * s.helpers.spotter);
+    const tokens = combo.tokens * (1 + 0.25 * s.helpers.spotter) * (1 + this.themeBonus('candy'));
     s.tokens += tokens;
     s.comboAvg = s.comboAvg * 0.95 + combo.mult * 0.05;
     s.bestCombo = Math.max(s.bestCombo, combo.mult);
@@ -345,7 +500,7 @@ export class Game {
     if (goal.kind === 'combo' && s.goalTarget > 0 && combo.mult >= s.goalTarget) s.goalHit = true;
     const record = s.bestRoll > 0 && total > s.bestRoll * 1.2;
     s.bestRoll = Math.max(s.bestRoll, total);
-    const event: RollEvent = { manual, hand, pile, total, combo, luckyCount, tokens, record };
+    const event: RollEvent = { manual, hand, mystery, pile, total, combo, luckyCount, tokens, record };
     if (s.autoMerge && s.helpers.smith > 0) {
       const merges = this.mergeAll();
       if (merges > 0) this.onAutoMerge(merges);
@@ -378,7 +533,7 @@ export class Game {
   // ---------- buying dice ----------
 
   private discount(): number {
-    return 0.92 ** this.up('haggle');
+    return 0.92 ** this.up('haggle') * (1 - this.themeBonus('brass'));
   }
 
   diePrice(tier: number): number {
@@ -604,6 +759,9 @@ export class Game {
     s.recasts = old.recasts + 1;
     s.perks = { ...old.perks };
     s.settings = { ...old.settings };
+    // The mystery dice collection and bag prices stay.
+    s.mystery = old.mystery;
+    s.bags = old.bags;
     s.bestCombo = old.bestCombo;
     if (s.perks.friends) s.helpers.roller = 1;
     if (s.perks.start) {
@@ -619,7 +777,7 @@ export class Game {
 
   /** What one table roll is worth on average right now. */
   rollValue(): number {
-    return (this.expectedHand() + this.expectedPile()) * this.state.comboAvg;
+    return (this.expectedHand() + this.expectedPile() + this.expectedMystery()) * this.state.comboAvg;
   }
 
   upgradeLevels(): number {
