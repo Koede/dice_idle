@@ -1,5 +1,6 @@
 import {
   BAL,
+  COIN_START_GRADE,
   DICE,
   EMBER_BONUS,
   HELPERS,
@@ -9,6 +10,7 @@ import {
   averageFace,
   gradeMult,
   gradesFor,
+  shareOf,
   type HelperId,
   type PerkId,
   type TokenUpgradeId,
@@ -34,10 +36,10 @@ export interface GameState {
   handGrade: number;
   /** pile[tier][grade] = how many dice of that type and grade are in the pile. */
   pile: number[][];
-  /** How many dice of each type were bought for the pile (drives the price). */
+  /** How many dice of each type were bought for the pile. */
   bought: number[];
-  /** Pile dice bought since the hand reached its current die type (they make every pile die a little dearer). */
-  tierBuys: number;
+  /** How much was bought for the pile since the hand die last changed type, counted in dice of the hand's type (drives the price). */
+  shopHeat: number;
   /** Which goal you are on in this run, and its numbers (set when the goal starts; a target of 0 means not started). */
   goal: number;
   goalStart: number;
@@ -96,12 +98,12 @@ const zeroes = <K extends string>(ids: readonly { id: K }[]) =>
   Object.fromEntries(ids.map((d) => [d.id, 0])) as Record<K, number>;
 
 /** The grade a fresh hand die starts at: coins are Gold, dice are Rough. */
-export const startGrade = (tier: number) => (tier === 0 ? gradesFor(0).length - 1 : 0);
+export const startGrade = (tier: number) => (tier === 0 ? COIN_START_GRADE : 0);
 export const topGrade = (tier: number) => gradesFor(tier).length - 1;
 
 export function newState(now = Date.now()): GameState {
   return {
-    version: 2,
+    version: 3,
     pips: 0,
     totalPips: 0,
     runPips: 0,
@@ -113,7 +115,7 @@ export function newState(now = Date.now()): GameState {
     handGrade: startGrade(0),
     pile: DICE.map((_, t) => gradesFor(t).map(() => 0)),
     bought: DICE.map(() => 0),
-    tierBuys: 0,
+    shopHeat: 0,
     goal: 0,
     goalStart: 0,
     goalTarget: 0,
@@ -380,16 +382,19 @@ export class Game {
   }
 
   diePrice(tier: number): number {
-    // Stepping up to a new hand die has a fixed price; extra dice for the pile get pricier each time.
-    if (tier > this.state.handTier) return Math.ceil(DICE[tier].handPrice * this.discount());
-    const growth = DICE[tier].priceGrowth ?? BAL.priceGrowth;
-    // Each pile die bought makes the rest a little dearer, until the hand reaches a new die type.
-    return Math.ceil(DICE[tier].basePrice * growth ** this.state.bought[tier] * BAL.pileGrowth ** this.state.tierBuys * this.discount());
+    const s = this.state;
+    // Stepping up to a new hand die has a fixed price.
+    if (tier > s.handTier) return Math.ceil(DICE[tier].handPrice * this.discount());
+    // The whole shelf follows one price: the hand's type sets it, and it climbs as you buy.
+    // A smaller die costs its fair share, so merging small dice up costs the same as buying big.
+    const top = DICE[s.handTier];
+    const price = top.basePrice * (top.priceGrowth ?? BAL.priceGrowth) ** s.shopHeat * this.discount();
+    return Math.max(1, Math.ceil(price / this.shopShare(tier)));
   }
 
-  /** You can buy any type you already hold, plus the next one up. */
+  /** The shop stocks the next die up, the hand's type, and a few types below it. */
   canSeeDie(tier: number): boolean {
-    return tier <= this.state.handTier + 1 && tier < DICE.length;
+    return tier <= this.state.handTier + 1 && tier >= this.state.handTier - BAL.shopDepth && tier < DICE.length;
   }
 
   private spend(cost: number): boolean {
@@ -404,8 +409,8 @@ export class Game {
     if (tier > s.handTier) {
       s.pile[s.handTier][s.handGrade]++;
       s.handTier = tier;
-      s.tierBuys = 0;
       s.handGrade = grade;
+      s.shopHeat = 0;
       this.tableCooldown = 0;
     } else {
       s.pile[tier][grade]++;
@@ -416,7 +421,7 @@ export class Game {
     if (!this.canSeeDie(tier) || !this.spend(this.diePrice(tier))) return false;
     if (tier <= this.state.handTier) {
       this.state.bought[tier]++;
-      this.state.tierBuys++;
+      this.state.shopHeat += 1 / this.shopShare(tier);
     }
     // A bought coin is small change (Copper); dice arrive Rough.
     this.gainDie(tier, 0);
@@ -425,9 +430,19 @@ export class Game {
 
   // ---------- merging ----------
 
+  /** The Smith's chance to give one input die back from a merge. */
+  refundChance(): number {
+    return BAL.smithRefund * this.state.helpers.smith;
+  }
+
+  /** How many dice of a type the shop counts as one die of the hand's type (what merging them up would take). */
+  shopShare(tier: number): number {
+    return shareOf(tier, this.state.handTier, this.refundChance());
+  }
+
   /** The Smith sometimes gives one input die back. */
   private smithRefund(tier: number, grade: number): void {
-    if (this.rng() < 0.05 * this.state.helpers.smith) this.state.pile[tier][grade]++;
+    if (this.rng() < this.refundChance()) this.state.pile[tier][grade]++;
   }
 
   canMergeGrade(tier: number, grade: number): boolean {
@@ -479,8 +494,8 @@ export class Game {
     this.smithRefund(s.handTier, need.grade);
     if (need.up) {
       s.handTier++;
-      s.tierBuys = 0;
       s.handGrade = 0;
+      s.shopHeat = 0;
       this.tableCooldown = 0;
     } else {
       s.handGrade++;
@@ -664,7 +679,8 @@ export class Game {
         const have = s.handTier * 10 + s.handGrade;
         const want = def.tier * 10 + def.grade;
         text = def.grade === 0 ? `Get a ${DICE[def.tier].name} in your hand` : `Get a ${dieLabel(def.tier, def.grade)} in your hand`;
-        progress = have >= want ? 1 : s.handTier === def.tier ? (s.handGrade + 0.5) / (def.grade + 1) : 0;
+        const first = startGrade(def.tier);
+        progress = have >= want ? 1 : s.handTier === def.tier ? (s.handGrade - first + 0.5) / (def.grade - first + 1) : 0;
         if (def.grade === 0 && def.tier >= 2) tokens = 5 * def.tier;
         break;
       }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DICE } from '../core/data';
+import { COIN_START_GRADE, DICE } from '../core/data';
 import { BALL_RADIUS, isBall, isPoly, polyShape } from './shapes';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
@@ -8,18 +8,35 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 
 const GRADE_LOOK = [
   { roughness: 0.62, metalness: 0.0, emissive: 0.0, clearcoat: 0 }, // Rough: soft matte, like wood or bone
-  { roughness: 0.3, metalness: 0.05, emissive: 0.0, clearcoat: 0.7 }, // Polished: a glossy lacquer
-  { roughness: 0.12, metalness: 0.15, emissive: 0.22, clearcoat: 1 }, // Flawless: gleaming, with a soft inner glow
+  { roughness: 0.36, metalness: 0.05, emissive: 0.0, clearcoat: 0.5 }, // Polished: a glossy lacquer
+  // Flawless: gleaming, with a soft inner glow. Not a mirror: a mirror-bright
+  // glint on a flat top face hides the number you just rolled.
+  { roughness: 0.22, metalness: 0.15, emissive: 0.22, clearcoat: 0.7 },
 ];
 
-const TIER_COLORS = ['#e2b23c', '#d9774a', '#f3ead8', '#4f93c9', '#9270cc', '#56a872', '#cc4f55', '#2e6e73'];
+/** Body and number colours of every die type. */
+const DIE_LOOK: Record<string, { color: string; ink: string }> = {
+  coin: { color: '#e2b23c', ink: '#5b3b06' },
+  d4: { color: '#d9774a', ink: '#4a1c0a' },
+  d6: { color: '#f3ead8', ink: '#3a2a1a' },
+  d8: { color: '#4f93c9', ink: '#ffffff' },
+  d10: { color: '#9270cc', ink: '#ffffff' },
+  d12: { color: '#56a872', ink: '#ffffff' },
+  d16: { color: '#d67fa6', ink: '#ffffff' },
+  d20: { color: '#cc4f55', ink: '#ffffff' },
+  d24: { color: '#3d4f9e', ink: '#ffffff' },
+  d30: { color: '#e3a93b', ink: '#3a2408' },
+  d60: { color: '#33313b', ink: '#f2c95c' },
+  d100: { color: '#2e6e73', ink: '#f2c95c' },
+};
+const colorOf = (tier: number) => DIE_LOOK[DICE[tier].id].color;
+const inkOf = (tier: number) => DIE_LOOK[DICE[tier].id].ink;
 /** Every die on the table is drawn at this size, hand die included. */
 export const DIE_SCALE = 0.8;
-/** Coin denominations: Copper, Silver, Gold. Grade -1 is Gold. */
-const COIN_COLORS = ['#b8733a', '#cfd4d8', '#e2b23c'];
-const COIN_INK = ['#3d1d08', '#2f3438', '#5b3b06'];
-const COIN_HEADS = ['.1', '.3', '1'];
-const INK = ['#5b3b06', '#4a1c0a', '#3a2a1a', '#ffffff', '#ffffff', '#ffffff', '#ffffff', '#f2c95c'];
+/** Coin denominations: Copper, Silver, Gold, Platinum, Crown. Grade -1 is Gold. */
+const COIN_COLORS = ['#b8733a', '#cfd4d8', '#e2b23c', '#e9f1f7', '#7a4fc0'];
+const COIN_INK = ['#3d1d08', '#2f3438', '#5b3b06', '#33485a', '#ffe08a'];
+const COIN_HEADS = ['.1', '.3', '1', '3', '9'];
 
 /** d6 side order is +x, -x, +y, -y, +z, -z. Opposite faces add up to 7. */
 const D6_FACES = [1, 6, 2, 5, 3, 4];
@@ -209,7 +226,114 @@ function d4Texture(bg: string, ink: string): THREE.CanvasTexture {
   return tex;
 }
 
-/** A number on a clear background, for decals on the polyhedral dice. 6 and 9 get an underline. */
+/**
+ * How a flat-faced die is laid out on its sheet of numbers. Every face is cut
+ * from one cell of the sheet, so a die is one mesh and one draw, however many
+ * faces it has. Swapping the number on a face only moves that face to another cell.
+ */
+interface PolyLayout {
+  position: THREE.BufferAttribute;
+  normal: THREE.BufferAttribute;
+  /** Each corner's place inside a cell, measured from the cell's centre, in cells. */
+  local: Float32Array;
+  /** First corner and corner count of every face. */
+  faceStart: number[];
+  faceCount: number[];
+  cols: number;
+  rows: number;
+  /** Table units across one cell. */
+  span: number;
+  sphere: THREE.Sphere;
+}
+
+const layouts = new Map<number, PolyLayout>();
+
+function polyLayout(tier: number): PolyLayout {
+  const cached = layouts.get(tier);
+  if (cached) return cached;
+  const shape = polyShape(tier);
+  const n = shape.faces.length;
+  const cols = Math.ceil(Math.sqrt(n));
+  const rows = Math.ceil(n / cols);
+  let extent = 0;
+  shape.faces.forEach((f, i) => f.forEach((v) => (extent = Math.max(extent, shape.vertices[v].distanceTo(shape.centers[i])))));
+  const span = (extent * 2) / 0.94;
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const local: number[] = [];
+  const faceStart: number[] = [];
+  const faceCount: number[] = [];
+  shape.faces.forEach((f, i) => {
+    const up = shape.ups[i];
+    const n3 = shape.normals[i];
+    const right = new THREE.Vector3().crossVectors(up, n3);
+    faceStart.push(pos.length / 3);
+    for (let k = 1; k < f.length - 1; k++) {
+      for (const idx of [f[0], f[k], f[k + 1]]) {
+        const p = shape.vertices[idx];
+        pos.push(p.x, p.y, p.z);
+        nor.push(n3.x, n3.y, n3.z);
+        const d = p.clone().sub(shape.centers[i]);
+        local.push(d.dot(right) / span, d.dot(up) / span);
+      }
+    }
+    faceCount.push(pos.length / 3 - faceStart[i]);
+  });
+  const position = new THREE.Float32BufferAttribute(pos, 3);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', position);
+  g.computeBoundingSphere();
+  const layout: PolyLayout = {
+    position,
+    normal: new THREE.Float32BufferAttribute(nor, 3),
+    local: new Float32Array(local),
+    faceStart,
+    faceCount,
+    cols,
+    rows,
+    span,
+    sphere: g.boundingSphere!.clone(),
+  };
+  layouts.set(tier, layout);
+  return layout;
+}
+
+/** The sheet of numbers for a flat-faced die: one cell per face value, in the die's colour. 6 and 9 get an underline. */
+function polySheet(tier: number): THREE.CanvasTexture {
+  const key = `sheet|${DICE[tier].id}`;
+  const cached = textureCache.get(key);
+  if (cached) return cached;
+  const layout = polyLayout(tier);
+  const values = DICE[tier].faces;
+  const cell = values.length <= 16 ? 256 : 128;
+  const c = document.createElement('canvas');
+  c.width = layout.cols * cell;
+  c.height = layout.rows * cell;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = colorOf(tier);
+  ctx.fillRect(0, 0, c.width, c.height);
+  // The number is as big as a face allows; kite faces (d10) carry it nearer their wide end.
+  const size = polyShape(tier).faceInradius * (DICE[tier].id === 'd10' ? 1.9 : 1.6) * (cell / layout.span);
+  const shift = DICE[tier].id === 'd10' ? size * 0.12 : 0;
+  ctx.fillStyle = inkOf(tier);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  values.forEach((value, k) => {
+    const label = String(value);
+    const x = ((k % layout.cols) + 0.5) * cell;
+    const y = c.height - (Math.floor(k / layout.cols) + 0.5) * cell + shift;
+    ctx.font = `bold ${(label.length > 1 ? 0.52 : 0.66) * size}px Georgia, serif`;
+    ctx.fillText(label, x, y + size * 0.016);
+    if (label === '6' || label === '9') ctx.fillRect(x - size * 0.16, y + size * 0.31, size * 0.32, size * 0.06);
+  });
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/** A number on a clear background, for the single label on the round d100. 6 and 9 get an underline. */
 function labelTexture(label: string, ink: string): THREE.CanvasTexture {
   const key = `decal|${label}|${ink}`;
   const cached = textureCache.get(key);
@@ -238,7 +362,7 @@ function decalMaterial(tier: number, grade: number, value: number): THREE.MeshSt
   if (m) return m;
   const look = GRADE_LOOK[Math.max(0, grade)];
   m = new THREE.MeshStandardMaterial({
-    map: labelTexture(String(value), INK[tier]),
+    map: labelTexture(String(value), inkOf(tier)),
     transparent: true,
     depthWrite: false,
     polygonOffset: true,
@@ -304,16 +428,16 @@ function geometryFor(tier: number): THREE.BufferGeometry {
 function standard(tier: number, grade: number, label?: string, sheet?: THREE.Texture): THREE.MeshPhysicalMaterial {
   const coin = tier === 0;
   const look = coin ? GRADE_LOOK[1] : GRADE_LOOK[Math.max(0, grade)];
-  const g = grade < 0 ? 2 : grade;
-  const color = coin ? COIN_COLORS[g] : TIER_COLORS[tier];
-  const ink = coin ? COIN_INK[g] : INK[tier];
+  const g = grade < 0 ? COIN_START_GRADE : grade;
+  const color = coin ? COIN_COLORS[g] : colorOf(tier);
+  const ink = coin ? COIN_INK[g] : inkOf(tier);
   return new THREE.MeshPhysicalMaterial({
     color: label || sheet ? '#ffffff' : color,
     map: sheet ?? (label ? faceTexture(label, color, ink) : null),
     roughness: coin ? 0.32 : look.roughness,
     metalness: coin ? 0.75 : look.metalness,
     clearcoat: coin ? 0.4 : look.clearcoat,
-    clearcoatRoughness: 0.18,
+    clearcoatRoughness: 0.32,
     emissive: new THREE.Color(color),
     // Pale dice already sit near white, so they glow less or the bloom washes them out.
     emissiveIntensity: look.emissive * (1 - 0.8 * luminance(color)),
@@ -327,11 +451,13 @@ function materialFor(tier: number, grade: number): THREE.Material | THREE.Materi
   if (m) return m;
   if (tier === 0) {
     // Cylinder groups: side, top cap (heads), bottom cap (tails = 0).
-    m = [standard(tier, grade), standard(tier, grade, COIN_HEADS[grade < 0 ? 2 : grade]), standard(tier, grade, '0')];
+    m = [standard(tier, grade), standard(tier, grade, COIN_HEADS[grade < 0 ? COIN_START_GRADE : grade]), standard(tier, grade, '0')];
   } else if (tier === 1) {
-    m = standard(tier, grade, undefined, d4Texture(TIER_COLORS[tier], INK[tier]));
+    m = standard(tier, grade, undefined, d4Texture(colorOf(tier), inkOf(tier)));
   } else if (tier === 2) {
-    m = standard(tier, grade, undefined, d6Texture(TIER_COLORS[tier], INK[tier]));
+    m = standard(tier, grade, undefined, d6Texture(colorOf(tier), inkOf(tier)));
+  } else if (isPoly(tier)) {
+    m = standard(tier, grade, undefined, polySheet(tier));
   } else {
     m = standard(tier, grade);
   }
@@ -427,34 +553,24 @@ export class DieVisual {
   /** Called once when the die lands. */
   private onLand: (() => void) | null = null;
 
-  /** Polyhedral dice: the value printed on each face, and its decal. */
+  /** Flat-faced dice: the value printed on each face. The round d100 has one value on one label. */
   private faceValues: number[] = [];
   private decals: THREE.Mesh[] = [];
+  private uv: THREE.BufferAttribute | null = null;
 
   constructor(tier: number, grade: number, home: THREE.Vector3, scale = DIE_SCALE) {
     this.tier = tier;
     this.grade = grade;
     this.scale = scale;
     this.home = home.clone();
-    this.mesh = new THREE.Mesh(geometryFor(tier), materialFor(tier, grade));
+    this.mesh = new THREE.Mesh(isPoly(tier) ? this.ownGeometry() : geometryFor(tier), materialFor(tier, grade));
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
     this.mesh.scale.setScalar(scale);
+    this.mesh.userData.die = this;
     if (isPoly(tier)) {
-      const shape = polyShape(tier);
-      this.faceValues = [...DICE[tier].faces];
-      const size = shape.faceInradius * (tier === 4 ? 1.9 : 1.6);
-      shape.normals.forEach((n, i) => {
-        const d = new THREE.Mesh(decalGeometry, decalMaterial(tier, grade, this.faceValues[i]));
-        const x = new THREE.Vector3().crossVectors(shape.ups[i], n);
-        d.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, shape.ups[i], n));
-        d.position.copy(shape.centers[i]).addScaledVector(n, 0.004);
-        // Kite faces: nudge the number towards the wide part of the kite.
-        if (tier === 4) d.position.addScaledVector(shape.ups[i], -size * 0.12);
-        d.scale.setScalar(size);
-        this.decals.push(d);
-        this.mesh.add(d);
-      });
+      // Numbers start in ladder order; landing swaps them as needed.
+      this.faceValues.forEach((v, i) => this.paintFace(i, v));
     } else if (isBall(tier)) {
       const d = new THREE.Mesh(decalGeometry, decalMaterial(tier, grade, 100));
       d.scale.setScalar(0.44);
@@ -464,6 +580,58 @@ export class DieVisual {
     }
     this.mesh.quaternion.copy(this.restQuat(DICE[tier].faces[DICE[tier].faces.length - 1]));
     this.mesh.position.set(home.x, home.y + restHeight(tier, scale), home.z);
+  }
+
+  /** A flat-faced die gets its own geometry: the shape is shared, where each face sits on the sheet is its own. */
+  private ownGeometry(): THREE.BufferGeometry {
+    const layout = polyLayout(this.tier);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', layout.position);
+    g.setAttribute('normal', layout.normal);
+    this.uv = new THREE.BufferAttribute(new Float32Array(layout.local.length), 2);
+    g.setAttribute('uv', this.uv);
+    g.boundingSphere = layout.sphere.clone();
+    this.faceValues = [...DICE[this.tier].faces];
+    return g;
+  }
+
+  /** Shows `value` on face `i` by moving that face to the value's cell of the sheet. */
+  private paintFace(i: number, value: number): void {
+    const layout = polyLayout(this.tier);
+    const uv = this.uv!;
+    const k = Math.max(0, DICE[this.tier].faces.indexOf(value));
+    const cx = (k % layout.cols) + 0.5;
+    const cy = Math.floor(k / layout.cols) + 0.5;
+    for (let j = layout.faceStart[i]; j < layout.faceStart[i] + layout.faceCount[i]; j++) {
+      uv.setXY(j, (cx + layout.local[j * 2]) / layout.cols, (cy + layout.local[j * 2 + 1]) / layout.rows);
+    }
+    uv.needsUpdate = true;
+  }
+
+  /** The number this die shows on top right now (for checks and debugging). */
+  shownValue(): number {
+    const up = UP.clone().applyQuaternion(this.mesh.getWorldQuaternion(new THREE.Quaternion()).invert());
+    if (isBall(this.tier)) return this.faceValues[0];
+    if (isPoly(this.tier)) {
+      const normals = polyShape(this.tier).normals;
+      let top = 0;
+      normals.forEach((n, i) => {
+        if (n.dot(up) > normals[top].dot(up)) top = i;
+      });
+      return this.faceValues[top];
+    }
+    if (this.tier === 0) return up.y > 0 ? 1 : 0;
+    const dirs = this.tier === 1 ? TETRA_CORNERS : D6_NORMALS;
+    let top = 0;
+    dirs.forEach((d, i) => {
+      if (d.dot(up) > dirs[top].dot(up)) top = i;
+    });
+    return this.tier === 1 ? top + 1 : D6_FACES[top];
+  }
+
+  /** Frees what this die alone holds. Call when it leaves the table for good. */
+  dispose(): void {
+    if (this.uv) this.mesh.geometry.dispose();
   }
 
   /** Puts the ball's single number at a local direction. */
@@ -509,8 +677,8 @@ export class DieVisual {
     const k = this.faceValues.indexOf(face);
     if (k < 0 || k === landed) return;
     [this.faceValues[landed], this.faceValues[k]] = [this.faceValues[k], this.faceValues[landed]];
-    this.decals[landed].material = decalMaterial(this.tier, this.grade, this.faceValues[landed]);
-    this.decals[k].material = decalMaterial(this.tier, this.grade, this.faceValues[k]);
+    this.paintFace(landed, this.faceValues[landed]);
+    this.paintFace(k, this.faceValues[k]);
   }
 
   /** Whether this die shows its result by relabelling (true) or by a shape symmetry (false). */

@@ -239,7 +239,11 @@ export class TableScene {
     this.physics?.finishPlayback();
     const before = [this.hand, ...this.pile].filter((d): d is DieVisual => !!d);
     const old = before.filter((d) => d.physical);
-    for (const d of [this.hand, ...this.pile]) if (d) this.scene.remove(d.mesh);
+    for (const d of [this.hand, ...this.pile]) {
+      if (!d) continue;
+      this.scene.remove(d.mesh);
+      d.dispose();
+    }
     this.hand = new DieVisual(s.handTier, s.handGrade, new THREE.Vector3(0, 0, 0.3));
     this.scene.add(this.hand.mesh);
     const slots = this.pileSlots(visible.length);
@@ -322,7 +326,10 @@ export class TableScene {
         }
       } else if (!a.flashed) {
         a.flashed = true;
-        for (const inp of a.inputs) this.scene.remove(inp.mesh);
+        for (const inp of a.inputs) {
+          this.scene.remove(inp.mesh);
+          (inp.mesh.userData.die as DieVisual | undefined)?.dispose();
+        }
         for (const out of a.outputs) {
           out.ghost.visible = true;
           out.ghost.position.copy(a.spot);

@@ -1,12 +1,15 @@
-import { DICE, HELPERS, PERKS, TOKEN_UPGRADES, UPGRADES, gradesFor } from './data';
+import { DICE, HELPERS, PERKS, TOKEN_UPGRADES, UPGRADES, gradesFor, tierOf } from './data';
+import { GOALS } from './goals';
 import { newState, startGrade, type GameState } from './game';
 
 const KEY = 'idle-die-save-v1';
 
+/** Die types in the order they had before save version 3. */
+const OLD_LADDER = ['coin', 'd4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'];
+
 type OldState = {
   pile?: number[][];
   bought?: number[];
-  tierBuys?: number;
   shelfHelpers?: boolean[];
   tableRoller?: boolean;
   speedLvl?: number[];
@@ -22,6 +25,7 @@ export function normalize(raw: unknown): GameState {
   const int = (v: unknown, d = 0) => Math.floor(num(v, d));
   const s: GameState = {
     ...base,
+    version: base.version,
     pips: num(r.pips, 0),
     totalPips: num(r.totalPips, 0),
     runPips: num(r.runPips, num(r.totalPips, 0)),
@@ -38,13 +42,25 @@ export function normalize(raw: unknown): GameState {
     lastSeen: num(r.lastSeen, base.lastSeen),
     settings: { ...base.settings, ...(r.settings ?? {}) },
   };
+  // Saves from before version 3 had a shorter ladder (coin to d12, then d20, d100):
+  // old die types move to their new places. Coin denominations kept their order.
+  const old = !r.version || r.version < 3;
+  const from = (t: number) => (old ? OLD_LADDER.indexOf(DICE[t].id) : t);
+  if (old) s.handTier = Math.max(0, tierOf(OLD_LADDER[Math.min(int(r.handTier), OLD_LADDER.length - 1)]));
   s.handGrade = Math.min(int(r.handGrade, startGrade(s.handTier)), gradesFor(s.handTier).length - 1);
-  s.pile = DICE.map((_, t) => gradesFor(t).map((_, g) => int(r.pile?.[t]?.[g])));
-  s.bought = DICE.map((_, t) => int(r.bought?.[t]));
-  s.tierBuys = int(r.tierBuys);
+  s.pile = DICE.map((_, t) => gradesFor(t).map((_, g) => int(r.pile?.[from(t)]?.[g])));
+  s.bought = DICE.map((_, t) => int(r.bought?.[from(t)]));
+  // Older saves priced each type on its own; their shop starts fresh at the hand die's base price.
+  s.shopHeat = old ? 0 : num(r.shopHeat, 0);
   s.goal = int(r.goal);
   s.goalStart = num(r.goalStart, 0);
   s.goalTarget = num(r.goalTarget, 0);
+  if (old) {
+    // The goal list changed with the ladder: pick up right after the goal for the die now in hand.
+    const at = GOALS.findIndex((g) => g.kind === 'hand' && g.tier === s.handTier && g.grade === s.handGrade);
+    s.goal = at >= 0 ? at + 1 : Math.min(s.goal, 2);
+    s.goalTarget = 0;
+  }
   s.goalHit = r.goalHit === true;
   s.bestRoll = num(r.bestRoll, 0);
   const levels = <K extends string>(src: unknown, defs: readonly { id: K; max: number }[]) =>

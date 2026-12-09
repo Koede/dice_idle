@@ -12,11 +12,11 @@ export interface DieDef {
   rollTime: number;
   /** Price of this die as your new hand die (the step up the ladder). */
   handPrice: number;
-  /** Price of the first extra die of this type for the pile. */
+  /** Price of an extra die of this type for the pile, when this type has just reached your hand. */
   basePrice: number;
   /** Top-grade dice needed to merge into one die of the next type. */
   mergeNeed: number;
-  /** Optional per-type price growth (defaults to BAL.priceGrowth). */
+  /** While this type is in your hand, each die's worth of buying makes the whole shop this much dearer. */
   priceGrowth?: number;
   /** Optional per-type grades, used for the pile only. Coins use denominations. */
   grades?: GradeDef[];
@@ -26,7 +26,10 @@ function range(from: number, to: number): number[] {
   return Array.from({ length: to - from + 1 }, (_, i) => from + i);
 }
 
-/** The whole classic ladder, coin to d100. */
+/** The grade a fresh hand coin starts at: Gold, heads pays 1. */
+export const COIN_START_GRADE = 2;
+
+/** The whole ladder, coin to d100. */
 export const DICE: DieDef[] = [
   {
     id: 'coin',
@@ -36,25 +39,50 @@ export const DICE: DieDef[] = [
     rollTime: 1.0,
     handPrice: 0,
     basePrice: 2,
-    priceGrowth: 1.2,
+    priceGrowth: 1.32,
     mergeNeed: 2,
-    // Bought coins are small change. Merge them up into higher denominations;
-    // a Gold coin pays the same as your main coin.
+    // Bought coins are small change. Merge them up into higher denominations.
+    // Your first coin is Gold; Platinum and Crown coins are steps above it,
+    // and two Crowns are worth about as much as a d4.
     grades: [
       { name: 'Copper', mult: 0.1 },
       { name: 'Silver', mult: 0.3 },
       { name: 'Gold', mult: 1 },
+      { name: 'Platinum', mult: 3 },
+      { name: 'Crown', mult: 9 },
     ],
   },
-  { id: 'd4', name: 'd4', faces: [1, 2, 3, 4], tierMult: 6, rollTime: 1.2, handPrice: 100, basePrice: 400, priceGrowth: 1.15, mergeNeed: 2 },
-  { id: 'd6', name: 'd6', faces: [1, 2, 3, 4, 5, 6], tierMult: 116, rollTime: 1.5, handPrice: 4e5, basePrice: 8e4, priceGrowth: 1.18, mergeNeed: 2 },
-  { id: 'd8', name: 'd8', faces: range(1, 8), tierMult: 2500, rollTime: 1.8, handPrice: 1.5e8, basePrice: 3e7, priceGrowth: 1.22, mergeNeed: 3 },
+  { id: 'd4', name: 'd4', faces: [1, 2, 3, 4], tierMult: 6, rollTime: 1.2, handPrice: 100, basePrice: 400, priceGrowth: 1.27, mergeNeed: 2 },
+  { id: 'd6', name: 'd6', faces: [1, 2, 3, 4, 5, 6], tierMult: 116, rollTime: 1.5, handPrice: 4e5, basePrice: 8e4, priceGrowth: 1.3, mergeNeed: 2 },
+  { id: 'd8', name: 'd8', faces: range(1, 8), tierMult: 2500, rollTime: 1.8, handPrice: 1.5e8, basePrice: 1.2e8, priceGrowth: 1.34, mergeNeed: 3 },
   // The d10 is numbered 0 to 9, like a percentile die.
-  { id: 'd10', name: 'd10', faces: range(0, 9), tierMult: 110e3, rollTime: 2.0, handPrice: 2e10, basePrice: 1.2e10, priceGrowth: 1.26, mergeNeed: 3 },
-  { id: 'd12', name: 'd12', faces: range(1, 12), tierMult: 3.1e6, rollTime: 2.2, handPrice: 2e13, basePrice: 1.7e12, priceGrowth: 1.3, mergeNeed: 3 },
-  { id: 'd20', name: 'd20', faces: range(1, 20), tierMult: 78e6, rollTime: 2.8, handPrice: 1e16, basePrice: 6e14, priceGrowth: 1.35, mergeNeed: 4 },
-  { id: 'd100', name: 'd100', faces: range(1, 100), tierMult: 880e6, rollTime: 3.5, handPrice: 2e18, basePrice: 4e17, priceGrowth: 1.4, mergeNeed: 4 },
+  { id: 'd10', name: 'd10', faces: range(0, 9), tierMult: 110e3, rollTime: 2.0, handPrice: 1.7e10, basePrice: 1.9e11, priceGrowth: 1.39, mergeNeed: 3 },
+  { id: 'd12', name: 'd12', faces: range(1, 12), tierMult: 3.1e6, rollTime: 2.2, handPrice: 3.5e13, basePrice: 2.5e14, priceGrowth: 1.43, mergeNeed: 3 },
+  { id: 'd16', name: 'd16', faces: range(1, 16), tierMult: 95e6, rollTime: 2.5, handPrice: 5.8e16, basePrice: 3.4e16, priceGrowth: 1.45, mergeNeed: 3 },
+  { id: 'd20', name: 'd20', faces: range(1, 20), tierMult: 3.1e9, rollTime: 2.8, handPrice: 8.9e18, basePrice: 7.5e18, priceGrowth: 1.38, mergeNeed: 4 },
+  { id: 'd24', name: 'd24', faces: range(1, 24), tierMult: 140e9, rollTime: 2.9, handPrice: 4.9e21, basePrice: 1.3e21, priceGrowth: 1.38, mergeNeed: 4 },
+  { id: 'd30', name: 'd30', faces: range(1, 30), tierMult: 6.1e12, rollTime: 3.1, handPrice: 8.5e23, basePrice: 3.2e23, priceGrowth: 1.38, mergeNeed: 4 },
+  { id: 'd60', name: 'd60', faces: range(1, 60), tierMult: 170e12, rollTime: 3.3, handPrice: 2.1e26, basePrice: 4.5e25, priceGrowth: 1.31, mergeNeed: 5 },
+  { id: 'd100', name: 'd100', faces: range(1, 100), tierMult: 7e15, rollTime: 3.5, handPrice: 4.9e28, basePrice: 5e28, priceGrowth: 1.31, mergeNeed: 5 },
 ];
+
+/**
+ * How many of the lowest-grade dice of a type merge into one Rough die of the next type.
+ * `refund` is the Smith's chance to hand one die back from a merge, which makes every merge a little cheaper.
+ */
+export function perNext(tier: number, refund = 0): number {
+  return (BAL.gradeMergeNeed - refund) ** (gradesFor(tier).length - 1) * (DICE[tier].mergeNeed - refund);
+}
+
+/** How many dice of `tier` merge into one Rough die of the `hand` type. The shop prices smaller dice by this share. */
+export function shareOf(tier: number, hand: number, refund = 0): number {
+  let n = 1;
+  for (let t = tier; t < hand; t++) n *= perNext(t, refund);
+  return n;
+}
+
+/** Tier of a die by its id (so code does not depend on the ladder's order). */
+export const tierOf = (id: string): number => DICE.findIndex((d) => d.id === id);
 
 export interface GradeDef {
   name: string;
@@ -71,8 +99,6 @@ export const GRADES: GradeDef[] = [
 export const BAL = {
   /** Each extra die of a type bought directly costs this much more. */
   priceGrowth: 1.12,
-  /** Each pile die bought makes every pile die this much dearer, until the hand reaches a new die type. */
-  pileGrowth: 1.1,
   /** Rolls you make yourself pay this much more on the hand die (Firm grip adds to it). */
   manualBonus: 1.25,
   /** Dice of the same grade needed for one die of the next grade. */
@@ -89,7 +115,11 @@ export const BAL = {
   luckyMult: 3,
   /** However many speed boosts stack up, a roll never takes less than this share of the die's base roll time. */
   minRollShare: 0.5,
-  /** The table must reach this die in a run before a Recast is possible. */
+  /** The shop stocks the hand die's type and this many types below it. */
+  shopDepth: 3,
+  /** The Smith's chance, per level, that a merge hands one die back. */
+  smithRefund: 0.05,
+  /** The table must reach this die (the d8) in a run before a Recast is possible. */
   recastTier: 3,
 };
 

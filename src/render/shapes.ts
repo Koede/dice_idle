@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { DICE } from '../core/data';
 
-// Face data for the polyhedral dice (d8, d10, d12, d20). Every face is a flat
+// Face data for the polyhedral dice (d8 to d60). Every face is a flat
 // polygon with an outward normal, used for number decals, resting poses and
 // the physics bodies.
 
@@ -129,20 +130,118 @@ function d10(radius: number): PolyShape {
   return buildShape(v.map((p) => p.multiplyScalar(s)), faces, true);
 }
 
-const cache = new Map<number, PolyShape>();
+/** A bipyramid: two pyramids base to base. With 8 sides around it is the classic d16. */
+function bipyramid(sides: number, radius: number, height: number): PolyShape {
+  const v: THREE.Vector3[] = [new THREE.Vector3(0, height, 0), new THREE.Vector3(0, -height, 0)];
+  for (let k = 0; k < sides; k++) {
+    const a = (k / sides) * Math.PI * 2;
+    v.push(new THREE.Vector3(Math.cos(a) * radius, 0, Math.sin(a) * radius));
+  }
+  const R = (k: number) => 2 + (k % sides);
+  const faces: number[][] = [];
+  for (let k = 0; k < sides; k++) faces.push([0, R(k + 1), R(k)]);
+  for (let k = 0; k < sides; k++) faces.push([1, R(k), R(k + 1)]);
+  return buildShape(v, faces, true);
+}
 
-/** Shapes for tiers 3 to 6 (d8, d10, d12, d20). */
+/** A cube with a low pyramid on every side: 24 triangles, the d24. */
+function tetrakisCube(radius: number): PolyShape {
+  const v: THREE.Vector3[] = [];
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) v.push(new THREE.Vector3(x, y, z));
+  const corner = (x: number, y: number, z: number) => (x > 0 ? 4 : 0) + (y > 0 ? 2 : 0) + (z > 0 ? 1 : 0);
+  const faces: number[][] = [];
+  const axes: [number, number, number][] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  axes.forEach((axis, a) => {
+    for (const sign of [-1, 1]) {
+      const apex = v.length;
+      v.push(new THREE.Vector3(axis[0], axis[1], axis[2]).multiplyScalar(1.5 * sign));
+      // The four corners of this side of the cube, in order around it.
+      const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => {
+        const c = [0, 0, 0];
+        c[a] = sign;
+        c[(a + 1) % 3] = p;
+        c[(a + 2) % 3] = q;
+        return corner(c[0], c[1], c[2]);
+      });
+      for (let k = 0; k < 4; k++) faces.push([apex, ring[k], ring[(k + 1) % 4]]);
+    }
+  });
+  const s = radius / Math.sqrt(3);
+  return buildShape(v.map((p) => p.multiplyScalar(s)), faces, true);
+}
+
+/** The twelve corners and twenty sides of an icosahedron, the scaffold for the d30 and d60. */
+function icosa(): { corners: THREE.Vector3[]; sides: number[][] } {
+  const phi = (1 + Math.sqrt(5)) / 2;
+  const corners: THREE.Vector3[] = [];
+  for (const a of [-1, 1]) for (const b of [-phi, phi]) corners.push(new THREE.Vector3(0, a, b), new THREE.Vector3(a, b, 0), new THREE.Vector3(b, 0, a));
+  for (const c of corners) c.normalize();
+  const edge = corners[0].distanceTo(corners.reduce((best, c) => (c !== corners[0] && c.distanceTo(corners[0]) < best.distanceTo(corners[0]) ? c : best), corners[1]));
+  const near = (i: number, j: number) => Math.abs(corners[i].distanceTo(corners[j]) - edge) < 1e-6;
+  const sides: number[][] = [];
+  for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) for (let k = j + 1; k < 12; k++) if (near(i, j) && near(j, k) && near(i, k)) sides.push([i, j, k]);
+  return { corners, sides };
+}
+
+/** Thirty diamond faces, one for every edge of an icosahedron: the classic d30. */
+function rhombicThirty(radius: number): PolyShape {
+  const { corners, sides } = icosa();
+  const mids = sides.map((f) => new THREE.Vector3().add(corners[f[0]]).add(corners[f[1]]).add(corners[f[2]]).normalize());
+  // Push the side centres out until each diamond is flat: its two diagonals must cross.
+  const [i0, j0] = [sides[0][0], sides[0][1]];
+  const pair = sides.map((f, n) => (f.includes(i0) && f.includes(j0) ? n : -1)).filter((n) => n >= 0);
+  const axis = new THREE.Vector3().addVectors(corners[i0], corners[j0]).normalize();
+  const reach = (corners[i0].dot(axis) + corners[j0].dot(axis)) / (mids[pair[0]].dot(axis) + mids[pair[1]].dot(axis));
+  const v = [...corners.map((c) => c.clone()), ...mids.map((m) => m.multiplyScalar(reach))];
+  const faces: number[][] = [];
+  for (let i = 0; i < 12; i++) {
+    for (let j = i + 1; j < 12; j++) {
+      const both = sides.map((f, n) => (f.includes(i) && f.includes(j) ? n : -1)).filter((n) => n >= 0);
+      if (both.length === 2) faces.push([i, 12 + both[0], j, 12 + both[1]]);
+    }
+  }
+  return buildShape(v.map((p) => p.multiplyScalar(radius)), faces, true);
+}
+
+/** A dodecahedron with a low pyramid on every side: 60 triangles, the d60. */
+function pentakisSixty(radius: number): PolyShape {
+  const { corners, sides } = icosa();
+  // Each icosahedron corner is the tip of a pyramid; the side centres around it are its base.
+  const base = sides.map((f) => new THREE.Vector3().add(corners[f[0]]).add(corners[f[1]]).add(corners[f[2]]).normalize());
+  const v = [...corners.map((c) => c.clone().multiplyScalar(0.927)), ...base];
+  const faces: number[][] = [];
+  corners.forEach((tip, i) => {
+    const around = sides.map((f, n) => (f.includes(i) ? n : -1)).filter((n) => n >= 0);
+    const u = new THREE.Vector3().subVectors(base[around[0]], tip).projectOnPlane(tip).normalize();
+    const w = new THREE.Vector3().crossVectors(tip, u);
+    const angle = (n: number) => Math.atan2(base[n].dot(w), base[n].dot(u));
+    around.sort((a, b) => angle(a) - angle(b));
+    for (let k = 0; k < 5; k++) faces.push([i, 12 + around[k], 12 + around[(k + 1) % 5]]);
+  });
+  return buildShape(v.map((p) => p.multiplyScalar(radius)), faces, true);
+}
+
+const cache = new Map<string, PolyShape>();
+const BUILDERS: Record<string, () => PolyShape> = {
+  d8: () => fromThree(new THREE.OctahedronGeometry(0.6)),
+  d10: () => d10(1),
+  d12: () => fromThree(new THREE.DodecahedronGeometry(0.58)),
+  d16: () => bipyramid(8, 0.5, 0.64),
+  d20: () => fromThree(new THREE.IcosahedronGeometry(0.6)),
+  d24: () => tetrakisCube(0.6),
+  d30: () => rhombicThirty(0.6),
+  d60: () => pentakisSixty(0.6),
+};
+
+/** Shapes for the flat-faced dice from the d8 to the d60. */
 export function polyShape(tier: number): PolyShape {
-  let s = cache.get(tier);
-  if (s) return s;
-  if (tier === 3) s = fromThree(new THREE.OctahedronGeometry(0.6));
-  else if (tier === 4) s = d10(1);
-  else if (tier === 5) s = fromThree(new THREE.DodecahedronGeometry(0.58));
-  else s = fromThree(new THREE.IcosahedronGeometry(0.6));
-  cache.set(tier, s);
+  const id = DICE[tier].id;
+  let s = cache.get(id);
+  if (!s) cache.set(id, (s = BUILDERS[id]()));
   return s;
 }
 
-export const isPoly = (tier: number) => tier >= 3 && tier <= 6;
-export const isBall = (tier: number) => tier === 7;
+/** Dice whose faces carry printed numbers that can be swapped (the d8 and up, but not the round d100). */
+export const isPoly = (tier: number) => DICE[tier].id in BUILDERS;
+export const isBall = (tier: number) => DICE[tier].id === 'd100';
 export const BALL_RADIUS = 0.46;

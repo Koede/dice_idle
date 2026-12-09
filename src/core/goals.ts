@@ -1,4 +1,4 @@
-import { DICE, HELPERS, gradeName, type HelperId } from './data';
+import { COIN_START_GRADE, DICE, HELPERS, gradeName, type HelperId } from './data';
 
 // Goals: there is always one next thing to aim for, with a small reward when you reach it.
 // They follow the run from the first coin flip to a Flawless d100, then keep going.
@@ -12,7 +12,8 @@ export type GoalDef =
   | { kind: 'hire'; id: HelperId };
 
 function build(): GoalDef[] {
-  const list: GoalDef[] = [{ kind: 'earn' }, { kind: 'pile' }, { kind: 'earn' }];
+  // The first minutes: earn a little, buy coins, and merge them into your own coin.
+  const list: GoalDef[] = [{ kind: 'earn' }, { kind: 'pile' }, { kind: 'hand', tier: 0, grade: COIN_START_GRADE + 1 }, { kind: 'earn' }];
   for (let t = 1; t < DICE.length; t++) {
     list.push({ kind: 'hand', tier: t, grade: 0 });
     for (const h of HELPERS) if (h.unlockTier === t || (h.id === 'roller' && t === 1)) list.push({ kind: 'hire', id: h.id });

@@ -12,7 +12,8 @@ import { BALL_RADIUS, isBall, isPoly, polyShape } from './shapes';
 const STEP = 1 / 60;
 const MAX_FRAMES = 200; // about 3.3 seconds of simulated time at most
 const MIN_FRAMES = 30;
-const FELT_RADIUS = 6.3;
+// The rail sits just inside the felt's stitched border, so dice never come to rest on the wood.
+const FELT_RADIUS = 5.95;
 const UP = new THREE.Vector3(0, 1, 0);
 
 interface Entry {
@@ -57,7 +58,15 @@ interface Playback {
   relabels: (() => void)[];
 }
 
+/**
+ * Dice with thirty faces or more roll as balls: they are nearly round, and
+ * many-faced shapes knocking together are slow to work out. As they come to
+ * rest they rock onto their nearest face (see settleRound).
+ */
+const rollsAsBall = (tier: number) => isPoly(tier) && polyShape(tier).faces.length >= 30;
+
 function shapeFor(tier: number, scale: number): CANNON.Shape {
+  if (rollsAsBall(tier)) return new CANNON.Sphere(polyShape(tier).inradius * scale);
   if (isPoly(tier)) {
     const shape = polyShape(tier);
     return new CANNON.ConvexPolyhedron({
@@ -148,7 +157,7 @@ export class TablePhysics {
         material: this.diceMaterial,
         shape: shapeFor(visual.tier, s),
         linearDamping: 0.25,
-        angularDamping: isBall(visual.tier) ? 0.6 : 0.3,
+        angularDamping: isBall(visual.tier) || rollsAsBall(visual.tier) ? 0.6 : 0.3,
         sleepSpeedLimit: 0.3,
         sleepTimeLimit: 0.2,
       });
@@ -235,6 +244,8 @@ export class TablePhysics {
       e.body.angularVelocity.setZero();
     }
 
+    this.settleRound(frames, frameCount);
+
     // Pick, for each thrown die, the symmetry that puts the decided face on top.
     const before = this.entries.map((e) => e.visual.correction.clone());
     const relabels: (() => void)[] = [];
@@ -287,6 +298,40 @@ export class TablePhysics {
     };
     this.lastSimMs = performance.now() - t0;
     this.lastSeconds = seconds;
+  }
+
+  /**
+   * Many-faced dice rolled as balls, so they stop at any angle. Over the last
+   * frames of the throw each one rocks onto the face nearest the felt.
+   */
+  private settleRound(frames: Float32Array, frameCount: number): void {
+    const n = this.entries.length;
+    const span = Math.min(16, frameCount - 1);
+    const q = new THREE.Quaternion();
+    const part = new THREE.Quaternion();
+    this.entries.forEach((e, i) => {
+      if (!rollsAsBall(e.visual.tier)) return;
+      const end = new THREE.Quaternion(e.body.quaternion.x, e.body.quaternion.y, e.body.quaternion.z, e.body.quaternion.w);
+      let top = UP;
+      let best = -Infinity;
+      for (const normal of polyShape(e.visual.tier).normals) {
+        const world = normal.clone().applyQuaternion(end);
+        if (world.y > best) {
+          best = world.y;
+          top = world;
+        }
+      }
+      const fix = new THREE.Quaternion().setFromUnitVectors(top, UP);
+      for (let f = frameCount - 1 - span; f < frameCount; f++) {
+        const k = span > 0 ? (f - (frameCount - 1 - span)) / span : 1;
+        const a = (f * n + i) * 7;
+        q.set(frames[a + 3], frames[a + 4], frames[a + 5], frames[a + 6]);
+        part.identity().slerp(fix, k * k * (3 - 2 * k)).multiply(q);
+        frames.set([part.x, part.y, part.z, part.w], a + 3);
+      }
+      const rest = fix.multiply(end);
+      e.body.quaternion.set(rest.x, rest.y, rest.z, rest.w);
+    });
   }
 
   private apply(frame: number, next: number, f: number): void {
