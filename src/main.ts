@@ -365,7 +365,7 @@ function handleAction(act: string, arg: string, el?: Element): void {
       const gain = game.embersPreview();
       showModal(
         `<h3>Recast?</h3>
-         <p>Your dice, Pips, Tokens, upgrades and helpers melt down, and you start again from the coin.</p>
+         <p>Your dice (mystery dice too), Pips, Tokens, upgrades and helpers melt down, and you start again from the coin.</p>
          <p style="font-size:22px;color:#ff9a5a">+${fmt(gain)} Embers</p>
          <p>Embers buy permanent perks, and every Ember ever earned adds 2% to all payouts.</p>
          <div class="buttons"><button data-modal="recast">Recast</button><button data-modal="cancel">Not yet</button></div>`,

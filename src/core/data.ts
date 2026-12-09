@@ -53,15 +53,15 @@ export const DICE: DieDef[] = [
     ],
   },
   { id: 'd4', name: 'd4', faces: [1, 2, 3, 4], tierMult: 6, rollTime: 1.2, handPrice: 100, basePrice: 400, priceGrowth: 1.27, mergeNeed: 2 },
-  { id: 'd6', name: 'd6', faces: [1, 2, 3, 4, 5, 6], tierMult: 116, rollTime: 1.5, handPrice: 4e5, basePrice: 8e4, priceGrowth: 1.3, mergeNeed: 2 },
-  { id: 'd8', name: 'd8', faces: range(1, 8), tierMult: 2500, rollTime: 1.8, handPrice: 1.5e8, basePrice: 1.2e8, priceGrowth: 1.34, mergeNeed: 3 },
+  { id: 'd6', name: 'd6', faces: [1, 2, 3, 4, 5, 6], tierMult: 116, rollTime: 1.5, handPrice: 4e5, basePrice: 4e4, priceGrowth: 1.3, mergeNeed: 2 },
+  { id: 'd8', name: 'd8', faces: range(1, 8), tierMult: 2500, rollTime: 1.8, handPrice: 1.5e8, basePrice: 6.7e7, priceGrowth: 1.34, mergeNeed: 3 },
   // The d10 is numbered 0 to 9, like a percentile die.
-  { id: 'd10', name: 'd10', faces: range(0, 9), tierMult: 110e3, rollTime: 2.0, handPrice: 1.7e10, basePrice: 1.9e11, priceGrowth: 1.39, mergeNeed: 3 },
-  { id: 'd12', name: 'd12', faces: range(1, 12), tierMult: 3.1e6, rollTime: 2.2, handPrice: 3.5e13, basePrice: 2.5e14, priceGrowth: 1.43, mergeNeed: 3 },
-  { id: 'd16', name: 'd16', faces: range(1, 16), tierMult: 95e6, rollTime: 2.5, handPrice: 5.8e16, basePrice: 7e16, priceGrowth: 1.45, mergeNeed: 3 },
-  { id: 'd20', name: 'd20', faces: range(1, 20), tierMult: 3.1e9, rollTime: 2.8, handPrice: 1.8e19, basePrice: 1.1e19, priceGrowth: 1.38, mergeNeed: 4 },
-  { id: 'd24', name: 'd24', faces: range(1, 24), tierMult: 140e9, rollTime: 2.9, handPrice: 7.2e21, basePrice: 1.3e21, priceGrowth: 1.38, mergeNeed: 4 },
-  { id: 'd30', name: 'd30', faces: range(1, 30), tierMult: 6.1e12, rollTime: 3.1, handPrice: 8.5e23, basePrice: 6.3e23, priceGrowth: 1.38, mergeNeed: 4 },
+  { id: 'd10', name: 'd10', faces: range(0, 9), tierMult: 110e3, rollTime: 2.0, handPrice: 9.5e9, basePrice: 1.1e11, priceGrowth: 1.39, mergeNeed: 3 },
+  { id: 'd12', name: 'd12', faces: range(1, 12), tierMult: 3.1e6, rollTime: 2.2, handPrice: 2.1e13, basePrice: 3.6e14, priceGrowth: 1.43, mergeNeed: 3 },
+  { id: 'd16', name: 'd16', faces: range(1, 16), tierMult: 95e6, rollTime: 2.5, handPrice: 8.4e16, basePrice: 6.5e16, priceGrowth: 1.45, mergeNeed: 3 },
+  { id: 'd20', name: 'd20', faces: range(1, 20), tierMult: 3.1e9, rollTime: 2.8, handPrice: 1.7e19, basePrice: 1.3e19, priceGrowth: 1.38, mergeNeed: 4 },
+  { id: 'd24', name: 'd24', faces: range(1, 24), tierMult: 140e9, rollTime: 2.9, handPrice: 8.5e21, basePrice: 2.7e21, priceGrowth: 1.38, mergeNeed: 4 },
+  { id: 'd30', name: 'd30', faces: range(1, 30), tierMult: 6.1e12, rollTime: 3.1, handPrice: 1.8e24, basePrice: 6.3e23, priceGrowth: 1.38, mergeNeed: 4 },
   { id: 'd60', name: 'd60', faces: range(1, 60), tierMult: 170e12, rollTime: 3.3, handPrice: 4.1e26, basePrice: 8.1e25, priceGrowth: 1.31, mergeNeed: 5 },
   { id: 'd100', name: 'd100', faces: range(1, 100), tierMult: 7e15, rollTime: 3.5, handPrice: 8.8e28, basePrice: 5e28, priceGrowth: 1.31, mergeNeed: 5 },
 ];
@@ -97,6 +97,10 @@ export const GRADES: GradeDef[] = [
 ];
 
 export const BAL = {
+  /** A goal pays this share of the Pips earned while you worked on it, between the two limits below (seconds of income). */
+  goalShare: 0.2,
+  goalMinSeconds: 5,
+  goalMaxSeconds: 120,
   /** Each extra die of a type bought directly costs this much more. */
   priceGrowth: 1.12,
   /** Rolls you make yourself pay this much more on the hand die (Firm grip adds to it). */
