@@ -31,8 +31,10 @@ describe('rolling', () => {
 
   it('bought coins are small change that merge up to a Gold coin worth the main coin', () => {
     const g = new Game(newState(), high);
-    expect(g.expectedDie(0, 0)).toBeCloseTo(0.05);
-    expect(g.expectedDie(0, 2)).toBeCloseTo(g.expectedDie(0, -1));
+    expect(g.expectedDie(0, 0)).toBeCloseTo(0.025);
+    expect(g.expectedDie(0, COIN_START_GRADE)).toBeCloseTo(g.expectedDie(0, -1));
+    // Small change pays 0.05, 0.1, 0.25, 0.5, 0.75 and then Gold pays 1.
+    expect([0, 1, 2, 3, 4, 5].map((gr) => g.expectedDie(0, gr))).toEqual([0.025, 0.05, 0.125, 0.25, 0.375, 0.5]);
   });
 
   it('cannot roll again until the roll time has passed', () => {
@@ -45,13 +47,13 @@ describe('rolling', () => {
 
   it('rolls every die in the pile together with the hand die', () => {
     const g = new Game(newState(), high);
-    g.state.pile[0][0] = 3;
-    g.state.pile[0][1] = 1;
+    g.state.pile[0][1] = 3;
+    g.state.pile[0][2] = 1;
     g.state.pile[1][0] = 1;
     const e = g.rollTable(false)!;
-    // hand coin 1, three Copper coins 0.1 each, one Silver coin 0.3, one Rough d4 4 x 6,
+    // hand coin 1, three Copper coins 0.1 each, one Bronze coin 0.25, one Rough d4 4 x 6,
     // and the d4 landing on its top face is a +3% combo.
-    expect(e.total).toBeCloseTo((1 + 3 * 0.1 + 0.3 + 4 * DICE[1].tierMult * GRADES[0].mult) * softCap(0.03));
+    expect(e.total).toBeCloseTo((1 + 3 * 0.1 + 0.25 + 4 * DICE[1].tierMult * GRADES[0].mult) * softCap(0.03));
     expect(e.pile).toHaveLength(5);
   });
 });
@@ -59,21 +61,32 @@ describe('rolling', () => {
 describe('buying', () => {
   it('puts a die of a new type in the hand and sends the old hand die to the pile', () => {
     const g = new Game(newState(), high);
-    g.state.pips = 1000;
+    g.state.pips = 5000;
     expect(g.buyDie(1)).toBe(true);
     expect(g.state.handTier).toBe(1);
-    expect(g.state.pile[0][2]).toBe(1); // the old coin, as a Gold coin
+    expect(g.state.pile[0][COIN_START_GRADE]).toBe(1); // the old coin, as a Gold coin
     expect(g.buyDie(1)).toBe(true);
     expect(g.state.pile[1][0]).toBe(1);
   });
 
   it('raises the price with each purchase and refuses when too poor', () => {
     const g = new Game(newState(), high);
-    g.state.pips = 2;
-    const first = g.diePrice(0);
-    expect(g.buyDie(0)).toBe(true);
-    expect(g.diePrice(0)).toBeGreaterThan(first);
+    g.state.pips = 40;
+    const first = g.coinPrice(COIN_START_GRADE); // a Gold coin is 32 Tin coins
+    expect(first).toBe(32);
+    expect(g.buyCoin(COIN_START_GRADE)).toBe(true);
+    expect(g.coinPrice(COIN_START_GRADE)).toBeGreaterThan(first);
+    expect(g.buyCoin(COIN_START_GRADE)).toBe(false);
+    expect(g.state.pile[0][COIN_START_GRADE]).toBe(1);
+    // Bigger coins are for sale in the coin stage: a Crown is 128 Tin coins.
+    g.state.pips = 1e6;
+    expect(g.buyCoin(7)).toBe(true);
+    expect(g.state.pile[0][7]).toBe(1);
+    // Once a d4 is in your hand the shop stops stocking coins.
+    g.state.handTier = 1;
+    expect(g.buyCoin(0)).toBe(false);
     expect(g.buyDie(0)).toBe(false);
+    expect(g.canSeeDie(0)).toBe(false);
   });
 
   it('the Roller rolls the table on their own once hired', () => {
@@ -93,7 +106,7 @@ describe('merging', () => {
     const g = new Game(newState(), high);
     g.state.pile[0][0] = 2;
     expect(g.mergeGrade(0, 0)).toBe(true);
-    expect(g.state.pile[0]).toEqual([0, 1, 0, 0, 0]);
+    expect(g.state.pile[0]).toEqual([0, 1, 0, 0, 0, 0, 0, 0]);
     expect(g.mergeGrade(0, 0)).toBe(false);
   });
 
@@ -106,14 +119,14 @@ describe('merging', () => {
     expect(g.state.pile[0][COIN_START_GRADE]).toBe(1); // and the old Gold hand coin joined the pile
   });
 
-  it('merge all turns 32 Copper coins into a d4, which then merges into the hand die', () => {
+  it('merge all turns 256 Tin coins into a d4, which then merges into the hand die', () => {
     const g = new Game(newState(), high);
     g.state.handTier = 1;
     g.state.handGrade = 0;
-    g.state.pile[0][0] = 32;
-    // 16 + 8 + 4 + 2 coin merges, two Crowns into a d4, and that d4 into the hand.
-    expect(g.mergeAll()).toBe(32);
-    expect(g.state.pile[0]).toEqual([0, 0, 0, 0, 0]);
+    g.state.pile[0][0] = 256;
+    // 128 + 64 + 32 + 16 + 8 + 4 + 2 coin merges, two Crowns into a d4, and that d4 into the hand.
+    expect(g.mergeAll()).toBe(256);
+    expect(g.state.pile[0]).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
     expect(g.state.pile[1][0]).toBe(0);
     expect(g.state.handGrade).toBe(1);
   });
@@ -137,7 +150,7 @@ describe('merging', () => {
   it('the main coin climbs to Platinum and Crown, then becomes a d4', () => {
     const g = new Game(newState(), high);
     expect(g.state.handGrade).toBe(COIN_START_GRADE);
-    g.state.pile[0] = [0, 0, 1, 1, 1];
+    g.state.pile[0] = [0, 0, 0, 0, 0, 1, 1, 1];
     expect(g.mergeHand()).toBe(true);
     expect(dieLabel(g.state.handTier, g.state.handGrade)).toBe('Platinum coin');
     expect(g.mergeHand()).toBe(true);
@@ -149,7 +162,8 @@ describe('merging', () => {
 
   it('a merge is worth about 1.5 times what went into it', () => {
     const g = new Game(newState(), high);
-    expect(g.expectedDie(0, 1) / (2 * g.expectedDie(0, 0))).toBeCloseTo(1.5);
+    // Gold coins make a Platinum worth 1.5 times as much; the smallest coins merge about even.
+    expect(g.expectedDie(0, 6) / (2 * g.expectedDie(0, 5))).toBeCloseTo(1.5);
     for (let t = 0; t < DICE.length - 1; t++) {
       const ratio = g.expectedDie(t + 1, 0) / (DICE[t].mergeNeed * g.expectedDie(t, topGrade(t)));
       expect(ratio).toBeGreaterThan(1.45);
@@ -215,8 +229,8 @@ describe('goals', () => {
     expect(g.goalInfo().done).toBe(true);
     const before = g.state.pips;
     const reward = g.claimGoal()!;
-    expect(reward.pips).toBeGreaterThan(0);
-    expect(g.state.pips).toBeCloseTo(before + reward.pips);
+    expect(reward.pips).toBe(0); // no goal bonuses in the coin stage
+    expect(g.state.pips).toBeCloseTo(before);
     expect(g.state.goal).toBe(1);
     expect(g.goalInfo().text).toBe('Have 2 dice in your pile');
   });
@@ -226,17 +240,13 @@ describe('goals', () => {
     g.state.pips = 1e9;
     g.buyDie(1);
     expect(g.state.shopHeat).toBe(0);
-    const coin = g.diePrice(0);
-    const d4 = g.diePrice(1);
-    // 32 Copper coins merge into one d4, so a coin costs a 32nd of a d4.
-    expect(shareOf(0, 1)).toBe(32);
-    expect(coin).toBe(Math.ceil(d4 / 32));
-    for (let i = 0; i < 32; i++) g.buyDie(0);
-    // A d4's worth of coins heats the shop as much as one d4 does.
+    // 256 Tin coins merge into one d4, so a coin would cost a 256th of a d4 (and is no longer sold).
+    expect(shareOf(0, 1)).toBe(256);
+    expect(g.canSeeDie(0)).toBe(false);
+    expect(g.diePrice(1)).toBe(DICE[1].basePrice);
+    g.buyDie(1);
     expect(g.state.shopHeat).toBeCloseTo(1);
     expect(g.diePrice(1)).toBe(Math.ceil(DICE[1].basePrice * DICE[1].priceGrowth!));
-    g.buyDie(1);
-    expect(g.state.shopHeat).toBeCloseTo(2);
   });
 
   it('a new type of hand die settles the shop again', () => {
@@ -314,9 +324,9 @@ describe('recast', () => {
 describe('saves and formatting', () => {
   it('moves shelf dice from old saves into the pile', () => {
     const s = normalize({ version: 1, handTier: 2, tableRoller: true, pile: [[1, 0, 0], [0, 0, 0], [0, 0, 0]] });
-    expect(s.pile[0][2]).toBe(1);
+    expect(s.pile[0][COIN_START_GRADE]).toBe(1);
     expect(s.pile[1][0]).toBe(1);
-    expect(s.pile[0][0]).toBe(1);
+    expect(s.pile[0][1]).toBe(1); // the old Copper coin
     expect(s.helpers.roller).toBe(1);
   });
 
@@ -325,7 +335,7 @@ describe('saves and formatting', () => {
     const s = normalize({ version: 2, handTier: 6, handGrade: 1, pile, bought: [0, 0, 0, 0, 0, 0, 7, 9], goal: 40, goalTarget: 5 });
     expect(DICE[s.handTier].id).toBe('d20');
     expect(s.handGrade).toBe(1);
-    expect(s.pile[0]).toEqual([0, 0, 2, 0, 0]);
+    expect(s.pile[0]).toEqual([0, 0, 0, 0, 0, 2, 0, 0]);
     expect(s.pile[tierOf('d12')]).toEqual([5, 0, 0]);
     expect(s.pile[tierOf('d16')]).toEqual([0, 0, 0]);
     expect(s.pile[tierOf('d20')]).toEqual([1, 2, 3]);
@@ -335,7 +345,7 @@ describe('saves and formatting', () => {
     // The goal carries on from the die in hand.
     const before = goalAt(s.goal - 1);
     expect(before).toEqual({ kind: 'hand', tier: s.handTier, grade: 1 });
-    expect(s.version).toBe(3);
+    expect(s.version).toBe(4);
   });
 
   it('round-trips through export and import', () => {

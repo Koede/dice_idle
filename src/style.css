@@ -169,6 +169,7 @@ select {
 /* Combos and currencies */
 .popup.combo { font-size: 18px; color: #9fe0ff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); white-space: nowrap; }
 .popup.lucky { font-size: 16px; color: #8fd18a; }
+.popup.tokens { font-size: 17px; color: #f3d27a; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75); white-space: nowrap; }
 .cur { margin-left: 14px; font-size: 15px; }
 .cur.tokens { color: #9fe0ff; }
 .cur.embers { color: #ff9a5a; }

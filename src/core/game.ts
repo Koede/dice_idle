@@ -116,7 +116,10 @@ export interface RollEvent {
   total: number;
   combo: ComboResult;
   luckyCount: number;
+  /** Tokens this roll paid (the token coin's heads pays the combo's Tokens twice over; tails pays none). */
   tokens: number;
+  /** How the token coin landed: true heads, false tails, null while there is no token coin yet (coin stage). */
+  tokenHeads: boolean | null;
   /** This roll beat the run's best roll. */
   record: boolean;
 }
@@ -138,7 +141,7 @@ export const topGrade = (tier: number) => gradesFor(tier).length - 1;
 
 export function newState(now = Date.now()): GameState {
   return {
-    version: 3,
+    version: 4,
     pips: 0,
     totalPips: 0,
     runPips: 0,
@@ -497,7 +500,10 @@ export class Game {
       mystery.push(r);
     }
     const total = sum * combo.mult;
-    const tokens = combo.tokens * (1 + 0.25 * s.helpers.spotter) * (1 + this.themeBonus('candy'));
+    const comboTokens = combo.tokens * (1 + 0.25 * s.helpers.spotter) * (1 + this.themeBonus('candy'));
+    // Tokens come from a separate token coin that flips with the table (from the d4 on): heads pays double, tails nothing.
+    const tokenHeads = s.handTier > 0 ? this.rng() < 0.5 : null;
+    const tokens = tokenHeads === null ? 0 : tokenHeads ? comboTokens * 2 : 0;
     s.tokens += tokens;
     s.comboAvg = s.comboAvg * 0.95 + combo.mult * 0.05;
     s.bestCombo = Math.max(s.bestCombo, combo.mult);
@@ -508,7 +514,7 @@ export class Game {
     if (goal.kind === 'combo' && s.goalTarget > 0 && combo.mult >= s.goalTarget) s.goalHit = true;
     const record = s.bestRoll > 0 && total > s.bestRoll * 1.2;
     s.bestRoll = Math.max(s.bestRoll, total);
-    const event: RollEvent = { manual, hand, mystery, pile, total, combo, luckyCount, tokens, record };
+    const event: RollEvent = { manual, hand, mystery, pile, total, combo, luckyCount, tokens, tokenHeads, record };
     if (s.autoMerge && s.helpers.smith > 0) {
       const merges = this.mergeAll();
       if (merges > 0) this.onAutoMerge(merges);
@@ -558,6 +564,8 @@ export class Game {
 
   /** The shop stocks the next die up, the hand's type, and a few types below it. */
   canSeeDie(tier: number): boolean {
+    // Coins are small change for the coin stage only: once a d4 is in your hand the shop stops stocking them.
+    if (tier === 0 && this.state.handTier > 0) return false;
     return tier <= this.state.handTier + 1 && tier >= this.state.handTier - BAL.shopDepth && tier < DICE.length;
   }
 
@@ -581,7 +589,24 @@ export class Game {
     }
   }
 
+  /** What a coin of this denomination costs: a Tin coin's price times 2 for every step up. Coin stage only. */
+  coinPrice(grade: number): number {
+    return Math.max(1, Math.ceil(this.diePrice(0) * 2 ** grade));
+  }
+
+  /** Buys a coin of any denomination for the pile while a coin is your hand die. */
+  buyCoin(grade: number): boolean {
+    const s = this.state;
+    if (s.handTier !== 0 || grade < 0 || grade > topGrade(0) || !this.spend(this.coinPrice(grade))) return false;
+    s.bought[0]++;
+    // A Gold coin's worth of coins heats the shop by one step.
+    s.shopHeat += 2 ** grade / 32;
+    s.pile[0][grade]++;
+    return true;
+  }
+
   buyDie(tier: number): boolean {
+    if (tier === 0) return this.buyCoin(0);
     if (!this.canSeeDie(tier) || !this.spend(this.diePrice(tier))) return false;
     if (tier <= this.state.handTier) {
       this.state.bought[tier]++;
@@ -866,6 +891,7 @@ export class Game {
    */
   goalPips(): number {
     const s = this.state;
+    if (s.handTier === 0) return 0; // no goal bonuses in the coin stage
     const perSecond = this.rollValue() / this.rollTime();
     const share = BAL.goalShare * Math.max(0, s.runPips - s.goalFrom);
     const pips = Math.min(BAL.goalMaxSeconds * perSecond, Math.max(BAL.goalMinSeconds * perSecond, share));

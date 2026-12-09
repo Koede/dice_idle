@@ -4,6 +4,7 @@ import type { DieResult, Game, RollEvent } from '../core/game';
 import { formatNumber } from '../core/format';
 import { THEMES } from '../core/bags';
 import { DIE_SCALE, DieVisual, StressDie } from './dice';
+import { TokenCoin } from './tokencoin';
 import { portrait } from './portraits';
 import { TablePhysics, type Throw } from './physics';
 import { buildRoom, type Room } from './room';
@@ -109,7 +110,11 @@ export class TableScene {
   private stress: StressDie[] = [];
   private signature = '';
   private clock = new THREE.Clock();
+  /** The arcade token coin that decides Tokens; it appears once a d4 is in your hand. */
+  private tokenCoin: TokenCoin | null = null;
   onLand: (info: LandInfo) => void = () => {};
+  /** The token coin landed heads and paid this many Tokens. */
+  onTokens?: (amount: number, at: THREE.Vector3) => void;
   /** Called when physics dice knock into something. */
   onImpact: (strength: number) => void = () => {};
   private physics: TablePhysics | null = null;
@@ -450,6 +455,13 @@ export class TableScene {
     };
     const roller = this.helperSprites.get('roller');
     if (roller && !e.manual) this.pipThrows();
+    // The token coin flips with every roll and pays when it lands.
+    if (this.tokenCoin && e.tokenHeads !== null) {
+      const paid = e.tokens;
+      this.tokenCoin.flip(e.tokenHeads, now, this.game.rollTime() * 0.8, () => {
+        if (paid > 0) this.onTokens?.(paid, this.tokenCoin!.mesh.position);
+      });
+    }
 
     // Dice Wren charmed this roll (a few at most, so the table stays readable).
     const charms = new Map<DieVisual, DieResult>();
@@ -811,6 +823,15 @@ export class TableScene {
       d.update(now);
       d.shimmer(now);
     }
+    if (this.game.state.handTier > 0 && !this.tokenCoin) {
+      this.tokenCoin = new TokenCoin(new THREE.Vector3(3.3, 0, 2.6));
+      this.scene.add(this.tokenCoin.mesh);
+    } else if (this.game.state.handTier === 0 && this.tokenCoin) {
+      this.scene.remove(this.tokenCoin.mesh);
+      this.tokenCoin.dispose();
+      this.tokenCoin = null;
+    }
+    this.tokenCoin?.update(now);
     this.updateSmith(now);
     this.updateFx(now);
     for (const d of this.stress) d.update(now);

@@ -27,7 +27,7 @@ function range(from: number, to: number): number[] {
 }
 
 /** The grade a fresh hand coin starts at: Gold, heads pays 1. */
-export const COIN_START_GRADE = 2;
+export const COIN_START_GRADE = 5;
 
 /** The whole ladder, coin to d100. */
 export const DICE: DieDef[] = [
@@ -38,22 +38,26 @@ export const DICE: DieDef[] = [
     tierMult: 1,
     rollTime: 1.0,
     handPrice: 0,
-    basePrice: 2,
-    priceGrowth: 1.32,
+    basePrice: 1,
+    priceGrowth: 1.08,
     mergeNeed: 2,
     // Bought coins are small change. Merge them up into higher denominations.
-    // Your first coin is Gold; Platinum and Crown coins are steps above it,
+    // Small change runs 0.05, 0.1, 0.25, 0.5, 0.75 up to Gold (1); your first coin is Gold.
+    // Platinum and Crown coins are steps above it,
     // and two Crowns are worth about as much as a d4.
     grades: [
+      { name: 'Tin', mult: 0.05 },
       { name: 'Copper', mult: 0.1 },
-      { name: 'Silver', mult: 0.3 },
+      { name: 'Bronze', mult: 0.25 },
+      { name: 'Silver', mult: 0.5 },
+      { name: 'Electrum', mult: 0.75 },
       { name: 'Gold', mult: 1 },
       { name: 'Platinum', mult: 3 },
       { name: 'Crown', mult: 9 },
     ],
   },
-  { id: 'd4', name: 'd4', faces: [1, 2, 3, 4], tierMult: 6, rollTime: 1.2, handPrice: 100, basePrice: 400, priceGrowth: 1.27, mergeNeed: 2 },
-  { id: 'd6', name: 'd6', faces: [1, 2, 3, 4, 5, 6], tierMult: 116, rollTime: 1.5, handPrice: 4e5, basePrice: 4e4, priceGrowth: 1.3, mergeNeed: 2 },
+  { id: 'd4', name: 'd4', faces: [1, 2, 3, 4], tierMult: 6, rollTime: 1.2, handPrice: 1500, basePrice: 3000, priceGrowth: 1.27, mergeNeed: 2 },
+  { id: 'd6', name: 'd6', faces: [1, 2, 3, 4, 5, 6], tierMult: 116, rollTime: 1.5, handPrice: 6e6, basePrice: 4e5, priceGrowth: 1.3, mergeNeed: 2 },
   { id: 'd8', name: 'd8', faces: range(1, 8), tierMult: 2500, rollTime: 1.8, handPrice: 1.5e8, basePrice: 6.7e7, priceGrowth: 1.34, mergeNeed: 3 },
   // The d10 is numbered 0 to 9, like a percentile die.
   { id: 'd10', name: 'd10', faces: range(0, 9), tierMult: 110e3, rollTime: 2.0, handPrice: 9.5e9, basePrice: 1.1e11, priceGrowth: 1.39, mergeNeed: 3 },

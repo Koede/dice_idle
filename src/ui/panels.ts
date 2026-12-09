@@ -47,12 +47,20 @@ export function renderLeft(game: Game): string {
     shop.push(buyButton('buy', next, `Buy a ${DICE[next].name} for your hand`, game.diePrice(next), s.pips, fmt));
   }
   // Extra dice for the pile are available from the very first coins.
-  const pileOpen = s.handTier > 0 || s.totalPips >= 3 || game.pileCount() > 0;
+  const pileOpen = s.handTier > 0 || s.totalPips >= 1 || game.pileCount() > 0;
   if (pileOpen) {
-    for (let t = s.handTier; t >= 0; t--) {
-      if (!game.canSeeDie(t)) break;
-      const label = t === 0 ? 'Copper coin (heads pays 0.1)' : `Rough ${DICE[t].name} for the pile`;
-      shop.push(buyButton('buy', t, label, game.diePrice(t), s.pips, fmt));
+    if (s.handTier === 0) {
+      // Coin stage: every denomination is for sale, bigger ones appearing as you can near them.
+      const coin = DICE[0].grades!;
+      for (let g = 0; g < coin.length; g++) {
+        if (g > 0 && game.coinPrice(g) > Math.max(s.pips, 1) * 4) break;
+        shop.push(buyButton('coin', g, `${coin[g].name} coin (heads pays ${coin[g].mult})`, game.coinPrice(g), s.pips, fmt));
+      }
+    } else {
+      for (let t = s.handTier; t >= 1; t--) {
+        if (!game.canSeeDie(t)) break;
+        shop.push(buyButton('buy', t, `Rough ${DICE[t].name} for the pile`, game.diePrice(t), s.pips, fmt));
+      }
     }
   }
   if (shop.length) {
@@ -213,11 +221,11 @@ export function hintText(game: Game): string {
   if (s.handTier === 0) {
     if (s.rolls < 3) return 'Click the table to flip your coin. Heads pays 1, tails pays 0.';
     if (s.pips >= game.diePrice(1)) return 'You can afford a d4. Look in the shop.';
-    if (game.pileCount() === 0 && s.pips >= game.diePrice(0)) return 'You can buy copper coins. They all flip together.';
+    if (game.pileCount() === 0 && s.pips >= game.diePrice(0)) return 'You can buy tin coins. They all flip together.';
     if (game.canMergeHand()) return 'A pile coin can merge into your own coin. Look under Merging.';
     if (game.canMergeGrade(0, 0)) {
       return s.handGrade <= COIN_START_GRADE
-        ? '2 Copper make a Silver, 2 Silver make a Gold. A Gold coin turns your own coin into Platinum.'
+        ? '2 coins of one kind make the next: Tin, Copper, Bronze, Silver, Electrum, Gold. A Gold coin turns your own coin into Platinum.'
         : 'Keep merging: a Platinum coin turns yours into a Crown, and a Crown coin turns it into a d4.';
     }
     return '';
