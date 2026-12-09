@@ -101,6 +101,8 @@ export class TableScene {
   /** Called when a helper has something to say: Wren's reroll, Marlo's share, Tobble's Tokens. */
   onHelperNote: (position: THREE.Vector3, text: string, kind: 'charm' | 'bank' | 'tokens') => void = () => {};
   private fx: Fx[] = [];
+  private camBase = new THREE.Vector3(0, 8.6, 10);
+  private shake = { start: -10, length: 0, strength: 0 };
   private lastNote = { bank: -10, tokens: -10, charm: -10 };
 
   constructor(private canvas: HTMLCanvasElement, private game: Game) {
@@ -161,7 +163,8 @@ export class TableScene {
     this.camera.aspect = w / h;
     // Pull back on narrow screens so the whole table stays in view.
     const pull = Math.max(1, 1.5 / this.camera.aspect);
-    this.camera.position.set(0, 8.6 * pull, 10 * pull);
+    this.camBase.set(0, 8.6 * pull, 10 * pull);
+    this.camera.position.copy(this.camBase);
     this.camera.lookAt(0, 0.2, 0.4);
     this.camera.updateProjectionMatrix();
   }
@@ -452,6 +455,45 @@ export class TableScene {
     });
   }
 
+  // ---------- celebrations ----------
+
+  /** A burst of glints, rings and a little camera bump for a big moment at the table. */
+  celebrate(kind: 'tier' | 'grade' | 'combo' | 'record' | 'goal'): void {
+    const hand = this.hand;
+    const at = hand ? hand.mesh.position.clone().setY(0.6) : new THREE.Vector3(0, 0.6, 0.3);
+    const now = this.clock.elapsedTime;
+    const big = kind === 'tier';
+    const colors = kind === 'combo' ? ['#9fe0ff', '#ff9ad5', '#c9a6ff'] : ['#ffd27a', '#fff1c8', '#ffb070'];
+    const count = big ? 46 : kind === 'grade' || kind === 'combo' ? 24 : 14;
+    for (let i = 0; i < count; i++) this.burst(at, colors[i % colors.length], 1, big ? 2.6 : 1.6, big ? 0.55 : 0.4);
+    this.shockRing(at, colors[0], big ? 7 : 4.5, big ? 0.9 : 0.6, 0);
+    if (big) this.shockRing(at, colors[1], 5, 0.8, 0.15);
+    const strength = big ? 0.16 : kind === 'combo' ? 0.08 : kind === 'grade' ? 0.05 : 0;
+    if (strength > 0) this.shake = { start: now, length: big ? 0.45 : 0.3, strength };
+    if (big || kind === 'grade') {
+      // Everyone at the table hops along.
+      for (const h of this.helperSprites.values()) h.hop = now + Math.random() * 0.15;
+    }
+  }
+
+  /** A ring of light that spreads out over the felt and fades. */
+  private shockRing(at: THREE.Vector3, color: string, size: number, dur: number, delay: number): void {
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    const ring = new THREE.Mesh(ringGeo, mat);
+    ring.rotation.x = -Math.PI / 2;
+    this.addFx({
+      start: this.clock.elapsedTime + delay,
+      dur,
+      obj: ring,
+      step: (k) => {
+        ring.position.set(at.x, 0.04, at.z);
+        ring.scale.setScalar(0.5 + (size - 0.5) * (1 - (1 - k) ** 3));
+        mat.opacity = 0.9 * (1 - k);
+      },
+      end: () => mat.dispose(),
+    });
+  }
+
   // ---------- helper jobs ----------
 
   /** Where a helper holds things: in front of them, at about hand height. */
@@ -718,6 +760,13 @@ export class TableScene {
     this.updateSmith(now);
     this.updateFx(now);
     for (const d of this.stress) d.update(now);
+    const ts = now - this.shake.start;
+    if (ts >= 0 && ts < this.shake.length) {
+      const k = this.shake.strength * (1 - ts / this.shake.length);
+      this.camera.position.set(this.camBase.x + (Math.random() - 0.5) * k, this.camBase.y + (Math.random() - 0.5) * k, this.camBase.z);
+    } else {
+      this.camera.position.copy(this.camBase);
+    }
     this.renderer.render(this.scene, this.camera);
   }
 }

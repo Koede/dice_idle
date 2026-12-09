@@ -26,7 +26,7 @@ export function renderTopbar(game: Game): string {
   const rate = game.incomePerSecond();
   return `
     <span class="title">Idle Die</span>
-    <span class="pips">${fmt(s.pips)} Pips</span>
+    <span class="pips"><span id="pips-num"></span> Pips</span>
     ${s.tokens > 0 || Object.values(s.tokenUps).some((v) => v > 0) ? `<span class="cur tokens">${fmt(Math.floor(s.tokens))} Tokens</span>` : ''}
     ${s.totalEmbers > 0 ? `<span class="cur embers">${fmt(s.embers)} Embers</span>` : ''}
     <span class="rate">${rate > 0 ? `${fmt(rate)} per second from helpers` : ''}</span>

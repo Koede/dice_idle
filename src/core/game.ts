@@ -15,6 +15,7 @@ import {
   type UpgradeId,
 } from './data';
 import type { NumberFormat } from './format';
+import { dieLabel, goalAt, tidy } from './goals';
 import { scoreCombos, type ComboResult } from './combos';
 
 export interface GameState {
@@ -35,6 +36,16 @@ export interface GameState {
   pile: number[][];
   /** How many dice of each type were bought for the pile (drives the price). */
   bought: number[];
+  /** Pile dice bought since the hand reached its current die type (they make every pile die a little dearer). */
+  tierBuys: number;
+  /** Which goal you are on in this run, and its numbers (set when the goal starts; a target of 0 means not started). */
+  goal: number;
+  goalStart: number;
+  goalTarget: number;
+  /** For goals reached by a single roll (a good combo). */
+  goalHit: boolean;
+  /** The biggest single table roll this run. */
+  bestRoll: number;
   upgrades: Record<UpgradeId, number>;
   helpers: Record<HelperId, number>;
   tokenUps: Record<TokenUpgradeId, number>;
@@ -69,6 +80,8 @@ export interface RollEvent {
   combo: ComboResult;
   luckyCount: number;
   tokens: number;
+  /** This roll beat the run's best roll. */
+  record: boolean;
 }
 
 export interface OfflineReport {
@@ -100,6 +113,12 @@ export function newState(now = Date.now()): GameState {
     handGrade: startGrade(0),
     pile: DICE.map((_, t) => gradesFor(t).map(() => 0)),
     bought: DICE.map(() => 0),
+    tierBuys: 0,
+    goal: 0,
+    goalStart: 0,
+    goalTarget: 0,
+    goalHit: false,
+    bestRoll: 0,
     upgrades: zeroes(UPGRADES),
     helpers: zeroes(HELPERS),
     tokenUps: zeroes(TOKEN_UPGRADES),
@@ -320,7 +339,11 @@ export class Game {
     this.earn(total);
     s.rolls++;
     this.tableCooldown = this.rollTime();
-    const event: RollEvent = { manual, hand, pile, total, combo, luckyCount, tokens };
+    const goal = goalAt(s.goal);
+    if (goal.kind === 'combo' && s.goalTarget > 0 && combo.mult >= s.goalTarget) s.goalHit = true;
+    const record = s.bestRoll > 0 && total > s.bestRoll * 1.2;
+    s.bestRoll = Math.max(s.bestRoll, total);
+    const event: RollEvent = { manual, hand, pile, total, combo, luckyCount, tokens, record };
     if (s.autoMerge && s.helpers.smith > 0) {
       const merges = this.mergeAll();
       if (merges > 0) this.onAutoMerge(merges);
@@ -331,6 +354,7 @@ export class Game {
 
   /** Advances the game by dt seconds of live play. */
   tick(dt: number): void {
+    if (this.state.goalTarget === 0) this.startGoal();
     this.tableCooldown = Math.max(0, this.tableCooldown - dt);
     if (this.state.helpers.roller && this.tableCooldown <= 0) this.rollTable(false);
     this.state.lastSeen = Date.now();
@@ -359,9 +383,8 @@ export class Game {
     // Stepping up to a new hand die has a fixed price; extra dice for the pile get pricier each time.
     if (tier > this.state.handTier) return Math.ceil(DICE[tier].handPrice * this.discount());
     const growth = DICE[tier].priceGrowth ?? BAL.priceGrowth;
-    // Every die bought for the pile makes all later pile dice a little dearer, so the climb slows down.
-    const all = this.state.bought.reduce((a, n) => a + n, 0) - this.state.bought[tier];
-    return Math.ceil(DICE[tier].basePrice * growth ** this.state.bought[tier] * BAL.pileGrowth ** all * this.discount());
+    // Each pile die bought makes the rest a little dearer, until the hand reaches a new die type.
+    return Math.ceil(DICE[tier].basePrice * growth ** this.state.bought[tier] * BAL.pileGrowth ** this.state.tierBuys * this.discount());
   }
 
   /** You can buy any type you already hold, plus the next one up. */
@@ -381,6 +404,7 @@ export class Game {
     if (tier > s.handTier) {
       s.pile[s.handTier][s.handGrade]++;
       s.handTier = tier;
+      s.tierBuys = 0;
       s.handGrade = grade;
       this.tableCooldown = 0;
     } else {
@@ -390,7 +414,10 @@ export class Game {
 
   buyDie(tier: number): boolean {
     if (!this.canSeeDie(tier) || !this.spend(this.diePrice(tier))) return false;
-    if (tier <= this.state.handTier) this.state.bought[tier]++;
+    if (tier <= this.state.handTier) {
+      this.state.bought[tier]++;
+      this.state.tierBuys++;
+    }
     // A bought coin is small change (Copper); dice arrive Rough.
     this.gainDie(tier, 0);
     return true;
@@ -452,6 +479,7 @@ export class Game {
     this.smithRefund(s.handTier, need.grade);
     if (need.up) {
       s.handTier++;
+      s.tierBuys = 0;
       s.handGrade = 0;
       this.tableCooldown = 0;
     } else {
@@ -570,6 +598,97 @@ export class Game {
     this.state = s;
     this.tableCooldown = 0;
     return gained;
+  }
+
+  // ---------- goals ----------
+
+  /** What one table roll is worth on average right now. */
+  rollValue(): number {
+    return (this.expectedHand() + this.expectedPile()) * this.state.comboAvg;
+  }
+
+  upgradeLevels(): number {
+    return Object.values(this.state.upgrades).reduce((a, n) => a + n, 0);
+  }
+
+  /** Sets up the current goal's numbers as it starts. */
+  startGoal(): void {
+    const s = this.state;
+    const def = goalAt(s.goal);
+    s.goalHit = false;
+    s.goalStart = 0;
+    s.goalTarget = 1;
+    if (def.kind === 'earn') {
+      s.goalStart = s.runPips;
+      // About half a minute of rolling; the very first goal is a quick one.
+      s.goalTarget = s.runPips + (s.goal === 0 ? 10 : tidy(Math.max(10, 30 * this.rollValue())));
+    } else if (def.kind === 'pile') {
+      s.goalStart = this.pileCount();
+      s.goalTarget = s.goalStart + 2;
+    } else if (def.kind === 'ups') {
+      s.goalStart = this.upgradeLevels();
+      s.goalTarget = s.goalStart + 3;
+    } else if (def.kind === 'combo') {
+      s.goalTarget = Math.round(Math.max(1.05, s.comboAvg * 1.08) * 100) / 100;
+    }
+  }
+
+  /** The current goal: what to do, how far along you are, and what it pays. */
+  goalInfo(fmt: (n: number) => string = String): { text: string; progress: number; done: boolean; pips: number; tokens: number } {
+    const s = this.state;
+    if (s.goalTarget === 0) this.startGoal();
+    const def = goalAt(s.goal);
+    const part = (now: number) => Math.max(0, Math.min(1, (now - s.goalStart) / Math.max(1e-9, s.goalTarget - s.goalStart)));
+    let text = '';
+    let progress = 0;
+    let tokens = 0;
+    switch (def.kind) {
+      case 'earn':
+        text = `Earn ${fmt(s.goalTarget - s.goalStart)} Pips`;
+        progress = part(s.runPips);
+        break;
+      case 'pile':
+        text = `Have ${s.goalTarget} dice in your pile`;
+        progress = part(this.pileCount());
+        break;
+      case 'ups':
+        text = `Buy ${s.goalTarget - s.goalStart} more upgrade levels`;
+        progress = part(this.upgradeLevels());
+        break;
+      case 'combo':
+        text = `Roll a combo worth ×${s.goalTarget.toFixed(2)} or more`;
+        progress = s.goalHit ? 1 : 0;
+        tokens = 5;
+        break;
+      case 'hand': {
+        const have = s.handTier * 10 + s.handGrade;
+        const want = def.tier * 10 + def.grade;
+        text = def.grade === 0 ? `Get a ${DICE[def.tier].name} in your hand` : `Get a ${dieLabel(def.tier, def.grade)} in your hand`;
+        progress = have >= want ? 1 : s.handTier === def.tier ? (s.handGrade + 0.5) / (def.grade + 1) : 0;
+        if (def.grade === 0 && def.tier >= 2) tokens = 5 * def.tier;
+        break;
+      }
+      case 'hire': {
+        const h = HELPERS.find((x) => x.id === def.id)!;
+        text = `Hire ${h.name} the ${h.role}`;
+        progress = s.helpers[def.id] > 0 ? 1 : 0;
+        break;
+      }
+    }
+    const done = progress >= 1;
+    return { text, progress, done, pips: Math.max(3, tidy(10 * this.rollValue())), tokens };
+  }
+
+  /** Collects the reward for a finished goal and starts the next one. */
+  claimGoal(): { pips: number; tokens: number } | null {
+    const info = this.goalInfo();
+    if (!info.done) return null;
+    const s = this.state;
+    this.earn(info.pips);
+    s.tokens += info.tokens;
+    s.goal++;
+    this.startGoal();
+    return { pips: info.pips, tokens: info.tokens };
   }
 
   perkCost(id: PerkId): number {

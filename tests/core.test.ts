@@ -190,6 +190,38 @@ describe('combos', () => {
   });
 });
 
+describe('goals', () => {
+  it('always has a next goal, pays a reward when claimed, and moves on', () => {
+    const g = new Game(newState(), high);
+    const first = g.goalInfo();
+    expect(first.text).toBe('Earn 10 Pips');
+    expect(first.done).toBe(false);
+    expect(g.claimGoal()).toBeNull();
+    for (let i = 0; i < 100 && !g.goalInfo().done; i++) {
+      g.tableCooldown = 0;
+      g.rollTable(true);
+    }
+    expect(g.goalInfo().done).toBe(true);
+    const before = g.state.pips;
+    const reward = g.claimGoal()!;
+    expect(reward.pips).toBeGreaterThan(0);
+    expect(g.state.pips).toBeCloseTo(before + reward.pips);
+    expect(g.state.goal).toBe(1);
+    expect(g.goalInfo().text).toBe('Have 2 dice in your pile');
+  });
+
+  it('pile prices calm down again once the hand reaches a new die type', () => {
+    const g = new Game(newState(), high);
+    g.state.pips = 1e9;
+    const fresh = g.diePrice(0);
+    for (let i = 0; i < 5; i++) g.buyDie(0);
+    expect(g.state.tierBuys).toBe(5);
+    g.buyDie(1);
+    expect(g.state.tierBuys).toBe(0);
+    expect(g.diePrice(0)).toBeCloseTo(fresh * (DICE[0].priceGrowth ?? 1) ** 5, -1);
+  });
+});
+
 describe('helpers', () => {
   it("records the low face Wren's charm rerolled away", () => {
     const state = newState();
