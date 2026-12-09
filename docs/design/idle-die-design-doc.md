@@ -522,14 +522,14 @@ All names are **[Proposed]** and easy to rename.
 | --- | --- | --- | --- |
 | Coin (Copper) | n/a | 2 | 1.2× |
 | d4 | 100 | 400 | 1.15× |
-| d6 | 200,000 | 40,000 | 1.18× |
-| d8 | 50M | 10M | 1.22× |
-| d10 | 20B | 4B | 1.26× |
-| d12 | 2T | 300B | 1.3× |
-| d20 | 800T | 150T | 1.35× |
-| d100 | 400 quadrillion | 60 quadrillion | 1.4× |
+| d6 | 400,000 | 80,000 | 1.18× |
+| d8 | 150M | 30M | 1.22× |
+| d10 | 20B | 12B | 1.26× |
+| d12 | 20T | 1.7T | 1.3× |
+| d20 | 10 quadrillion | 600T | 1.35× |
+| d100 | 2 quintillion | 400 quadrillion | 1.4× |
 
-- **Every pile die bought makes the other types' pile dice 10% dearer** (a shared counter). This is what slows the climb: without it, the run went from d6 to d100 in about two minutes in simulation.
+- **Each pile die bought makes every pile die 10% dearer, until your hand reaches a new die type** [Built after M1 for Forest's "fixed pacing" ask]. The counter starts again at each new hand die. Before, the counter never reset: dozens of cheap coins and d4s bought early made the d8 and d10 pile dice hundreds of times dearer, which stalled the climb for 30 to 60 minutes with nothing to buy.
 - Hand prices are high on purpose: the usual way up is **merging into the hand die** (section 8), and buying is the expensive shortcut.
 - Haggling (an upgrade) takes 8% off every die price per level.
 
@@ -643,7 +643,33 @@ Holiday themes and limited dice return yearly, for example a frost theme in wint
 
 ---
 
-## 19. Later layers: achievements, collection, challenges
+## 18b. Goals and cheers [Built after M1 from Forest's ask; details Proposed]
+
+Forest asked for **"fixed pacing and dopamine Cheerios"**, read as: fix the pacing, and add small rewarding cheers. The goals and cheers below are Claude's take on that and are open to change.
+
+### Goals
+
+There is always one goal at the top of the table, with a progress bar and a reward. When it is done, the goal glows and a **Claim** button pulses; claiming plays a fanfare, throws confetti and starts the next goal.
+
+- The goals follow the run: earn some Pips, have more dice in the pile, buy more upgrade levels, roll a good combo, hire each helper as they arrive, and get each die type in your hand at Rough, Polished and Flawless. After a Flawless d100, they keep coming (earn, upgrade, combo, pile).
+- Targets set themselves when a goal starts: "earn" is about half a minute of rolling, "pile" is two more dice, "upgrades" is three more levels, "combo" is a little better than your recent average.
+- **Reward:** about 10 table rolls' worth of Pips. Goals for a new die type also give 5 Tokens per die step, and combo goals give 5 Tokens.
+- Goals restart with each Recast.
+
+### Cheers
+
+| Moment | What happens |
+| --- | --- |
+| New die type in your hand | Big gold banner ("A d8!"), fanfare, lots of confetti, a burst of glints and rings on the table, a small camera bump, every helper hops |
+| Hand die gets a better grade | Banner ("Polished d8"), rising notes, confetti, glints |
+| Huge combo (×1.8 or more, at most every 10 s) | Blue banner with the combo names, notes, glints, camera bump |
+| New best roll (20% over the run's best, at most every 20 s) | Small banner with the amount |
+| Buying, hiring or merging | Gold glints around the button and a "ka-ching" |
+| Goal claimed | Fanfare and confetti from the Claim button |
+| Payouts | Bigger than usual payouts show bigger numbers; the Pips counter counts up and jumps on big gains |
+| Something becomes affordable | Its button catches the light every few seconds |
+
+
 
 **[Decided]** All three are planned for later, after the core loop and prestige work (Q24).
 
@@ -711,7 +737,9 @@ No text tutorial. The coin flip leads directly into the first hire, and gentle h
 
 ### Measured pacing in M1 [simulated active player, no Recast]
 
-First d4 about 3 minutes, Pip the Roller 3.5 minutes, d6 4 minutes, d8 (Recast unlocks) 14 minutes, d10 48 minutes, d12 about 2.5 hours, d20 about 5.5 hours, d100 past 10 hours (after the slower roll speed and the d12 to d100 price retune). The intent is quick early steps, then a slowdown that makes a Recast worth it. Forest found both an all-too-fast curve and a much slower one wrong, so this sits in between and will be tuned from play.
+**Before the pacing fix:** d8 14 minutes, d10 48 minutes, d12 2.5 hours, d20 5.5 hours, but with 30 to 60 minute stretches after the d8 where nothing new could be bought.
+
+**After the pacing fix and goals** (simulated players that save up for the next hand die when it is 2.5 or 5 minutes away, three seeds each): first d4 about 2.5 minutes, d6 3 minutes, d8 (Recast unlocks) 5 to 6 minutes, d10 about 23 minutes, d12 35 to 55 minutes, d20 about 1 to 2 hours, d100 about 2.5 to 4.5 hours. In the first hour, the longest wait between two purchases is 2 to 8 minutes, and about 30 goals are reached. Later stretches still get long once most upgrades are maxed, which is where a Recast (and the stage 2 systems) come in. Each new die takes roughly twice as long as the one before.
 
 ### Pacing targets [Decided: slower overall; numbers Proposed, tune in playtesting]
 
@@ -904,3 +932,5 @@ Every answer from the planning session on 2026-12-08, in order.
 | 64 | Auto-merge | Old Marrow pulls the merging dice over, fuses them, and passes the result back |
 | 65 | Roll speed | Speed stays slow until much later: upgrades from the d8, 5% each, floor at half the base roll time |
 | 66 | Helpers | Every helper visibly does their job at the table, like Old Marrow's merging |
+| 67 | Pacing | Forest asked to fix the pacing; built: the pile price counter resets at each new hand die, so new dice come at a steady, roughly doubling rhythm |
+| 68 | Feel | Forest asked for "dopamine" moments; built: goals with rewards, banners, confetti, sparkles and sounds |

@@ -47,13 +47,13 @@ export const DICE: DieDef[] = [
     ],
   },
   { id: 'd4', name: 'd4', faces: [1, 2, 3, 4], tierMult: 6, rollTime: 1.2, handPrice: 100, basePrice: 400, priceGrowth: 1.15, mergeNeed: 2 },
-  { id: 'd6', name: 'd6', faces: [1, 2, 3, 4, 5, 6], tierMult: 116, rollTime: 1.5, handPrice: 2e5, basePrice: 4e4, priceGrowth: 1.18, mergeNeed: 2 },
-  { id: 'd8', name: 'd8', faces: range(1, 8), tierMult: 2500, rollTime: 1.8, handPrice: 5e7, basePrice: 1e7, priceGrowth: 1.22, mergeNeed: 3 },
+  { id: 'd6', name: 'd6', faces: [1, 2, 3, 4, 5, 6], tierMult: 116, rollTime: 1.5, handPrice: 4e5, basePrice: 8e4, priceGrowth: 1.18, mergeNeed: 2 },
+  { id: 'd8', name: 'd8', faces: range(1, 8), tierMult: 2500, rollTime: 1.8, handPrice: 1.5e8, basePrice: 3e7, priceGrowth: 1.22, mergeNeed: 3 },
   // The d10 is numbered 0 to 9, like a percentile die.
-  { id: 'd10', name: 'd10', faces: range(0, 9), tierMult: 110e3, rollTime: 2.0, handPrice: 2e10, basePrice: 4e9, priceGrowth: 1.26, mergeNeed: 3 },
-  { id: 'd12', name: 'd12', faces: range(1, 12), tierMult: 3.1e6, rollTime: 2.2, handPrice: 2e12, basePrice: 3e11, priceGrowth: 1.3, mergeNeed: 3 },
-  { id: 'd20', name: 'd20', faces: range(1, 20), tierMult: 78e6, rollTime: 2.8, handPrice: 8e14, basePrice: 1.5e14, priceGrowth: 1.35, mergeNeed: 4 },
-  { id: 'd100', name: 'd100', faces: range(1, 100), tierMult: 880e6, rollTime: 3.5, handPrice: 4e17, basePrice: 6e16, priceGrowth: 1.4, mergeNeed: 4 },
+  { id: 'd10', name: 'd10', faces: range(0, 9), tierMult: 110e3, rollTime: 2.0, handPrice: 2e10, basePrice: 1.2e10, priceGrowth: 1.26, mergeNeed: 3 },
+  { id: 'd12', name: 'd12', faces: range(1, 12), tierMult: 3.1e6, rollTime: 2.2, handPrice: 2e13, basePrice: 1.7e12, priceGrowth: 1.3, mergeNeed: 3 },
+  { id: 'd20', name: 'd20', faces: range(1, 20), tierMult: 78e6, rollTime: 2.8, handPrice: 1e16, basePrice: 6e14, priceGrowth: 1.35, mergeNeed: 4 },
+  { id: 'd100', name: 'd100', faces: range(1, 100), tierMult: 880e6, rollTime: 3.5, handPrice: 2e18, basePrice: 4e17, priceGrowth: 1.4, mergeNeed: 4 },
 ];
 
 export interface GradeDef {
@@ -71,7 +71,7 @@ export const GRADES: GradeDef[] = [
 export const BAL = {
   /** Each extra die of a type bought directly costs this much more. */
   priceGrowth: 1.12,
-  /** Each pile die of any type bought makes other types' pile dice this much dearer. */
+  /** Each pile die bought makes every pile die this much dearer, until the hand reaches a new die type. */
   pileGrowth: 1.1,
   /** Rolls you make yourself pay this much more on the hand die (Firm grip adds to it). */
   manualBonus: 1.25,

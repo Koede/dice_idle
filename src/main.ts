@@ -1,8 +1,10 @@
-import { chime, clack, setMuted, unlockAudio } from './audio';
+import { arpeggio, chime, clack, coin, fanfare, setMuted, unlockAudio } from './audio';
 import { formatDuration, formatNumber, type NumberFormat } from './core/format';
 import { Game, newState } from './core/game';
 import type { HelperId, PerkId, TokenUpgradeId, UpgradeId } from './core/data';
 import { clearSave, exportSave, importSave, loadGame, saveGame } from './core/save';
+import { DICE } from './core/data';
+import { dieLabel } from './core/goals';
 import { TableScene } from './render/scene';
 import { hintText, renderLeft, renderRight, renderTopbar } from './ui/panels';
 
@@ -22,16 +24,110 @@ const fmt = (n: number) => formatNumber(n, game.state.settings.numberFormat);
 
 game.onRoll = (e) => scene.showRoll(e);
 
-function popup(text: string, cls: string, x: number, y: number): void {
+function popup(text: string, cls: string, x: number, y: number, size?: number): void {
   if (popups.childElementCount > 40) return;
   const el = document.createElement('div');
   el.className = `popup ${cls}`;
   el.textContent = text;
+  if (size) el.style.fontSize = `${size}px`;
   el.style.left = `${x}px`;
   el.style.top = `${y}px`;
   popups.appendChild(el);
   el.addEventListener('animationend', () => el.remove());
 }
+
+// ---------- cheers: banners, confetti and sparkles ----------
+
+const fxLayer = $('fx');
+const CONFETTI = ['#ffd27a', '#ff9ad5', '#9fe0ff', '#b6f27a', '#ffb070', '#c9a6ff'];
+
+/** Paper bits that pop out of a point on the screen and drift down. */
+function confetti(x: number, y: number, count: number, spread = 1): void {
+  if (fxLayer.childElementCount > 300) return;
+  for (let i = 0; i < count; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti';
+    const a = Math.random() * Math.PI * 2;
+    const v = (60 + Math.random() * 160) * spread;
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.style.background = CONFETTI[i % CONFETTI.length];
+    el.style.setProperty('--dx', `${Math.cos(a) * v}px`);
+    el.style.setProperty('--up', `${-Math.abs(Math.sin(a)) * v - 40}px`);
+    el.style.setProperty('--dy', `${120 + Math.random() * 160}px`);
+    el.style.setProperty('--r', `${Math.random() * 720 - 360}deg`);
+    el.style.animationDuration = `${0.9 + Math.random() * 0.7}s`;
+    el.addEventListener('animationend', () => el.remove());
+    fxLayer.appendChild(el);
+  }
+}
+
+/** Little gold glints around a button that was just pressed. */
+function sparkleAt(el: Element | null, count = 8): void {
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  for (let i = 0; i < count; i++) {
+    const sp = document.createElement('div');
+    sp.className = 'glint';
+    sp.textContent = '✦';
+    const a = (i / count) * Math.PI * 2 + Math.random() * 0.5;
+    sp.style.left = `${r.left + r.width / 2}px`;
+    sp.style.top = `${r.top + r.height / 2}px`;
+    sp.style.setProperty('--dx', `${Math.cos(a) * (r.width / 2 + 14)}px`);
+    sp.style.setProperty('--dy', `${Math.sin(a) * (r.height / 2 + 14)}px`);
+    sp.addEventListener('animationend', () => sp.remove());
+    fxLayer.appendChild(sp);
+  }
+}
+
+const banner = $('banner');
+let bannerRank = 0;
+let bannerUntil = 0;
+/** A big message over the table. A bigger moment replaces a smaller one. */
+function showBanner(title: string, sub: string, rank: number, cls = ''): void {
+  const now = performance.now();
+  if (now < bannerUntil && rank < bannerRank) return;
+  bannerRank = rank;
+  bannerUntil = now + 1800;
+  banner.className = '';
+  void banner.offsetWidth; // restart the animation
+  banner.className = `show ${cls}`;
+  banner.innerHTML = `<div class="title">${title}</div>${sub ? `<div class="sub">${sub}</div>` : ''}`;
+}
+
+function stageCenter(): { x: number; y: number } {
+  const r = stage.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height * 0.32 };
+}
+
+// Watch the hand die: a new type or grade is worth a cheer, whichever way it happened.
+let seenTier = game.state.handTier;
+let seenGrade = game.state.handGrade;
+function watchHand(): void {
+  const s = game.state;
+  if (s.handTier === seenTier && s.handGrade === seenGrade) return;
+  const up = s.handTier > seenTier || (s.handTier === seenTier && s.handGrade > seenGrade);
+  const newType = s.handTier > seenTier;
+  seenTier = s.handTier;
+  seenGrade = s.handGrade;
+  if (!up) return;
+  const c = stageCenter();
+  if (newType) {
+    showBanner(`A ${DICE[s.handTier].name}!`, 'A new die type in your hand', 3, 'gold');
+    fanfare();
+    confetti(c.x, c.y, 70, 1.4);
+    scene.celebrate('tier');
+  } else {
+    showBanner(dieLabel(s.handTier, s.handGrade), 'Your hand die got better', 2);
+    arpeggio(3, 659);
+    confetti(c.x, c.y, 24);
+    scene.celebrate('grade');
+  }
+}
+
+let lastRecord = 0;
+let lastBigCombo = 0;
+let avgPayout = 0;
 
 game.onAutoMerge = () => scene.smithMerged();
 scene.onSmith = (position, label) => {
@@ -55,10 +151,27 @@ let lastComboPopup = 0;
 scene.onLand = ({ position, payout, big, event }) => {
   clack(big ? 0.3 : 0.12);
   const p = scene.project(position);
-  popup(`+${fmt(payout)}`, big ? 'big' : '', p.x, p.y);
-  // Name the combos, but not on every fast automatic roll.
+  // Bigger than usual payouts get bigger numbers.
+  avgPayout = avgPayout ? avgPayout * 0.9 + payout * 0.1 : payout;
+  const ratio = avgPayout > 0 ? payout / avgPayout : 1;
+  popup(`+${fmt(payout)}`, big ? 'big' : '', p.x, p.y, Math.min(46, 26 + 8 * Math.log2(Math.max(1, ratio))));
+  if (payout > game.state.pips * 0.1) bumpPips();
+  const t = performance.now();
+  if (event.combo.mult >= 1.8 && t - lastBigCombo > 10_000) {
+    lastBigCombo = t;
+    showBanner(`Combo ×${event.combo.mult.toFixed(2)}!`, event.combo.parts.map((c) => c.name).join(' · '), 1, 'combo');
+    arpeggio(4, 659, 0.06);
+    scene.celebrate('combo');
+  } else if (event.record && t - lastRecord > 20_000) {
+    lastRecord = t;
+    showBanner('New best roll!', `+${fmt(payout)}`, 0);
+    arpeggio(2, 784, 0.06);
+    scene.celebrate('record');
+  }
+  // Name the combos, but not on every fast automatic roll (a huge combo gets a banner instead).
   const now = performance.now();
-  if (event.combo.parts.length && (event.manual || now - lastComboPopup > 1200)) {
+  const hugeCombo = event.combo.mult >= 1.8 && now - lastBigCombo > 10_000;
+  if (!hugeCombo && event.combo.parts.length && (event.manual || now - lastComboPopup > 1200)) {
     lastComboPopup = now;
     const names = event.combo.parts.map((c) => c.name).join(' · ');
     popup(`${names}  ×${event.combo.mult.toFixed(2)}`, 'combo', p.x, p.y - 34);
@@ -95,6 +208,9 @@ function showOffline(): void {
 
 function replaceState(state: ReturnType<typeof newState>): void {
   game.state = state;
+  seenTier = state.handTier;
+  seenGrade = state.handGrade;
+  shownPips = state.pips;
   game.tableCooldown = 0;
   setMuted(state.settings.muted);
   scene.setPhysics(state.settings.physics);
@@ -116,7 +232,7 @@ window.addEventListener('keydown', (ev) => {
   }
 });
 
-function handleAction(act: string, arg: string): void {
+function handleAction(act: string, arg: string, el?: Element): void {
   let ok = true;
   switch (act) {
     case 'buy': ok = game.buyDie(Number(arg)); break;
@@ -144,6 +260,9 @@ function handleAction(act: string, arg: string): void {
         (action) => {
           if (action !== 'recast') return;
           game.recast();
+          seenTier = game.state.handTier;
+          seenGrade = game.state.handGrade;
+          shownPips = game.state.pips;
           saveGame(game.state);
           chime(440);
           drawUi(true);
@@ -193,7 +312,14 @@ function handleAction(act: string, arg: string): void {
       );
       return;
   }
-  if (ok && act !== 'mute') chime(act.startsWith('merge') ? 880 : act === 'helper' ? 520 : 660);
+  if (ok && ['buy', 'upgrade', 'helper', 'token', 'perk'].includes(act)) {
+    coin();
+    if (act === 'helper') arpeggio(3, 523, 0.06);
+    sparkleAt(el ?? null, act === 'helper' ? 12 : 8);
+  } else if (ok && act.startsWith('merge')) {
+    arpeggio(3, 784, 0.06);
+    sparkleAt(el ?? null, 10);
+  } else if (ok && act !== 'mute') chime(660);
   drawUi(true);
 }
 
@@ -203,7 +329,7 @@ for (const id of ['left', 'right']) {
   // press rather than on release: a redraw between the two would eat the click.
   const act = (ev: Event) => {
     const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
-    if (el && !(el as HTMLButtonElement).disabled) handleAction(el.dataset.act!, el.dataset.arg ?? '');
+    if (el && !(el as HTMLButtonElement).disabled) handleAction(el.dataset.act!, el.dataset.arg ?? '', el);
   };
   panel.addEventListener('pointerdown', (ev) => {
     if (ev.button === 0) act(ev);
@@ -219,6 +345,53 @@ for (const id of ['left', 'right']) {
       drawUi(true);
     }
   });
+}
+
+// ---------- goals ----------
+
+const goalEl = $('goal');
+function goalHtml(): string {
+  const g = game.goalInfo(fmt);
+  const reward = `+${fmt(g.pips)} Pips${g.tokens ? ` · +${g.tokens} Tokens` : ''}`;
+  return `<div class="goal ${g.done ? 'done' : ''}">
+    <div class="row"><span class="label">Goal ${game.state.goal + 1}</span><span class="text">${g.text}</span>
+    ${g.done ? `<button data-goal="claim">Claim ${reward}</button>` : `<span class="reward">${reward}</span>`}</div>
+    <div class="bar"><div style="width:${Math.round(g.progress * 100)}%"></div></div>
+  </div>`;
+}
+// The goal sits on the table area: keep its presses from rolling the dice.
+for (const type of ['click', 'pointerdown']) goalEl.addEventListener(type, (ev) => ev.stopPropagation());
+goalEl.addEventListener('pointerdown', (ev) => {
+  const btn = (ev.target as HTMLElement).closest('[data-goal]');
+  if (!btn) return;
+  unlockAudio();
+  const r = btn.getBoundingClientRect();
+  const got = game.claimGoal();
+  if (!got) return;
+  fanfare(0.07);
+  confetti(r.left + r.width / 2, r.top + r.height / 2, 40);
+  popup(`+${fmt(got.pips)} Pips`, 'goalpop', r.left - stage.getBoundingClientRect().left + r.width / 2, r.top - stage.getBoundingClientRect().top + r.height + 18);
+  bumpPips();
+  drawUi(true);
+});
+
+// ---------- the Pips counter ----------
+
+let shownPips = game.state.pips;
+function updatePips(dt: number): void {
+  const actual = game.state.pips;
+  // Count up quickly towards the real number; drop straight down when spending.
+  shownPips = actual < shownPips ? actual : shownPips + (actual - shownPips) * Math.min(1, dt * 10);
+  if (Math.abs(actual - shownPips) < Math.max(0.005, actual * 1e-4)) shownPips = actual;
+  const el = document.getElementById('pips-num');
+  if (el) el.textContent = fmt(shownPips);
+}
+function bumpPips(): void {
+  const el = document.querySelector('#topbar .pips');
+  if (!el) return;
+  el.classList.remove('bump');
+  void (el as HTMLElement).offsetWidth;
+  el.classList.add('bump');
 }
 
 // ---------- drawing the UI ----------
@@ -243,6 +416,7 @@ function drawUi(force = false): void {
     setHtml('right', renderRight(game, { fps, stressCount: scene.stressCount(), physicsMs: scene.physicsSimMs() }));
   }
   setHtml('hint', hintText(game));
+  setHtml('goal', goalHtml());
 }
 
 // ---------- main loop ----------
@@ -262,6 +436,8 @@ function frame(now: number): void {
   $('cooldown-fill').style.width = `${(1 - game.tableCooldown / rollTime) * 100}%`;
   scene.render();
   drawUi();
+  updatePips(Math.min(elapsed, 0.25));
+  watchHand();
   requestAnimationFrame(frame);
 }
 

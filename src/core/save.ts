@@ -6,6 +6,7 @@ const KEY = 'idle-die-save-v1';
 type OldState = {
   pile?: number[][];
   bought?: number[];
+  tierBuys?: number;
   shelfHelpers?: boolean[];
   tableRoller?: boolean;
   speedLvl?: number[];
@@ -40,6 +41,12 @@ export function normalize(raw: unknown): GameState {
   s.handGrade = Math.min(int(r.handGrade, startGrade(s.handTier)), gradesFor(s.handTier).length - 1);
   s.pile = DICE.map((_, t) => gradesFor(t).map((_, g) => int(r.pile?.[t]?.[g])));
   s.bought = DICE.map((_, t) => int(r.bought?.[t]));
+  s.tierBuys = int(r.tierBuys);
+  s.goal = int(r.goal);
+  s.goalStart = num(r.goalStart, 0);
+  s.goalTarget = num(r.goalTarget, 0);
+  s.goalHit = r.goalHit === true;
+  s.bestRoll = num(r.bestRoll, 0);
   const levels = <K extends string>(src: unknown, defs: readonly { id: K; max: number }[]) =>
     Object.fromEntries(defs.map((d) => [d.id, Math.min(d.max, int((src as Record<string, unknown> | undefined)?.[d.id]))])) as Record<K, number>;
   s.upgrades = levels(r.upgrades, UPGRADES);

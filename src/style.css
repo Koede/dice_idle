@@ -66,7 +66,7 @@ button.small { padding: 4px 8px; font-size: 13px; }
 .hired { color: var(--good); font-size: 14px; margin: 5px 0; }
 #stage { grid-area: stage; position: relative; overflow: hidden; cursor: pointer; }
 #scene { width: 100%; height: 100%; display: block; }
-#popups { position: absolute; inset: 0; pointer-events: none; }
+#popups { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
 .popup {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -177,3 +177,61 @@ select {
 .popup.charm { font-size: 15px; color: #b6f27a; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); white-space: nowrap; }
 .popup.bank { font-size: 15px; color: #ffd27a; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); white-space: nowrap; }
 .popup.tokens { font-size: 15px; color: #9fe0ff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); white-space: nowrap; }
+
+/* Goals: the next thing to aim for, on top of the table. */
+#goal { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 2; cursor: default; width: min(520px, 92%); }
+.goal { background: rgba(30, 20, 14, 0.82); border: 1px solid #6a4a30; border-radius: 10px; padding: 5px 10px 7px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
+.goal .row { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+.goal .label { font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.goal .text { flex: 1; font-size: 15px; }
+.goal .reward { font-size: 12px; color: var(--accent); white-space: nowrap; }
+.goal .bar { height: 5px; margin-top: 4px; background: rgba(0, 0, 0, 0.45); border-radius: 3px; overflow: hidden; }
+.goal .bar div { height: 100%; background: linear-gradient(90deg, #e2b23c, #ffd27a); border-radius: 3px; transition: width 0.25s; }
+.goal.done { border-color: #ffd27a; animation: goalGlow 1.2s ease-in-out infinite alternate; }
+.goal.done button { padding: 4px 10px; font-size: 13px; background: linear-gradient(180deg, #f2c14e, #c98a1c); color: #2a1b10; font-weight: bold; border-color: #ffe3a0; white-space: nowrap; animation: claimPulse 0.9s ease-in-out infinite alternate; }
+@keyframes goalGlow { from { box-shadow: 0 0 8px rgba(255, 210, 122, 0.3); } to { box-shadow: 0 0 22px rgba(255, 210, 122, 0.7); } }
+@keyframes claimPulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+.popup.goalpop { font-size: 22px; color: #ffd27a; }
+
+/* Banners for big moments. */
+#banner { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); pointer-events: none; text-align: center; opacity: 0; z-index: 3; white-space: nowrap; }
+#banner.show { animation: bannerPop 1.8s ease-out forwards; }
+#banner .title { font-size: 44px; font-weight: bold; color: #fff3c4; text-shadow: 0 3px 0 #8a5a00, 0 6px 18px rgba(0, 0, 0, 0.7); letter-spacing: 1px; }
+#banner.gold .title { font-size: 56px; color: #ffd27a; }
+#banner.combo .title { color: #9fe0ff; text-shadow: 0 3px 0 #2a6a8a, 0 6px 18px rgba(0, 0, 0, 0.7); }
+#banner .sub { font-size: 17px; color: #f3e6d0; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); margin-top: 4px; }
+@keyframes bannerPop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+  14% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); }
+  24% { transform: translate(-50%, -50%) scale(1); }
+  75% { opacity: 1; transform: translate(-50%, -54%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -62%) scale(0.96); }
+}
+
+/* Confetti and glints float above everything. */
+#fx { position: fixed; inset: 0; pointer-events: none; z-index: 50; overflow: hidden; }
+.confetti { position: absolute; width: 7px; height: 11px; border-radius: 2px; animation: confettiFly 1.2s cubic-bezier(0.2, 0.7, 0.4, 1) forwards; }
+@keyframes confettiFly {
+  0% { transform: translate(-50%, -50%) rotate(0deg); opacity: 1; }
+  35% { transform: translate(calc(-50% + var(--dx) * 0.6), calc(-50% + var(--up))) rotate(calc(var(--r) * 0.4)); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--up) + var(--dy))) rotate(var(--r)); opacity: 0; }
+}
+.glint { position: absolute; color: #ffd27a; font-size: 14px; text-shadow: 0 0 6px #ffb84a; animation: glintOut 0.55s ease-out forwards; }
+@keyframes glintOut {
+  from { transform: translate(-50%, -50%) scale(0.4); opacity: 1; }
+  to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.1); opacity: 0; }
+}
+
+/* The Pips counter gives a little jump on big gains. */
+#topbar .pips { display: inline-block; transition: color 0.2s; }
+#topbar .pips.bump { animation: pipsBump 0.35s ease-out; }
+@keyframes pipsBump { 0% { transform: scale(1); } 40% { transform: scale(1.14); color: #ffd27a; } 100% { transform: scale(1); } }
+
+/* Something you can afford catches the light now and then. */
+button.wide:not(:disabled) { position: relative; overflow: hidden; border-color: #8a6440; }
+button.wide:not(:disabled)::after {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%;
+  background: linear-gradient(100deg, transparent, rgba(255, 226, 160, 0.22), transparent);
+  animation: shine 4s ease-in-out infinite; pointer-events: none;
+}
+@keyframes shine { 0% { left: -60%; } 18% { left: 130%; } 100% { left: 130%; } }
