@@ -160,7 +160,7 @@ Bigger dice roll more slowly, so speed upgrades matter more on them. Slow, heavy
 
 ### Quality grades [Decided: grades per die, Proposed numbers]
 
-Coins are the exception: their grades are denominations (Tin 0.05, Copper 0.1, Bronze 0.25, Silver 0.5, Nickel 0.75, Gold 1, Platinum 3, Crown 9), described in section 8.
+Coins are the exception: their grades are denominations (Copper 0.1, Silver 0.3, Gold 1, Platinum 3, Crown 9), described in section 8.
 
 Forest chose **quality grades per die** as the way to add more tiers to the climb. Every die type exists in **three grades**:
 
@@ -298,7 +298,7 @@ Forest asked that every helper **visibly does their job at the table**, the way 
 - **Stepping up**: buying a die of the next type puts it in your hand, and your old hand die joins the pile at its grade (a coin joins at its denomination).
 - **[Decided] The hand die has grades and merges with pile dice.** The hand die can be Rough, Polished or Flawless like any die. Merging one pile die of the same type and grade into it raises its grade (the hand counts as one of the pair). When it is Flawless, merging in (merge need − 1) Flawless pile dice of its type turns it into a Rough die of the **next type**, so the hand die can climb the ladder by merging as well as by buying.
 - **[Decided]** The pile opens right at the start: you can **buy more coins before the d4**. Extra coins flip together with the one in your hand, and they merge up through the coin denominations.
-- **[Decided] Coin denominations.** Bought coins are **small change**: a Tin coin's heads pays **0.05** (tails 0), before upgrades. **[Decided by Forest, 2026-12-09]** The small coins run **0.05, 0.10, 0.25, 0.50, 0.75, 1** (Tin, Copper, Bronze, Silver, Nickel, Gold), and 2 of one kind make the next. Gold (1) is the coin you start with. Two merges near the top of the small change (2 Silver into an Nickel, 2 Nickel into a Gold) give back a little less than went in; Forest said that is just how the smaller ones go. Above Gold, 2 Gold make 1 **Platinum** (3) and 2 Platinum make 1 **Crown** (9), as before. The coin in your hand climbs Gold, Platinum, Crown by merging, and 2 Crowns make a d4 (256 Tin coins in all). Names are Claude's; the words are easy to change. **[Decided by Forest, 2026-12-09]** In the coin stage every denomination can be bought straight from the shop (a coin costs a Tin's price times 2 for each step up, so a Crown is 128 Tin), and coins leave the shop once a d4 is in your hand: otherwise a d4 holder could buy so many cheap coins per flip that merging raced ahead.
+- **[Decided] Coin denominations.** Bought coins are **small change**: a Copper coin's heads pays **0.1** (tails 0), before upgrades. 2 **Copper** (0.1) make 1 **Silver** (0.3), 2 Silver make 1 **Gold** (1, the coin you start with), 2 Gold make 1 **Platinum** (3) and 2 Platinum make 1 **Crown** (9). Every merge pays out more than went in (about 1.5 times). The coin in your hand climbs Gold, Platinum, Crown by merging, and 2 Crowns make a d4 (32 Copper in all). **[Decided by Forest, 2026-12-09, after trying finer coins]** Finer denominations (0.05, 0.25, 0.5, 0.75) were built and removed within the hour: Forest wanted the numbers to merge cleanly (0.1, 0.3, 1) and the coin stage to feel like accruing coins for a bit. In the coin stage every denomination can be bought straight from the shop (a coin costs a Copper's price times 3 for each step up) and coins leave the shop once a d4 is in your hand: otherwise a d4 holder could buy so many cheap coins per flip that merging raced ahead. The card Forest picked named a Bronze coin; the ladder uses Copper, Silver, Gold, Platinum, Crown.
 - **[Decided] One size.** All dice, hand and pile, are drawn the same size (Forest: "make side die same size as others").
 - There are no slots and no loadouts. You shape the pile by **buying** and **merging** only (Q36, Q37).
 
@@ -1010,8 +1010,8 @@ Every answer from the planning session on 2026-12-08, in order.
 | 53 | Fail states? | Never lose anything |
 | 54 | Speed controls or time-skips? | Neither |
 | 79 | Token coin | Forest: Tokens come from a separate coin flip with a coin that looks like an arcade token. Built: a brass arcade token flips beside the dice every roll once a d4 is in hand; heads pays the combo's Tokens twice over, tails pays none (same average as before) |
-| 80 | Opening pace | Forest got the d6 in under 10 minutes and said so; d4 and d6 prices raised: d4 about 3 to 8 minutes, d6 about 13 to 20, d8 21 to 34, d10 33 to 50 |
-| 78 | Coin denominations | Forest: coins in 0.05, 0.10, 0.25, 0.5, 0.75, 1, and bigger coins above 1 stay; goals pay nothing in the coin stage; d4 hand price lowered to 30 to keep the opening pace |
+| 80 | Opening pace | Forest got the d6 in under 10 minutes and said so; d4 and d6 prices raised: d4 about 8 to 12 minutes (the coin stage), d6 about 19 to 27, d8 28 to 41, d10 40 to 55 |
+| 78 | Coin denominations | Forest tried 0.05 to 1 in six steps, then went back to 0.1, 0.3, 1 so numbers merge cleanly (Platinum 3 and Crown 9 stay); coins can be bought in every size in the coin stage and leave the shop at the d4; goals pay nothing in the coin stage |
 | 55 | Coin values (after playing M0) | Coin is 0/1; bought coins are small change (Copper 0.1, Silver 0.3, Gold 1) |
 | 56 | Pacing (after playing M0) | Too fast at first, then a much slower curve was "impossible"; went back and re-tuned in between |
 | 57 | Table physics | Dice should really roll and knock into each other, as a toggle |

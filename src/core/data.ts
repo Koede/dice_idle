@@ -27,7 +27,7 @@ function range(from: number, to: number): number[] {
 }
 
 /** The grade a fresh hand coin starts at: Gold, heads pays 1. */
-export const COIN_START_GRADE = 5;
+export const COIN_START_GRADE = 2;
 
 /** The whole ladder, coin to d100. */
 export const DICE: DieDef[] = [
@@ -38,19 +38,16 @@ export const DICE: DieDef[] = [
     tierMult: 1,
     rollTime: 1.0,
     handPrice: 0,
-    basePrice: 1,
+    basePrice: 40,
     priceGrowth: 1.08,
     mergeNeed: 2,
     // Bought coins are small change. Merge them up into higher denominations.
-    // Small change runs 0.05, 0.1, 0.25, 0.5, 0.75 up to Gold (1); your first coin is Gold.
+    // Small change runs Copper 0.1, Silver 0.3 up to Gold (1); your first coin is Gold, and every merge pays out more.
     // Platinum and Crown coins are steps above it,
     // and two Crowns are worth about as much as a d4.
     grades: [
-      { name: 'Tin', mult: 0.05 },
       { name: 'Copper', mult: 0.1 },
-      { name: 'Bronze', mult: 0.25 },
-      { name: 'Silver', mult: 0.5 },
-      { name: 'Nickel', mult: 0.75 },
+      { name: 'Silver', mult: 0.3 },
       { name: 'Gold', mult: 1 },
       { name: 'Platinum', mult: 3 },
       { name: 'Crown', mult: 9 },

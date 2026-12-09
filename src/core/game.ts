@@ -141,7 +141,7 @@ export const topGrade = (tier: number) => gradesFor(tier).length - 1;
 
 export function newState(now = Date.now()): GameState {
   return {
-    version: 4,
+    version: 5,
     pips: 0,
     totalPips: 0,
     runPips: 0,
@@ -589,9 +589,9 @@ export class Game {
     }
   }
 
-  /** What a coin of this denomination costs: a Tin coin's price times 2 for every step up. Coin stage only. */
+  /** What a coin of this denomination costs: a Copper coin's price times 3 for every step up (they are worth about 3 times more). Coin stage only. */
   coinPrice(grade: number): number {
-    return Math.max(1, Math.ceil(this.diePrice(0) * 2 ** grade));
+    return Math.max(1, Math.ceil(this.diePrice(0) * 3 ** grade));
   }
 
   /** Buys a coin of any denomination for the pile while a coin is your hand die. */
@@ -600,7 +600,7 @@ export class Game {
     if (s.handTier !== 0 || grade < 0 || grade > topGrade(0) || !this.spend(this.coinPrice(grade))) return false;
     s.bought[0]++;
     // A Gold coin's worth of coins heats the shop by one step.
-    s.shopHeat += 2 ** grade / 32;
+    s.shopHeat += 3 ** grade / 9;
     s.pile[0][grade]++;
     return true;
   }
