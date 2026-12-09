@@ -234,7 +234,7 @@ Early on, you flip and roll by hand. Helpers take over later. Manual rolling sta
 
 **[Proposed]** details:
 - Clicking the table (or pressing space) rolls your **hand die**, the current top die you hold.
-- A manual roll pays a **+25% bonus**, upgradeable later.
+- A manual roll has **no base bonus** [Decided by Forest 2026-12-09: "remove the initial bonus to doing it manually"]; it was +25%. The Firm grip upgrade still adds +50% per level to rolls you make yourself.
 - Manual rolls have their own short cooldown equal to the die's roll time, so clicking faster than the dice can land does nothing.
 - Late game, manual play triggers a small "hand of fortune" effect, such as a free reroll of the lowest die on the table, so it stays fun without being required.
 
@@ -701,7 +701,7 @@ There is always one goal at the top of the table, with a progress bar and a rewa
 
 - The goals follow the run: earn some Pips, have more dice in the pile, buy more upgrade levels, roll a good combo, hire each helper as they arrive, and get each die type in your hand at Rough, Polished and Flawless. After a Flawless d100, they keep coming (earn, upgrade, combo, pile).
 - Targets set themselves when a goal starts: "earn" is about half a minute of rolling, "pile" is two more dice, "upgrades" is three more levels, "combo" is a little better than your recent average.
-- **Reward [Decided by Forest 2026-12-09: rewards must not be too much money for the time they show up]:** a goal pays **a fifth of the Pips you earned while working on it** (offline earnings left out), at least 5 seconds and at most 2 minutes of what the table makes now. Goals for a new die type also give 5 Tokens per die step, and combo goals give 5 Tokens.
+- **Reward [Decided by Forest 2026-12-09: rewards must not be too much money for the time they show up]:** a goal pays **a twentieth of the Pips you earned while working on it** (offline earnings left out), at least 2 seconds and at most 20 seconds of what the table makes now. Goals for a new die type also give 5 Tokens per die step, and combo goals give 5 Tokens.
 - **Why the reward changed.** The first rule paid about 10 table rolls' worth per goal, whatever the goal took. In the first 10 minutes goals come every few seconds, so goal rewards were more than half of all Pips a new player earned. A goal that finished on the roll that brought a new die also paid out at the new die's rate. Under the new rule goal rewards are about a tenth of the Pips earned in the first hour and about 1% after that, and a reward never outruns the time it took. The early dice prices were lowered to keep the early pace (section 15).
 - Goals and bag trade-backs are the only rewards that pay out; the banners, fanfares and confetti (below) are cheers only and pay nothing.
 - Goals restart with each Recast.
@@ -1029,5 +1029,6 @@ Every answer from the planning session on 2026-12-08, in order.
 | 72 | Shop prices | To close the gap between play styles the shop now follows one shared price, a small die costs its fair share of a big one, and the shop stocks the four newest types [rule Proposed, Forest has not played it yet] |
 | 73 | Mystery dice bags | Forest asked for mystery bags with themed dice, rarities and chasers; built: three bags for Tokens, five rarities, themed dice in sets, chasers, streak promises, stars, set synergy, a reveal with cheers, collection and odds screens; Forest chose collectible dice beside the pile |
 | 74 | Mystery dice and Recast | Forest: mystery dice are part of your dice pool, so a Recast clears them (bag prices and streaks start again too) |
-| 75 | Reward size | Forest: rewards must not be too much money for the time they show up. A goal pays a fifth of what was earned while on it (5 seconds to 2 minutes of income); bag trade-backs return less than the die cost; early prices lowered to keep the pace |
+| 75 | Reward size | Forest: rewards must not be too much money for the time they show up. A goal pays a twentieth of what was earned while on it (2 to 20 seconds of income, a small boost; Forest later asked for less of a step); bag trade-backs return less than the die cost; early prices lowered to keep the pace |
+| 77 | Manual roll | Forest: remove the initial bonus to rolling by hand (was +25%); Firm grip still adds to it |
 | 76 | More mystery dice | Forest asked for more mystery dice types: six more themes (Obsidian, Ember, Frost, Moss, Cheese, Star), 60 dice in twelve sets |

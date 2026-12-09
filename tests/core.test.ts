@@ -542,7 +542,7 @@ describe('mystery bags', () => {
     expect(g.mysteryUnit(wood.def, wood.own)).toBeCloseTo(before.unit * (1 + 11 * 0.03));
   });
 
-  it('a goal pays a fifth of what you earned on it, from a few seconds to two minutes of income', () => {
+  it('a goal pays a small share of what you earned on it, between a floor and a cap of seconds of income', () => {
     const g = atD6(seq(0.5));
     g.state.helpers.roller = 1;
     g.goalInfo();
@@ -553,7 +553,7 @@ describe('mystery bags', () => {
     near(g.goalPips(), Math.max(3, BAL.goalMinSeconds * perSecond));
     // A fifth of what was earned meanwhile.
     g.state.runPips += 300 * perSecond;
-    near(g.goalPips() / perSecond, 60);
+    near(g.goalPips() / perSecond, Math.min(BAL.goalMaxSeconds, Math.max(BAL.goalMinSeconds, BAL.goalShare * 300)));
     // Never more than two minutes' worth, however long it took.
     g.state.runPips += 1e6 * perSecond;
     expect(g.goalPips() / perSecond).toBeLessThanOrEqual(BAL.goalMaxSeconds * 1.06);

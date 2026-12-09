@@ -98,13 +98,13 @@ export const GRADES: GradeDef[] = [
 
 export const BAL = {
   /** A goal pays this share of the Pips earned while you worked on it, between the two limits below (seconds of income). */
-  goalShare: 0.2,
-  goalMinSeconds: 5,
-  goalMaxSeconds: 120,
+  goalShare: 0.05,
+  goalMinSeconds: 2,
+  goalMaxSeconds: 20,
   /** Each extra die of a type bought directly costs this much more. */
   priceGrowth: 1.12,
   /** Rolls you make yourself pay this much more on the hand die (Firm grip adds to it). */
-  manualBonus: 1.25,
+  manualBonus: 1,
   /** Dice of the same grade needed for one die of the next grade. */
   gradeMergeNeed: 2,
   /** Offline earnings stop accumulating after this many hours (Banker and perks add to it). */
