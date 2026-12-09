@@ -38,7 +38,7 @@ export const DICE: DieDef[] = [
     tierMult: 1,
     rollTime: 1.0,
     handPrice: 0,
-    basePrice: 40,
+    basePrice: 15,
     priceGrowth: 1.08,
     mergeNeed: 2,
     // Bought coins are small change. Merge them up into higher denominations.
@@ -53,8 +53,8 @@ export const DICE: DieDef[] = [
       { name: 'Crown', mult: 9 },
     ],
   },
-  { id: 'd4', name: 'd4', faces: [1, 2, 3, 4], tierMult: 6, rollTime: 1.2, handPrice: 1500, basePrice: 3000, priceGrowth: 1.27, mergeNeed: 2 },
-  { id: 'd6', name: 'd6', faces: [1, 2, 3, 4, 5, 6], tierMult: 116, rollTime: 1.5, handPrice: 6e6, basePrice: 4e5, priceGrowth: 1.3, mergeNeed: 2 },
+  { id: 'd4', name: 'd4', faces: [1, 2, 3, 4], tierMult: 6, rollTime: 1.2, handPrice: 1500, basePrice: 1000, priceGrowth: 1.27, mergeNeed: 2 },
+  { id: 'd6', name: 'd6', faces: [1, 2, 3, 4, 5, 6], tierMult: 116, rollTime: 1.5, handPrice: 1e6, basePrice: 7e4, priceGrowth: 1.3, mergeNeed: 2 },
   { id: 'd8', name: 'd8', faces: range(1, 8), tierMult: 2500, rollTime: 1.8, handPrice: 1.5e8, basePrice: 6.7e7, priceGrowth: 1.34, mergeNeed: 3 },
   // The d10 is numbered 0 to 9, like a percentile die.
   { id: 'd10', name: 'd10', faces: range(0, 9), tierMult: 110e3, rollTime: 2.0, handPrice: 9.5e9, basePrice: 1.1e11, priceGrowth: 1.39, mergeNeed: 3 },
