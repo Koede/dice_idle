@@ -58,7 +58,7 @@ export interface GameState {
   lowStreak: number;
   rolls: number;
   lastSeen: number;
-  settings: { numberFormat: NumberFormat; muted: boolean; physics: boolean };
+  settings: { numberFormat: NumberFormat; muted: boolean; physics: boolean; glow: boolean; /** True once the player has used the Glow switch, so the game stops deciding for them. */ glowPicked: boolean };
 }
 
 export interface DieResult {
@@ -129,7 +129,7 @@ export function newState(now = Date.now()): GameState {
     lowStreak: 0,
     rolls: 0,
     lastSeen: now,
-    settings: { numberFormat: 'suffix', muted: false, physics: false },
+    settings: { numberFormat: 'suffix', muted: false, physics: false, glow: true, glowPicked: false },
   };
 }
 

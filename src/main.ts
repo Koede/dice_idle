@@ -16,6 +16,9 @@ setMuted(game.state.settings.muted);
 const stage = $('stage');
 const scene = new TableScene($<HTMLCanvasElement>('scene'), game);
 scene.setPhysics(game.state.settings.physics);
+scene.setFancy(game.state.settings.glow);
+// Handy for poking at the game from the browser console. keepGlow stops the automatic glow switch-off.
+const debug = { game, scene, keepGlow: false };
 const popups = $('popups');
 const modal = $('modal');
 const fmt = (n: number) => formatNumber(n, game.state.settings.numberFormat);
@@ -214,6 +217,7 @@ function replaceState(state: ReturnType<typeof newState>): void {
   game.tableCooldown = 0;
   setMuted(state.settings.muted);
   scene.setPhysics(state.settings.physics);
+  scene.setFancy(state.settings.glow);
   saveGame(game.state);
 }
 
@@ -277,6 +281,12 @@ function handleAction(act: string, arg: string, el?: Element): void {
     case 'physics':
       game.state.settings.physics = !game.state.settings.physics;
       scene.setPhysics(game.state.settings.physics);
+      saveGame(game.state);
+      break;
+    case 'glow':
+      game.state.settings.glowPicked = true;
+      game.state.settings.glow = !game.state.settings.glow;
+      scene.setFancy(game.state.settings.glow);
       saveGame(game.state);
       break;
     case 'stress': scene.setStressDice(Number(arg)); return;
@@ -404,6 +414,24 @@ function setHtml(id: string, html: string): void {
 }
 
 let fps = 60;
+let slowSince = 0;
+/**
+ * The glow is the costliest part of the picture. If the table stays choppy with
+ * it on, switch it off once, unless the player has set the switch themselves.
+ */
+function watchSpeed(now: number): void {
+  const set = game.state.settings;
+  if (!set.glow || set.glowPicked || debug.keepGlow || document.hidden || fps >= 24) {
+    slowSince = 0;
+    return;
+  }
+  if (!slowSince) slowSince = now;
+  if (now - slowSince < 8000) return;
+  set.glow = false;
+  scene.setFancy(false);
+  saveGame(game.state);
+  showBanner('Glow effects off', 'Switched off to keep the table smooth. Settings turns them back on.', 0);
+}
 let lastUi = 0;
 function drawUi(force = false): void {
   const now = performance.now();
@@ -426,6 +454,7 @@ function frame(now: number): void {
   const elapsed = (now - last) / 1000;
   last = now;
   if (elapsed > 0) fps += (1 / elapsed - fps) * 0.05;
+  watchSpeed(now);
   if (elapsed > 5) {
     // The tab was hidden for a while: treat the gap as time away.
     showOffline();
@@ -451,5 +480,4 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) saveGame(game.state);
 });
 
-// Handy for poking at the game from the browser console.
-(window as unknown as { idleDie: unknown }).idleDie = { game, scene };
+(window as unknown as { idleDie: unknown }).idleDie = debug;

@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { DICE } from '../core/data';
 import { BALL_RADIUS, isBall, isPoly, polyShape } from './shapes';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 // Dice meshes. The game logic decides each result first; the mesh is then
 // animated so that the chosen face ends up on top.
 
 const GRADE_LOOK = [
-  { roughness: 0.85, metalness: 0.0, emissive: 0.0 }, // Rough: matte
-  { roughness: 0.35, metalness: 0.15, emissive: 0.0 }, // Polished: glossy
-  { roughness: 0.15, metalness: 0.3, emissive: 0.35 }, // Flawless: glowing
+  { roughness: 0.62, metalness: 0.0, emissive: 0.0, clearcoat: 0 }, // Rough: soft matte, like wood or bone
+  { roughness: 0.3, metalness: 0.05, emissive: 0.0, clearcoat: 0.7 }, // Polished: a glossy lacquer
+  { roughness: 0.12, metalness: 0.15, emissive: 0.22, clearcoat: 1 }, // Flawless: gleaming, with a soft inner glow
 ];
 
 const TIER_COLORS = ['#e2b23c', '#d9774a', '#f3ead8', '#4f93c9', '#9270cc', '#56a872', '#cc4f55', '#2e6e73'];
@@ -20,24 +21,190 @@ const COIN_INK = ['#3d1d08', '#2f3438', '#5b3b06'];
 const COIN_HEADS = ['.1', '.3', '1'];
 const INK = ['#5b3b06', '#4a1c0a', '#3a2a1a', '#ffffff', '#ffffff', '#ffffff', '#ffffff', '#f2c95c'];
 
+/** d6 side order is +x, -x, +y, -y, +z, -z. Opposite faces add up to 7. */
+const D6_FACES = [1, 6, 2, 5, 3, 4];
+const D6_NORMALS = [
+  new THREE.Vector3(1, 0, 0),
+  new THREE.Vector3(-1, 0, 0),
+  new THREE.Vector3(0, 1, 0),
+  new THREE.Vector3(0, -1, 0),
+  new THREE.Vector3(0, 0, 1),
+  new THREE.Vector3(0, 0, -1),
+];
+
+const UP = new THREE.Vector3(0, 1, 0);
+/** Corner directions of the tetrahedron; the corner for the rolled face points up. */
+const TETRA_CORNERS = [
+  new THREE.Vector3(1, 1, 1).normalize(),
+  new THREE.Vector3(-1, -1, 1).normalize(),
+  new THREE.Vector3(-1, 1, -1).normalize(),
+  new THREE.Vector3(1, -1, -1).normalize(),
+];
+
+/**
+ * The three corners of each d4 face (face f lies opposite corner f), listed
+ * anticlockwise seen from outside so the numbers are not mirrored.
+ */
+const D4_FACE_CORNERS: number[][] = [0, 1, 2, 3].map((f) => {
+  const [a, b, c] = [0, 1, 2, 3].filter((i) => i !== f);
+  const n = new THREE.Vector3().subVectors(TETRA_CORNERS[b], TETRA_CORNERS[a]).cross(new THREE.Vector3().subVectors(TETRA_CORNERS[c], TETRA_CORNERS[a]));
+  return n.dot(TETRA_CORNERS[f]) < 0 ? [a, b, c] : [a, c, b];
+});
+
 const textureCache = new Map<string, THREE.CanvasTexture>();
 
-function faceTexture(label: string, bg: string, ink: string): THREE.CanvasTexture {
-  const key = `${label}|${bg}|${ink}`;
+/** Lightens (amount > 0) or darkens (amount < 0) a hex color. */
+function shade(hex: string, amount: number): string {
+  const c = new THREE.Color(hex);
+  if (amount < 0) c.multiplyScalar(1 + amount);
+  else c.lerp(new THREE.Color('#ffffff'), amount);
+  return `#${c.getHexString()}`;
+}
+
+/** Brightness of a hex color, 0 to 1. */
+function luminance(hex: string): number {
+  const c = new THREE.Color(hex);
+  return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+}
+
+/** Where the pips sit on a d6 face (in a 3 by 3 grid). */
+const PIPS: Record<string, [number, number][]> = {
+  '1': [[1, 1]],
+  '2': [[0, 0], [2, 2]],
+  '3': [[0, 0], [1, 1], [2, 2]],
+  '4': [[0, 0], [2, 0], [0, 2], [2, 2]],
+  '5': [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]],
+  '6': [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]],
+};
+
+function faceTexture(label: string, bg: string, ink: string, pips = false): THREE.CanvasTexture {
+  const key = `${label}|${bg}|${ink}|${pips}`;
   const cached = textureCache.get(key);
   if (cached) return cached;
   const c = document.createElement('canvas');
-  c.width = c.height = 128;
+  c.width = c.height = 256;
   const ctx = c.getContext('2d')!;
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillRect(0, 0, 256, 256);
+  // A faint sheen towards the top of each face.
+  const sheen = ctx.createLinearGradient(0, 0, 256, 256);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.12)');
+  sheen.addColorStop(1, 'rgba(0,0,0,0.1)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(0, 0, 256, 256);
+  if (pips) {
+    // Carved pips: a dark dot with a lighter lip below it.
+    for (const [gx, gy] of PIPS[label] ?? []) {
+      const x = 64 + gx * 64;
+      const y = 64 + gy * 64;
+      ctx.fillStyle = 'rgba(255,255,255,0.25)';
+      ctx.beginPath();
+      ctx.arc(x, y + 3, 21, 0, Math.PI * 2);
+      ctx.fill();
+      const dot = ctx.createRadialGradient(x - 5, y - 6, 2, x, y, 20);
+      dot.addColorStop(0, ink);
+      dot.addColorStop(1, shade(ink, -0.25));
+      ctx.fillStyle = dot;
+      ctx.beginPath();
+      ctx.arc(x, y, 20, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    textureCache.set(key, tex);
+    return tex;
+  }
   ctx.fillStyle = ink;
-  ctx.font = 'bold 84px Georgia, serif';
+  ctx.font = 'bold 168px Georgia, serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, 64, 70);
+  ctx.fillText(label, 128, 140);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * All six d6 faces on one sheet (3 across, 2 up), so a d6 is drawn in one go
+ * instead of six. Cell i holds the face for box side i (+x, -x, +y, -y, +z, -z).
+ */
+function d6Texture(bg: string, ink: string): THREE.CanvasTexture {
+  const key = `d6|${bg}|${ink}`;
+  const cached = textureCache.get(key);
+  if (cached) return cached;
+  const c = document.createElement('canvas');
+  c.width = 768;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+  D6_FACES.forEach((f, i) => {
+    const face = faceTexture(String(f), bg, ink, true).image as HTMLCanvasElement;
+    ctx.drawImage(face, (i % 3) * 256, (1 - Math.floor(i / 3)) * 256);
+  });
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/** Where a d4 face sits inside its quarter of the sheet: top corner, bottom left, bottom right. */
+const D4_UV: [number, number][] = [[0.5, 0.902], [0.06, 0.14], [0.94, 0.14]];
+
+/**
+ * All four d4 faces on one sheet (2 by 2). Like a classic d4, each face shows
+ * every corner's value next to that corner, so the corner pointing up reads the
+ * same number on all three faces you can see.
+ */
+function d4Texture(bg: string, ink: string): THREE.CanvasTexture {
+  const key = `d4|${bg}|${ink}`;
+  const cached = textureCache.get(key);
+  if (cached) return cached;
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = S * 2;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, S * 2, S * 2);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 60px Georgia, serif';
+  for (let f = 0; f < 4; f++) {
+    const ox = (f % 2) * S;
+    const oy = (1 - Math.floor(f / 2)) * S;
+    // Canvas points of the three corners (the sheet's v runs upwards).
+    const pts = D4_UV.map(([u, v]) => [ox + u * S, oy + (1 - v) * S]);
+    const cx = (pts[0][0] + pts[1][0] + pts[2][0]) / 3;
+    const cy = (pts[0][1] + pts[1][1] + pts[2][1]) / 3;
+    // A soft light from the top corner and a darker edge, so faces read as cut stone.
+    const sheen = ctx.createLinearGradient(ox, oy, ox + S, oy + S);
+    sheen.addColorStop(0, 'rgba(255,255,255,0.14)');
+    sheen.addColorStop(1, 'rgba(0,0,0,0.12)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(ox, oy, S, S);
+    ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    ctx.lineTo(pts[1][0], pts[1][1]);
+    ctx.lineTo(pts[2][0], pts[2][1]);
+    ctx.closePath();
+    ctx.stroke();
+    D4_FACE_CORNERS[f].forEach((corner, k) => {
+      const dx = pts[k][0] - cx;
+      const dy = pts[k][1] - cy;
+      ctx.save();
+      ctx.translate(cx + dx * 0.5, cy + dy * 0.5);
+      ctx.rotate(Math.atan2(dx, -dy));
+      ctx.fillStyle = ink;
+      ctx.fillText(String(corner + 1), 0, 2);
+      ctx.restore();
+    });
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   textureCache.set(key, tex);
   return tex;
 }
@@ -88,45 +255,71 @@ const decalGeometry = new THREE.PlaneGeometry(1, 1);
 const geometryCache = new Map<number, THREE.BufferGeometry>();
 const materialCache = new Map<string, THREE.Material | THREE.Material[]>();
 
+/** A tetrahedron whose faces each map to a quarter of the d4 sheet. */
+function d4Geometry(): THREE.BufferGeometry {
+  const R = 0.62;
+  const pos: number[] = [];
+  const uv: number[] = [];
+  D4_FACE_CORNERS.forEach((corners, f) => {
+    corners.forEach((corner, k) => {
+      const p = TETRA_CORNERS[corner];
+      pos.push(p.x * R, p.y * R, p.z * R);
+      uv.push((f % 2 + D4_UV[k][0]) / 2, (Math.floor(f / 2) + D4_UV[k][1]) / 2);
+    });
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A rounded cube whose six sides map to the six cells of the d6 sheet. */
+function d6Geometry(): THREE.BufferGeometry {
+  let g: THREE.BufferGeometry = new RoundedBoxGeometry(0.8, 0.8, 0.8, 4, 0.1);
+  if (g.index) g = g.toNonIndexed();
+  const uv = g.getAttribute('uv');
+  for (const grp of g.groups) {
+    const i = grp.materialIndex ?? 0;
+    for (let k = grp.start; k < grp.start + grp.count; k++) {
+      uv.setXY(k, (i % 3 + uv.getX(k)) / 3, (Math.floor(i / 3) + uv.getY(k)) / 2);
+    }
+  }
+  g.clearGroups();
+  return g;
+}
+
 function geometryFor(tier: number): THREE.BufferGeometry {
   let g = geometryCache.get(tier);
   if (g) return g;
   if (tier === 0) g = new THREE.CylinderGeometry(0.5, 0.5, 0.12, 32);
-  else if (tier === 1) g = new THREE.TetrahedronGeometry(0.62);
-  else if (tier === 2) g = new THREE.BoxGeometry(0.8, 0.8, 0.8);
+  else if (tier === 1) g = d4Geometry();
+  else if (tier === 2) g = d6Geometry();
   else if (isPoly(tier)) g = polyShape(tier).geometry;
   else g = new THREE.SphereGeometry(BALL_RADIUS, 32, 20);
   geometryCache.set(tier, g);
   return g;
 }
 
-function standard(tier: number, grade: number, label?: string): THREE.MeshStandardMaterial {
+function standard(tier: number, grade: number, label?: string, sheet?: THREE.Texture): THREE.MeshPhysicalMaterial {
   const coin = tier === 0;
   const look = coin ? GRADE_LOOK[1] : GRADE_LOOK[Math.max(0, grade)];
   const g = grade < 0 ? 2 : grade;
   const color = coin ? COIN_COLORS[g] : TIER_COLORS[tier];
   const ink = coin ? COIN_INK[g] : INK[tier];
-  return new THREE.MeshStandardMaterial({
-    color: label ? '#ffffff' : color,
-    map: label ? faceTexture(label, color, ink) : null,
-    roughness: look.roughness,
-    metalness: tier === 0 ? Math.max(look.metalness, 0.5) : look.metalness,
+  return new THREE.MeshPhysicalMaterial({
+    color: label || sheet ? '#ffffff' : color,
+    map: sheet ?? (label ? faceTexture(label, color, ink) : null),
+    roughness: coin ? 0.32 : look.roughness,
+    metalness: coin ? 0.75 : look.metalness,
+    clearcoat: coin ? 0.4 : look.clearcoat,
+    clearcoatRoughness: 0.18,
     emissive: new THREE.Color(color),
-    emissiveIntensity: look.emissive,
+    // Pale dice already sit near white, so they glow less or the bloom washes them out.
+    emissiveIntensity: look.emissive * (1 - 0.8 * luminance(color)),
     flatShading: tier === 1 || isPoly(tier),
   });
 }
-
-/** d6 material order is +x, -x, +y, -y, +z, -z. Opposite faces add up to 7. */
-const D6_FACES = [1, 6, 2, 5, 3, 4];
-const D6_NORMALS = [
-  new THREE.Vector3(1, 0, 0),
-  new THREE.Vector3(-1, 0, 0),
-  new THREE.Vector3(0, 1, 0),
-  new THREE.Vector3(0, -1, 0),
-  new THREE.Vector3(0, 0, 1),
-  new THREE.Vector3(0, 0, -1),
-];
 
 function materialFor(tier: number, grade: number): THREE.Material | THREE.Material[] {
   const key = `${tier}:${grade}`;
@@ -135,23 +328,16 @@ function materialFor(tier: number, grade: number): THREE.Material | THREE.Materi
   if (tier === 0) {
     // Cylinder groups: side, top cap (heads), bottom cap (tails = 0).
     m = [standard(tier, grade), standard(tier, grade, COIN_HEADS[grade < 0 ? 2 : grade]), standard(tier, grade, '0')];
+  } else if (tier === 1) {
+    m = standard(tier, grade, undefined, d4Texture(TIER_COLORS[tier], INK[tier]));
   } else if (tier === 2) {
-    m = D6_FACES.map((f) => standard(tier, grade, String(f)));
+    m = standard(tier, grade, undefined, d6Texture(TIER_COLORS[tier], INK[tier]));
   } else {
     m = standard(tier, grade);
   }
   materialCache.set(key, m);
   return m;
 }
-
-const UP = new THREE.Vector3(0, 1, 0);
-/** Corner directions of the tetrahedron; the corner for the rolled face points up. */
-const TETRA_CORNERS = [
-  new THREE.Vector3(1, 1, 1).normalize(),
-  new THREE.Vector3(-1, -1, 1).normalize(),
-  new THREE.Vector3(-1, 1, -1).normalize(),
-  new THREE.Vector3(1, -1, -1).normalize(),
-];
 
 /** The rotation that shows `face` on top (the d4 rests on a face with one corner up). */
 function restingRotation(tier: number, face: number): THREE.Quaternion {

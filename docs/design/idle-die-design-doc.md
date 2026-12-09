@@ -257,7 +257,7 @@ Each hire has a name, a portrait or 3D figure, and a few lines of flavor text. H
 
 ### Helpers as characters [Decided, built in M1]
 
-Forest asked for helpers to be **other characters who help you, drawn as 2D sprites of people**. Each hired helper stands around the back of the table as a flat, cozy cut-out figure that sways a little, and the Helpers panel shows their portrait, name, role, a line of flavor and what each level does. The portraits are drawn in code (no image files), each with a role prop.
+Forest asked for helpers to be **other characters who help you, drawn as 2D sprites of people**. Each hired helper stands around the back of the table as a flat, cozy cut-out figure, seen from the waist up with their hands at the table edge, that sways a little, and the Helpers panel shows their portrait, name, role, a line of flavor and what each level does. The portraits are drawn in code (no image files), each with a role prop.
 
 | Helper | Role | Arrives at | Hire | Each level |
 | --- | --- | --- | --- | --- |
@@ -689,6 +689,18 @@ There is always one goal at the top of the table, with a progress bar and a rewa
 - Each theme gets a clear material and color identity, with colorblind-safe palettes and patterns as a backup cue.
 - Warm lamp lighting, soft shadows and a gentle depth of field.
 
+### The look as built [Built after M1 from Forest's ask; details Proposed]
+
+Forest asked for a cozy dice shop, a better table, better helpers, nicer dice and better rendering. All of it is drawn in code, so the game still ships as one file with no images.
+
+- **The shop.** The table stands in a small wood-panelled shop: a plank floor with a red rug, shelves along the back wall with jars of dice, books, display dice and coin stacks, a window onto a night sky, a shop sign, two candles, the flicker of a hearth off to the left and dust drifting in the lamp light.
+- **The table.** A wooden rim with a polished bumper, a brass inlay, and green felt with a stitched border and a pip emblem. It stands at waist height on a pedestal.
+- **Helpers.** Drawn from the waist up with arms reaching to the table edge, their prop held in both hands, soft shading and eye glints. They stand just behind the rim, so the table hides their legs and they read as people gathered around it.
+- **Dice.** The d6 is a rounded cube with carved pips. The d4 is read at the top corner, like a real one: each face shows every corner's value next to that corner. Grades differ in finish: Rough is matte, Polished has a lacquer coat, Flawless gleams and glows a little. Coins are metal.
+- **Rendering.** Glossy things reflect a soft room, bright things (sparkles, flames, gold) bloom, and the corners of the picture darken a little. Settings has a **Glow effects** switch. If the table runs under 24 frames a second for 8 seconds, the game switches the glow off once by itself and says so; it never overrides a choice the player made with the switch.
+
+**Cost.** [Measured in a software renderer, which has no graphics card, so only the ratios mean anything.] With 15 dice the new look takes about 3 times the old frame time with the glow on and about 2 times with it off; table physics adds nothing to drawing. The scene is small in absolute terms: about 20,000 triangles and 140 draw calls with 15 dice, 250 with 41. Every d4 and d6 is drawn in one go (one sheet of faces each), and the shelf props are baked into three meshes. Frame rate on a real device is still to be measured by Forest.
+
 ### Camera [Proposed]
 
 A slightly elevated three-quarter view of the table. The camera pulls back slowly as the pile grows and as the shop expands. The player can orbit a little, but not freely.
@@ -934,3 +946,4 @@ Every answer from the planning session on 2026-12-08, in order.
 | 66 | Helpers | Every helper visibly does their job at the table, like Old Marrow's merging |
 | 67 | Pacing | Forest asked to fix the pacing; built: the pile price counter resets at each new hand die, so new dice come at a steady, roughly doubling rhythm |
 | 68 | Feel | Forest asked for "dopamine" moments; built: goals with rewards, banners, confetti, sparkles and sounds |
+| 69 | Look | Forest asked for a cozy dice shop, a better table, better helpers, nicer dice and better rendering; built as described in section 20, with a Glow effects switch |

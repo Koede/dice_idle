@@ -186,6 +186,7 @@ export function renderRight(game: Game, extras: UiExtras): string {
         <option value="full" ${s.settings.numberFormat === 'full' ? 'selected' : ''}>1,200</option>
       </select></div>
     <div class="row"><span>Table physics</span><button class="small" data-act="physics">${s.settings.physics ? 'On' : 'Off'}</button></div>
+    <div class="row"><span>Glow effects</span><button class="small" data-act="glow">${s.settings.glow ? 'On' : 'Off'}</button></div>
     <div class="row"><span>Sound</span><button class="small" data-act="mute">${s.settings.muted ? 'Off' : 'On'}</button></div>
     <div class="row"><button class="small" data-act="export">Export save</button><button class="small" data-act="import">Import save</button><button class="small" data-act="reset">Reset</button></div>
     <h2>Stress test</h2>
