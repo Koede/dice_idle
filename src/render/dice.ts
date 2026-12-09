@@ -29,6 +29,21 @@ const DIE_LOOK: Record<string, { color: string; ink: string }> = {
   d60: { color: '#33313b', ink: '#f2c95c' },
   d100: { color: '#2e6e73', ink: '#f2c95c' },
 };
+/**
+ * A look that replaces a die type's own colours: the themed dice from mystery bags.
+ * A chaser adds a shifting, oil-on-water shimmer.
+ */
+export interface DieSkin {
+  id: string;
+  color: string;
+  ink: string;
+  roughness: number;
+  metalness: number;
+  glow: number;
+  opacity: number;
+  chase: boolean;
+}
+
 const colorOf = (tier: number) => DIE_LOOK[DICE[tier].id].color;
 const inkOf = (tier: number) => DIE_LOOK[DICE[tier].id].ink;
 /** Every die on the table is drawn at this size, hand die included. */
@@ -299,8 +314,8 @@ function polyLayout(tier: number): PolyLayout {
 }
 
 /** The sheet of numbers for a flat-faced die: one cell per face value, in the die's colour. 6 and 9 get an underline. */
-function polySheet(tier: number): THREE.CanvasTexture {
-  const key = `sheet|${DICE[tier].id}`;
+function polySheet(tier: number, skin?: DieSkin): THREE.CanvasTexture {
+  const key = `sheet|${DICE[tier].id}|${skin?.id ?? ''}`;
   const cached = textureCache.get(key);
   if (cached) return cached;
   const layout = polyLayout(tier);
@@ -310,12 +325,12 @@ function polySheet(tier: number): THREE.CanvasTexture {
   c.width = layout.cols * cell;
   c.height = layout.rows * cell;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = colorOf(tier);
+  ctx.fillStyle = skin?.color ?? colorOf(tier);
   ctx.fillRect(0, 0, c.width, c.height);
   // The number is as big as a face allows; kite faces (d10) carry it nearer their wide end.
   const size = polyShape(tier).faceInradius * (DICE[tier].id === 'd10' ? 1.9 : 1.6) * (cell / layout.span);
   const shift = DICE[tier].id === 'd10' ? size * 0.12 : 0;
-  ctx.fillStyle = inkOf(tier);
+  ctx.fillStyle = skin?.ink ?? inkOf(tier);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   values.forEach((value, k) => {
@@ -445,10 +460,39 @@ function standard(tier: number, grade: number, label?: string, sheet?: THREE.Tex
   });
 }
 
-function materialFor(tier: number, grade: number): THREE.Material | THREE.Material[] {
-  const key = `${tier}:${grade}`;
+/** The material of a themed die: its theme's colours and finish on the die type's usual shape. */
+function skinned(tier: number, skin: DieSkin): THREE.MeshPhysicalMaterial {
+  const sheet = tier === 2 ? d6Texture(skin.color, skin.ink) : polySheet(tier, skin);
+  const glow = skin.glow * (1 - 0.6 * luminance(skin.color));
+  return new THREE.MeshPhysicalMaterial({
+    color: '#ffffff',
+    map: sheet,
+    roughness: skin.roughness,
+    metalness: skin.metalness,
+    clearcoat: skin.roughness < 0.3 ? 0.6 : 0.15,
+    clearcoatRoughness: 0.3,
+    // The glow follows the sheet, so the numbers stay dark and readable.
+    emissive: new THREE.Color(skin.chase ? '#ffffff' : skin.color),
+    emissiveMap: sheet,
+    emissiveIntensity: skin.chase ? Math.max(0.3, glow) : glow,
+    transparent: skin.opacity < 1,
+    opacity: skin.opacity,
+    flatShading: isPoly(tier),
+    iridescence: skin.chase ? 1 : 0,
+    iridescenceIOR: 1.7,
+    iridescenceThicknessRange: [180, 620],
+  });
+}
+
+function materialFor(tier: number, grade: number, skin?: DieSkin): THREE.Material | THREE.Material[] {
+  const key = skin ? `${tier}:skin:${skin.id}:${skin.chase}` : `${tier}:${grade}`;
   let m = materialCache.get(key);
   if (m) return m;
+  if (skin && (tier === 2 || isPoly(tier))) {
+    m = skinned(tier, skin);
+    materialCache.set(key, m);
+    return m;
+  }
   if (tier === 0) {
     // Cylinder groups: side, top cap (heads), bottom cap (tails = 0).
     m = [standard(tier, grade), standard(tier, grade, COIN_HEADS[grade < 0 ? COIN_START_GRADE : grade]), standard(tier, grade, '0')];
@@ -558,12 +602,17 @@ export class DieVisual {
   private decals: THREE.Mesh[] = [];
   private uv: THREE.BufferAttribute | null = null;
 
-  constructor(tier: number, grade: number, home: THREE.Vector3, scale = DIE_SCALE) {
+  /** Set on themed dice from mystery bags. */
+  readonly skin: DieSkin | null;
+  private phase = Math.random();
+
+  constructor(tier: number, grade: number, home: THREE.Vector3, scale = DIE_SCALE, skin?: DieSkin) {
     this.tier = tier;
     this.grade = grade;
     this.scale = scale;
+    this.skin = skin ?? null;
     this.home = home.clone();
-    this.mesh = new THREE.Mesh(isPoly(tier) ? this.ownGeometry() : geometryFor(tier), materialFor(tier, grade));
+    this.mesh = new THREE.Mesh(isPoly(tier) ? this.ownGeometry() : geometryFor(tier), materialFor(tier, grade, skin));
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
     this.mesh.scale.setScalar(scale);
@@ -627,6 +676,14 @@ export class DieVisual {
       if (d.dot(up) > dirs[top].dot(up)) top = i;
     });
     return this.tier === 1 ? top + 1 : D6_FACES[top];
+  }
+
+  /** A chaser's glow drifts through the rainbow. Call every frame. */
+  shimmer(now: number): void {
+    if (!this.skin?.chase) return;
+    const m = this.mesh.material as THREE.MeshPhysicalMaterial;
+    m.emissive.setHSL((now * 0.11 + this.phase) % 1, 0.9, 0.6);
+    m.emissiveIntensity = 0.32 + 0.12 * Math.sin(now * 2.3 + this.phase * 6);
   }
 
   /** Frees what this die alone holds. Call when it leaves the table for good. */

@@ -2,6 +2,7 @@ import { BAL, COIN_START_GRADE, DICE, HELPERS, PERKS, TOKEN_UPGRADES, UPGRADES, 
 import { formatNumber } from '../core/format';
 import { topGrade, type Game } from '../core/game';
 import { portraitUrl } from '../render/portraits';
+import { bagShopHtml } from './bags';
 
 // Side panels are plain HTML. Sections appear only once they are useful,
 // so the player learns by doing (design doc, section 21).
@@ -81,6 +82,9 @@ export function renderLeft(game: Game): string {
       html += lvl >= u.max ? `<div class="hired">${u.name}: max</div>` : buyButton('token', u.id, label, game.tokenCost(u.id), s.tokens, fmt, ' T');
     }
   }
+
+  // ----- Mystery bags -----
+  html += bagShopHtml(game, fmt);
 
   if (!html) html = `<p class="note">Flip the coin to earn Pips. New things will appear here as you go.</p>`;
   return html;

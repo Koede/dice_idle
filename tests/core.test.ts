@@ -5,6 +5,7 @@ import { Game, newState, topGrade } from '../src/core/game';
 import { formatNumber } from '../src/core/format';
 import { dieLabel, goalAt } from '../src/core/goals';
 import { exportSave, importSave, normalize } from '../src/core/save';
+import { BAGS, BAG_RULES, MYSTERY, RARITIES, chaseChance, themePoints } from '../src/core/bags';
 
 /** The combo multiplier for a raw bonus, after the soft cap. */
 const softCap = (raw: number) => 1 + COMBO_CAP * (1 - Math.exp(-raw / COMBO_CAP));
@@ -362,5 +363,184 @@ describe('saves and formatting', () => {
     expect(formatNumber(1500, 'full')).toBe('1,500');
     expect(formatNumber(2.5e36)).toBe('2.50UDc');
     expect(formatNumber(2.5e70)).toBe('2.50e70');
+  });
+});
+
+describe('mystery bags', () => {
+  /** An rng that replays a list of numbers over and over. */
+  const seq = (...xs: number[]) => {
+    let i = 0;
+    return () => xs[i++ % xs.length];
+  };
+  /** Per die out of a bag the game draws: rarity, chaser, theme. */
+  const die = (rarity: number, chase: number, theme: number) => [rarity, chase, theme];
+  const atD6 = (rng: () => number) => {
+    const state = newState();
+    state.handTier = tierOf('d6');
+    state.handGrade = 0;
+    state.tokens = 1e9;
+    return new Game(state, rng);
+  };
+
+  it('every bag has odds that add up to 1, and better bags have better odds', () => {
+    for (const b of BAGS) expect(b.odds.reduce((a, x) => a + x, 0)).toBeCloseTo(1, 10);
+    for (let r = 2; r < 5; r++) {
+      expect(BAGS[1].odds[r]).toBeGreaterThan(BAGS[0].odds[r]);
+      expect(BAGS[2].odds[r]).toBeGreaterThan(BAGS[1].odds[r]);
+    }
+    expect(MYSTERY.length).toBe(30);
+  });
+
+  it('a bag costs Tokens, gives a die, and the next one of its kind is dearer', () => {
+    const g = atD6(seq(...die(0.1, 0.99, 0)));
+    const price = g.bagCost('pouch');
+    expect(price).toBe(300);
+    const got = g.openBag('pouch')!;
+    expect(got).toHaveLength(1);
+    expect(got[0]).toMatchObject({ outcome: 'new', chase: false, stars: 0 });
+    expect(got[0].def.id).toBe('wood-d6');
+    expect(g.state.tokens).toBe(1e9 - price);
+    expect(g.state.mystery['wood-d6']).toEqual({ stars: 0, chase: false });
+    expect(g.bagCost('pouch')).toBe(Math.ceil(300 * 1.15));
+    expect(g.bagCost('bag')).toBe(5000);
+  });
+
+  it('cannot be opened without the Tokens, or before the d6', () => {
+    const g = atD6(seq(0.1));
+    g.state.tokens = 299;
+    expect(g.openBag('pouch')).toBeNull();
+    const early = new Game(newState(), seq(0.1));
+    early.state.tokens = 1e9;
+    expect(early.bagsUnlocked()).toBe(false);
+    expect(early.openBag('pouch')).toBeNull();
+  });
+
+  it('keeps its promise: a Velvet bag holds an Uncommon or better, a satchel a Rare or better', () => {
+    // Every roll would be a Common; the last die is lifted to the promised rarity.
+    const g = atD6(seq(...die(0.01, 0.99, 0), ...die(0.01, 0.99, 0.2), ...die(0.01, 0.99, 0.4)));
+    const velvet = g.openBag('bag')!;
+    expect(velvet.map((r) => r.def.rarity)).toEqual([0, 0, 1]);
+    const h = atD6(seq(0.01, 0.99, 0.5));
+    const satchel = h.openBag('satchel')!;
+    expect(satchel).toHaveLength(5);
+    expect(Math.max(...satchel.map((r) => r.def.rarity))).toBe(2);
+  });
+
+  it('after 12 dice in a row below Rare the next die is Rare or better', () => {
+    const g = atD6(seq(0.01, 0.99, 0.5));
+    for (let i = 0; i < BAG_RULES.rarePity; i++) expect(g.openBag('pouch')![0].def.rarity).toBe(0);
+    expect(g.state.bags.sinceRare).toBe(BAG_RULES.rarePity);
+    expect(g.openBag('pouch')![0].def.rarity).toBe(2);
+    expect(g.state.bags.sinceRare).toBe(0);
+  });
+
+  it('duplicates add stars up to five, then come back as Tokens', () => {
+    const g = atD6(seq(0.01, 0.99, 0));
+    expect(g.openBag('pouch')![0].outcome).toBe('new');
+    g.state.bags.sinceRare = 0;
+    for (let i = 1; i <= BAG_RULES.maxStars; i++) {
+      g.state.bags.sinceRare = 0;
+      const r = g.openBag('pouch')![0];
+      expect(r.outcome).toBe('star');
+      expect(r.stars).toBe(i);
+    }
+    g.state.bags.sinceRare = 0;
+    const before = g.state.tokens;
+    const price = g.bagCost('pouch');
+    const r = g.openBag('pouch')![0];
+    expect(r.outcome).toBe('tokens');
+    expect(r.tokens).toBe(Math.round(price * RARITIES[0].refund));
+    expect(g.state.tokens).toBe(before - price + r.tokens);
+  });
+
+  it('a chaser turns the die you own into a chaser, and the chance grows until one drops', () => {
+    const g = atD6(seq(...die(0.01, 0.99, 0), ...die(0.01, 0, 0)));
+    g.openBag('pouch');
+    expect(chaseChance(BAGS[0], g.state.bags.sinceChase)).toBeCloseTo(0.011);
+    const r = g.openBag('pouch')![0];
+    expect(r).toMatchObject({ chase: true, outcome: 'chase' });
+    expect(g.state.mystery['wood-d6'].chase).toBe(true);
+    expect(g.state.bags.sinceChase).toBe(0);
+  });
+
+  it('a theme grows stronger with more of its dice, with steps at 2, 4 and 5', () => {
+    const owned: Record<string, { stars: number; chase: boolean }> = {};
+    const ids = MYSTERY.filter((m) => m.theme === 'wood').map((m) => m.id);
+    const points = ids.map((id) => {
+      owned[id] = { stars: 0, chase: false };
+      return themePoints(owned, 'wood');
+    });
+    expect(points).toEqual([1, 3, 4, 7, 11]);
+    owned[ids[0]].chase = true;
+    expect(themePoints(owned, 'wood')).toBe(12);
+    expect(themePoints(owned, 'bone')).toBe(0);
+    // Wood: all dice pay 1% more per point.
+    const g = atD6(seq(0.5));
+    const plain = g.globalMult();
+    g.state.mystery = owned;
+    g.refreshSynergy();
+    expect(g.globalMult()).toBeCloseTo(plain * 1.12);
+  });
+
+  it('each theme feeds its own bonus', () => {
+    const g = atD6(seq(0.5));
+    const base = { lucky: g.pLucky(), low: g.pLow(), bias: g.pBias(), price: g.diePrice(2) };
+    for (const m of MYSTERY) g.state.mystery[m.id] = { stars: 0, chase: false };
+    g.refreshSynergy();
+    expect(g.pLucky()).toBeCloseTo(base.lucky + 11 * 0.0025);
+    expect(g.pLow()).toBeCloseTo(base.low + 11 * 0.0075);
+    expect(g.pBias()).toBeCloseTo(base.bias + 11 * 0.005);
+    expect(g.diePrice(2)).toBe(Math.ceil(base.price * (1 - 11 * 0.005)));
+    expect(g.themeBonus('candy')).toBeCloseTo(0.22);
+  });
+
+  it('a mystery die pays a share of what the hand die pays, more with stars and as a chaser', () => {
+    const g = atD6(seq(0.5));
+    g.state.mystery['bone-d12'] = { stars: 0, chase: false };
+    g.refreshSynergy();
+    // Bone adds a little luck to both, so compare like with like.
+    const share = () => g.expectedMystery() / g.expectedHand();
+    expect(share()).toBeCloseTo(RARITIES[2].share, 6);
+    g.state.mystery['bone-d12'] = { stars: 5, chase: true };
+    g.refreshSynergy();
+    expect(share()).toBeCloseTo(RARITIES[2].share * 2 * 2, 6);
+    // It follows the hand die up the ladder.
+    g.state.handGrade = 2;
+    expect(share()).toBeCloseTo(RARITIES[2].share * 4, 6);
+  });
+
+  it('mystery dice roll with the table but stay out of combos', () => {
+    const state = newState();
+    state.handTier = tierOf('d6');
+    state.handGrade = 0;
+    for (const m of MYSTERY) state.mystery[m.id] = { stars: 0, chase: false };
+    // Every die lands on its top face: thirty matching faces would be a huge combo if they counted.
+    const g = new Game(state, () => 0.999);
+    const e = g.rollTable(true)!;
+    expect(e.mystery).toHaveLength(30);
+    expect(e.mystery.map((m) => m.id)).toEqual(g.ownedMystery().map((m) => m.def.id));
+    // The combo is the one the hand die makes alone.
+    expect(e.combo.parts).toEqual(scoreCombos([{ tier: e.hand.tier, face: e.hand.face }], g.comboBoost()).parts);
+    const paid = e.hand.payout + e.mystery.reduce((a, m) => a + m.payout, 0);
+    expect(e.total).toBeCloseTo(paid * e.combo.mult);
+  });
+
+  it('the collection and bag prices survive a Recast and a save', () => {
+    const g = atD6(seq(0.01, 0.99, 0));
+    g.openBag('pouch');
+    g.openBag('pouch');
+    g.state.handTier = BAL.recastTier;
+    g.state.runPips = 1e12;
+    expect(g.recast()).toBeGreaterThan(0);
+    expect(g.state.handTier).toBe(0);
+    expect(g.state.mystery['wood-d6']).toEqual({ stars: 1, chase: false });
+    expect(g.state.bags.bought.pouch).toBe(2);
+    expect(g.bagsUnlocked()).toBe(true);
+    const back = importSave(exportSave(g.state))!;
+    expect(back.mystery).toEqual(g.state.mystery);
+    expect(back.bags).toEqual(g.state.bags);
+    // Junk in a save is dropped.
+    const odd = normalize({ ...g.state, mystery: { 'wood-d6': { stars: 99, chase: 1 }, nonsense: { stars: 1 } } });
+    expect(odd.mystery).toEqual({ 'wood-d6': { stars: 5, chase: false } });
   });
 });

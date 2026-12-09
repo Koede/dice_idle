@@ -58,12 +58,12 @@ export const DICE: DieDef[] = [
   // The d10 is numbered 0 to 9, like a percentile die.
   { id: 'd10', name: 'd10', faces: range(0, 9), tierMult: 110e3, rollTime: 2.0, handPrice: 1.7e10, basePrice: 1.9e11, priceGrowth: 1.39, mergeNeed: 3 },
   { id: 'd12', name: 'd12', faces: range(1, 12), tierMult: 3.1e6, rollTime: 2.2, handPrice: 3.5e13, basePrice: 2.5e14, priceGrowth: 1.43, mergeNeed: 3 },
-  { id: 'd16', name: 'd16', faces: range(1, 16), tierMult: 95e6, rollTime: 2.5, handPrice: 5.8e16, basePrice: 3.4e16, priceGrowth: 1.45, mergeNeed: 3 },
-  { id: 'd20', name: 'd20', faces: range(1, 20), tierMult: 3.1e9, rollTime: 2.8, handPrice: 8.9e18, basePrice: 7.5e18, priceGrowth: 1.38, mergeNeed: 4 },
-  { id: 'd24', name: 'd24', faces: range(1, 24), tierMult: 140e9, rollTime: 2.9, handPrice: 4.9e21, basePrice: 1.3e21, priceGrowth: 1.38, mergeNeed: 4 },
-  { id: 'd30', name: 'd30', faces: range(1, 30), tierMult: 6.1e12, rollTime: 3.1, handPrice: 8.5e23, basePrice: 3.2e23, priceGrowth: 1.38, mergeNeed: 4 },
-  { id: 'd60', name: 'd60', faces: range(1, 60), tierMult: 170e12, rollTime: 3.3, handPrice: 2.1e26, basePrice: 4.5e25, priceGrowth: 1.31, mergeNeed: 5 },
-  { id: 'd100', name: 'd100', faces: range(1, 100), tierMult: 7e15, rollTime: 3.5, handPrice: 4.9e28, basePrice: 5e28, priceGrowth: 1.31, mergeNeed: 5 },
+  { id: 'd16', name: 'd16', faces: range(1, 16), tierMult: 95e6, rollTime: 2.5, handPrice: 5.8e16, basePrice: 7e16, priceGrowth: 1.45, mergeNeed: 3 },
+  { id: 'd20', name: 'd20', faces: range(1, 20), tierMult: 3.1e9, rollTime: 2.8, handPrice: 1.8e19, basePrice: 1.1e19, priceGrowth: 1.38, mergeNeed: 4 },
+  { id: 'd24', name: 'd24', faces: range(1, 24), tierMult: 140e9, rollTime: 2.9, handPrice: 7.2e21, basePrice: 1.3e21, priceGrowth: 1.38, mergeNeed: 4 },
+  { id: 'd30', name: 'd30', faces: range(1, 30), tierMult: 6.1e12, rollTime: 3.1, handPrice: 8.5e23, basePrice: 6.3e23, priceGrowth: 1.38, mergeNeed: 4 },
+  { id: 'd60', name: 'd60', faces: range(1, 60), tierMult: 170e12, rollTime: 3.3, handPrice: 4.1e26, basePrice: 8.1e25, priceGrowth: 1.31, mergeNeed: 5 },
+  { id: 'd100', name: 'd100', faces: range(1, 100), tierMult: 7e15, rollTime: 3.5, handPrice: 8.8e28, basePrice: 5e28, priceGrowth: 1.31, mergeNeed: 5 },
 ];
 
 /**
