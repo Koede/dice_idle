@@ -50,12 +50,13 @@ export function normalize(raw: unknown): GameState {
   if (old) s.handTier = Math.max(0, tierOf(OLD_LADDER[Math.min(int(r.handTier), OLD_LADDER.length - 1)]));
   s.handGrade = Math.min(int(r.handGrade, startGrade(s.handTier)), gradesFor(s.handTier).length - 1);
   s.pile = DICE.map((_, t) => gradesFor(t).map((_, g) => int(r.pile?.[from(t)]?.[g])));
-  // Version 4 added more small coins (Tin, Bronze, Nickel): old coin grades move to their new places.
-  if (!r.version || r.version < 4) {
-    const grade = [1, 2, 5, 6, 7]; // Copper, Silver, Gold, Platinum, Crown
-    if (s.handTier === 0) s.handGrade = grade[Math.min(int(r.handGrade, 2), 4)];
+  // Version 4 had eight coin denominations (Tin, Copper, Bronze, Silver, Nickel, Gold, Platinum, Crown); version 5 is
+  // back to five, so those saves fold into Copper, Silver, Gold, Platinum, Crown.
+  if (r.version === 4) {
+    const grade = [0, 0, 1, 1, 1, 2, 3, 4];
+    if (s.handTier === 0) s.handGrade = grade[Math.min(int(r.handGrade, 5), 7)];
     s.pile[0] = gradesFor(0).map(() => 0);
-    (Array.isArray(r.pile?.[0]) ? r.pile[0] : []).forEach((n: unknown, g: number) => { if (g < 5) s.pile[0][grade[g]] = int(n); });
+    (Array.isArray(r.pile?.[0]) ? r.pile[0] : []).forEach((n: unknown, g: number) => { if (g < 8) s.pile[0][grade[g]] += int(n); });
   }
   s.bought = DICE.map((_, t) => int(r.bought?.[from(t)]));
   // Older saves priced each type on its own; their shop starts fresh at the hand die's base price.

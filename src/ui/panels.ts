@@ -221,11 +221,11 @@ export function hintText(game: Game): string {
   if (s.handTier === 0) {
     if (s.rolls < 3) return 'Click the table to flip your coin. Heads pays 1, tails pays 0.';
     if (s.pips >= game.diePrice(1)) return 'You can afford a d4. Look in the shop.';
-    if (game.pileCount() === 0 && s.pips >= game.diePrice(0)) return 'You can buy tin coins. They all flip together.';
+    if (game.pileCount() === 0 && s.pips >= game.diePrice(0)) return 'You can buy copper coins. They all flip together.';
     if (game.canMergeHand()) return 'A pile coin can merge into your own coin. Look under Merging.';
     if (game.canMergeGrade(0, 0)) {
       return s.handGrade <= COIN_START_GRADE
-        ? '2 coins of one kind make the next: Tin, Copper, Bronze, Silver, Nickel, Gold. A Gold coin turns your own coin into Platinum.'
+        ? '2 Copper make a Silver, 2 Silver make a Gold. A Gold coin turns your own coin into Platinum.'
         : 'Keep merging: a Platinum coin turns yours into a Crown, and a Crown coin turns it into a d4.';
     }
     return '';
