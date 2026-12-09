@@ -65,6 +65,8 @@ export function normalize(raw: unknown): GameState {
   if (!['suffix', 'sci', 'full'].includes(s.settings.numberFormat)) s.settings.numberFormat = 'suffix';
   s.settings.muted = s.settings.muted === true;
   s.settings.physics = s.settings.physics === true;
+  s.settings.glow = s.settings.glow !== false;
+  s.settings.glowPicked = s.settings.glowPicked === true;
   return s;
 }
 

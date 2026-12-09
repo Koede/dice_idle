@@ -5,6 +5,18 @@ import { formatNumber } from '../core/format';
 import { DieVisual, StressDie } from './dice';
 import { portrait } from './portraits';
 import { TablePhysics, type Throw } from './physics';
+import { buildRoom, type Room } from './room';
+import { PostFx } from './post';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+
+/** Helpers are drawn this big, standing on the shop floor with the table at their waist. */
+// Helpers are drawn from the waist up and stand just behind the rim, so the table hides their legs.
+const HELPER_W = 2.32;
+const HELPER_H = 2.9;
+const HELPER_Y = -0.2 + HELPER_H / 2;
+const helperPlane = new THREE.PlaneGeometry(HELPER_W, HELPER_H);
+/** Where the camera sits and looks. */
+const CAM = { y: 7.9, z: 9.6, look: new THREE.Vector3(0, 0.2, -0.3) };
 
 /** Old Marrow pulls merging dice over, fuses them, and sends the result back. */
 interface SmithAnim {
@@ -84,7 +96,8 @@ export class TableScene {
   /** A warm ring on the felt under the die in your hand. */
   private handRing: THREE.Mesh;
   /** Hired helpers standing around the table. */
-  private helperSprites = new Map<string, { sprite: THREE.Sprite; base: THREE.Vector3; hop: number; lean: number }>();
+  /** Helpers are upright cut-outs that turn to face the camera (so they stand behind the table, not through it). */
+  private helperSprites = new Map<string, { sprite: THREE.Mesh; base: THREE.Vector3; hop: number; lean: number }>();
   private helperSignature = '';
   private stress: StressDie[] = [];
   private signature = '';
@@ -98,6 +111,8 @@ export class TableScene {
   private smithPending = false;
   private smithAnims: SmithAnim[] = [];
   private smithLight = new THREE.PointLight('#ffb070', 0, 7, 1.5);
+  private room: Room;
+  private post: PostFx;
   /** Called when a helper has something to say: Wren's reroll, Marlo's share, Tobble's Tokens. */
   onHelperNote: (position: THREE.Vector3, text: string, kind: 'charm' | 'bank' | 'tokens') => void = () => {};
   private fx: Fx[] = [];
@@ -111,38 +126,27 @@ export class TableScene {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.scene.background = new THREE.Color('#2a1b14');
-    this.scene.fog = new THREE.Fog('#2a1b14', 14, 30);
+    this.scene.background = new THREE.Color('#1e130d');
+    this.scene.fog = new THREE.Fog('#1e130d', 24, 48);
+    // Soft reflections for glossy dice and brass.
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.28;
 
-    this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
-    this.camera.position.set(0, 8.6, 10);
-    this.camera.lookAt(0, 0.2, 0.4);
+    this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
 
-    this.scene.add(new THREE.HemisphereLight('#ffe9c9', '#3a2418', 0.9));
-    const lamp = new THREE.SpotLight('#ffd9a0', 160, 30, Math.PI / 4, 0.6, 1.6);
-    lamp.position.set(-2.5, 9, 3);
+    this.scene.add(new THREE.HemisphereLight('#ffe9c9', '#3a2418', 0.55));
+    const lamp = new THREE.SpotLight('#ffd9a0', 115, 32, Math.PI / 4, 0.9, 1.6);
+    lamp.position.set(-2, 10, 2.5);
     lamp.castShadow = true;
-    lamp.shadow.mapSize.set(1024, 1024);
-    lamp.shadow.radius = 6;
+    lamp.shadow.mapSize.set(2048, 2048);
+    lamp.shadow.radius = 5;
+    lamp.shadow.bias = -0.0004;
     this.scene.add(lamp, lamp.target);
-    const fill = new THREE.PointLight('#ff9a5a', 12, 20);
-    fill.position.set(5, 3, -4);
+    const fill = new THREE.PointLight('#ff9a5a', 10, 22);
+    fill.position.set(6, 3, -3);
     this.scene.add(fill);
-
-    const table = new THREE.Mesh(
-      new THREE.CylinderGeometry(7, 7, 0.5, 64),
-      new THREE.MeshStandardMaterial({ color: '#7a4a2a', roughness: 0.8 }),
-    );
-    table.position.y = -0.25;
-    table.receiveShadow = true;
-    this.scene.add(table);
-    const felt = new THREE.Mesh(
-      new THREE.CylinderGeometry(6.3, 6.3, 0.02, 64),
-      new THREE.MeshStandardMaterial({ color: '#35604a', roughness: 1 }),
-    );
-    felt.position.y = 0.005;
-    felt.receiveShadow = true;
-    this.scene.add(felt);
+    this.room = buildRoom(this.scene);
     this.handRing = new THREE.Mesh(
       new THREE.RingGeometry(0.55, 0.72, 48),
       new THREE.MeshStandardMaterial({ color: '#ffd27a', emissive: new THREE.Color('#ffb84a'), emissiveIntensity: 0.6, transparent: true, opacity: 0.75 }),
@@ -152,6 +156,7 @@ export class TableScene {
     this.handRing.position.y = 0.02;
     this.scene.add(this.handRing);
 
+    this.post = new PostFx(this.renderer, this.scene, this.camera);
     this.resize();
     window.addEventListener('resize', () => this.resize());
   }
@@ -160,12 +165,13 @@ export class TableScene {
     const w = this.canvas.clientWidth || 1;
     const h = this.canvas.clientHeight || 1;
     this.renderer.setSize(w, h, false);
+    this.post?.setSize(w, h);
     this.camera.aspect = w / h;
     // Pull back on narrow screens so the whole table stays in view.
     const pull = Math.max(1, 1.5 / this.camera.aspect);
-    this.camBase.set(0, 8.6 * pull, 10 * pull);
+    this.camBase.set(0, CAM.y * pull, CAM.z * pull);
     this.camera.position.copy(this.camBase);
-    this.camera.lookAt(0, 0.2, 0.4);
+    this.camera.lookAt(CAM.look);
     this.camera.updateProjectionMatrix();
   }
 
@@ -500,13 +506,13 @@ export class TableScene {
   private helperHand(id: string): THREE.Vector3 {
     const h = this.helperSprites.get(id)!;
     const p = new THREE.Vector3(h.base.x, 0, h.base.z).multiplyScalar(6.75 / 7.3);
-    p.y = h.sprite.position.y - 0.35;
+    p.y = h.sprite.position.y - HELPER_H * 0.32;
     return p;
   }
 
   /** Just above a helper's head, for what they say. */
   private helperHead(id: string): THREE.Vector3 {
-    return this.helperSprites.get(id)!.sprite.position.clone().setY(this.helperSprites.get(id)!.base.y + 1.25);
+    return this.helperSprites.get(id)!.sprite.position.clone().setY(this.helperSprites.get(id)!.base.y + HELPER_H / 2 + 0.2);
   }
 
   private addFx(fx: Fx): void {
@@ -712,11 +718,12 @@ export class TableScene {
       if (!this.game.state.helpers[h.id]) return;
       const tex = new THREE.CanvasTexture(portrait(h));
       tex.colorSpace = THREE.SRGBColorSpace;
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, fog: false }));
+      const sprite = new THREE.Mesh(helperPlane, new THREE.MeshBasicMaterial({ map: tex, fog: false, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide }));
+      sprite.rotation.order = 'YXZ';
       const a = (-160 + i * 35) * (Math.PI / 180);
-      const base = new THREE.Vector3(Math.cos(a) * 7.3, 1.15, Math.sin(a) * 7.3);
+      const base = new THREE.Vector3(Math.cos(a) * 7.45, HELPER_Y, Math.sin(a) * 7.45);
       sprite.position.copy(base);
-      sprite.scale.set(1.9, 2.375, 1);
+      sprite.rotation.y = Math.atan2(this.camBase.x - base.x, this.camBase.z - base.z);
       this.scene.add(sprite);
       this.helperSprites.set(h.id, { sprite, base, hop: -10, lean: -10 });
     });
@@ -754,7 +761,7 @@ export class TableScene {
       h.sprite.position.y = h.base.y + Math.sin(now * 1.6 + k++ * 1.3) * 0.04 + hop;
       const tl = now - h.lean;
       const lean = tl >= 0 && tl < 0.5 ? Math.sin((tl / 0.5) * Math.PI) * 0.16 : 0;
-      h.sprite.material.rotation = h.base.x < -0.5 ? -lean : h.base.x > 0.5 ? lean : 0;
+      h.sprite.rotation.z = h.base.x < -0.5 ? -lean : h.base.x > 0.5 ? lean : 0;
     }
     for (const d of this.pile) d.update(now);
     this.updateSmith(now);
@@ -767,6 +774,12 @@ export class TableScene {
     } else {
       this.camera.position.copy(this.camBase);
     }
-    this.renderer.render(this.scene, this.camera);
+    this.room.update(now);
+    this.post.render();
+  }
+
+  /** Glow and vignette on or off (for slower devices). */
+  setFancy(on: boolean): void {
+    this.post.enabled = on;
   }
 }

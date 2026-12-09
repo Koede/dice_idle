@@ -5,6 +5,14 @@ import type { HelperDef } from '../core/data';
 
 const cache = new Map<string, HTMLCanvasElement>();
 
+/** Lightens (amount > 0) or darkens (amount < 0) a #rrggbb colour. */
+function shade(hex: string, amount: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c: number) => Math.round(amount >= 0 ? c + (255 - c) * amount : c * (1 + amount));
+  const r = mix((n >> 16) & 255), g = mix((n >> 8) & 255), b = mix(n & 255);
+  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
+}
+
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -18,7 +26,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 function prop(ctx: CanvasRenderingContext2D, def: HelperDef): void {
   const { accent } = def.look;
   ctx.save();
-  ctx.translate(178, 236);
+  ctx.translate(128, 262);
   ctx.lineWidth = 5;
   ctx.strokeStyle = '#2a1a12';
   switch (def.look.prop) {
@@ -162,41 +170,83 @@ function hat(ctx: CanvasRenderingContext2D, def: HelperDef): void {
   }
 }
 
-/** A 256 x 320 portrait of a helper, with a clear background. */
+/** A 256 x 320 (drawn at 2x) portrait of a helper, with a clear background. */
 export function portrait(def: HelperDef): HTMLCanvasElement {
   const cached = cache.get(def.id);
   if (cached) return cached;
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 320;
+  // Drawn at double size so the figures stay crisp at the table.
+  c.width = 512;
+  c.height = 640;
   const ctx = c.getContext('2d')!;
+  ctx.scale(2, 2);
   const { skin, outfit, accent } = def.look;
   ctx.lineJoin = 'round';
   ctx.strokeStyle = '#2a1a12';
   ctx.lineWidth = 5;
 
-  // Body: a rounded robe with a scarf or apron.
-  ctx.fillStyle = outfit;
+  // Body: shoulders and chest, seen from the waist up behind the table.
+  ctx.save();
+  ctx.shadowColor = 'rgba(20, 10, 5, 0.35)';
+  ctx.shadowBlur = 10;
+  const robe = ctx.createLinearGradient(0, 180, 0, 320);
+  robe.addColorStop(0, shade(outfit, 0.18));
+  robe.addColorStop(1, shade(outfit, -0.28));
+  ctx.fillStyle = robe;
   ctx.beginPath();
-  ctx.moveTo(70, 316);
-  ctx.quadraticCurveTo(62, 200, 128, 180);
-  ctx.quadraticCurveTo(194, 200, 186, 316);
+  ctx.moveTo(34, 320);
+  ctx.bezierCurveTo(30, 230, 60, 190, 128, 184);
+  ctx.bezierCurveTo(196, 190, 226, 230, 222, 320);
   ctx.closePath();
   ctx.fill();
+  ctx.restore();
   ctx.stroke();
+  // A scarf, apron or vest in the accent colour.
   ctx.fillStyle = accent;
-  roundRect(ctx, 102, 200, 52, 108, 14);
-  ctx.globalAlpha = def.id === 'smith' ? 1 : 0.85;
+  ctx.globalAlpha = def.id === 'smith' ? 1 : 0.9;
+  ctx.beginPath();
+  ctx.moveTo(98, 190);
+  ctx.lineTo(158, 190);
+  ctx.lineTo(150, 320);
+  ctx.lineTo(106, 320);
+  ctx.closePath();
   ctx.fill();
   ctx.globalAlpha = 1;
   ctx.stroke();
+  // Arms reaching forward to the table edge.
+  ctx.lineCap = 'round';
+  for (const [sx, sy, hx, hy] of [[62, 214, 86, 288], [194, 214, 170, 288]]) {
+    ctx.strokeStyle = '#2a1a12';
+    ctx.lineWidth = 40;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.quadraticCurveTo(sx - (hx - sx) * 0.3, (sy + hy) / 2 + 10, hx, hy);
+    ctx.stroke();
+    ctx.strokeStyle = shade(outfit, -0.1);
+    ctx.lineWidth = 31;
+    ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
+  ctx.strokeStyle = '#2a1a12';
+  ctx.lineWidth = 5;
 
   // Head.
-  ctx.fillStyle = skin;
+  const face = ctx.createRadialGradient(108, 104, 8, 128, 128, 64);
+  face.addColorStop(0, shade(skin, 0.14));
+  face.addColorStop(1, shade(skin, -0.16));
+  ctx.fillStyle = face;
   ctx.beginPath();
   ctx.arc(128, 128, 56, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  // Ears.
+  ctx.fillStyle = shade(skin, -0.08);
+  for (const x of [72, 184]) {
+    ctx.beginPath();
+    ctx.ellipse(x, 134, 9, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
   if (def.id === 'smith') {
     ctx.fillStyle = def.look.hat;
     ctx.beginPath();
@@ -214,8 +264,13 @@ export function portrait(def: HelperDef): HTMLCanvasElement {
   ctx.fill();
   ctx.fillStyle = '#2a1a12';
   ctx.beginPath();
-  ctx.arc(108, 124, 6, 0, Math.PI * 2);
-  ctx.arc(148, 124, 6, 0, Math.PI * 2);
+  ctx.arc(108, 124, 7, 0, Math.PI * 2);
+  ctx.arc(148, 124, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(110.5, 121.5, 2.4, 0, Math.PI * 2);
+  ctx.arc(150.5, 121.5, 2.4, 0, Math.PI * 2);
   ctx.fill();
   if (def.id !== 'smith') {
     ctx.lineWidth = 4;
@@ -234,14 +289,16 @@ export function portrait(def: HelperDef): HTMLCanvasElement {
     ctx.stroke();
   }
   hat(ctx, def);
-  // Hands holding the prop.
+  // The prop, held in both hands at the table edge.
+  prop(ctx, def);
   ctx.fillStyle = skin;
   ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.arc(160, 252, 14, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  prop(ctx, def);
+  for (const x of [86, 170]) {
+    ctx.beginPath();
+    ctx.arc(x, 288, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
   cache.set(def.id, c);
   return c;
 }
