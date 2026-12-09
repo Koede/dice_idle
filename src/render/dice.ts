@@ -48,7 +48,7 @@ const colorOf = (tier: number) => DIE_LOOK[DICE[tier].id].color;
 const inkOf = (tier: number) => DIE_LOOK[DICE[tier].id].ink;
 /** Every die on the table is drawn at this size, hand die included. */
 export const DIE_SCALE = 0.8;
-/** Coin denominations: Tin, Copper, Bronze, Silver, Electrum, Gold, Platinum, Crown. Grade -1 is Gold. */
+/** Coin denominations: Tin, Copper, Bronze, Silver, Nickel, Gold, Platinum, Crown. Grade -1 is Gold. */
 const COIN_COLORS = ['#a9a9a0', '#b8733a', '#8f5a2c', '#cfd4d8', '#d9d3a0', '#e2b23c', '#e9f1f7', '#7a4fc0'];
 const COIN_INK = ['#2d2d28', '#3d1d08', '#f3dcc2', '#2f3438', '#4a4420', '#5b3b06', '#33485a', '#ffe08a'];
 const COIN_HEADS = ['.05', '.1', '.25', '.5', '.75', '1', '3', '9'];

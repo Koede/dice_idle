@@ -50,7 +50,7 @@ export const DICE: DieDef[] = [
       { name: 'Copper', mult: 0.1 },
       { name: 'Bronze', mult: 0.25 },
       { name: 'Silver', mult: 0.5 },
-      { name: 'Electrum', mult: 0.75 },
+      { name: 'Nickel', mult: 0.75 },
       { name: 'Gold', mult: 1 },
       { name: 'Platinum', mult: 3 },
       { name: 'Crown', mult: 9 },
