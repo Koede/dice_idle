@@ -71,9 +71,9 @@ describe('buying', () => {
 
   it('raises the price with each purchase and refuses when too poor', () => {
     const g = new Game(newState(), high);
-    g.state.pips = 500;
-    const first = g.coinPrice(COIN_START_GRADE); // a Gold coin is worth 10 Copper, priced at 9 times a Copper (40 Pips)
-    expect(first).toBe(360);
+    g.state.pips = 150;
+    const first = g.coinPrice(COIN_START_GRADE); // a Gold coin is worth 10 Copper, priced at 9 times a Copper (15 Pips)
+    expect(first).toBe(135);
     expect(g.buyCoin(COIN_START_GRADE)).toBe(true);
     expect(g.coinPrice(COIN_START_GRADE)).toBeGreaterThan(first);
     expect(g.buyCoin(COIN_START_GRADE)).toBe(false);
