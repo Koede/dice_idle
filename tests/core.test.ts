@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BAL, BILLS, THEMED_COINS, COIN_START_GRADE, DICE, GRADES, HELPERS, shareOf, tierOf } from '../src/core/data';
+import { BAL, BILLS, COIN_START_GRADE, DICE, GRADES, HELPERS, shareOf, tierOf } from '../src/core/data';
 import { COMBO_CAP, scoreCombos } from '../src/core/combos';
 import { Game, newState, topGrade } from '../src/core/game';
 import { formatNumber } from '../src/core/format';
@@ -162,14 +162,14 @@ describe('merging', () => {
     expect(g.mergeHand()).toBe(false);
   });
 
-  it('the main coin climbs to Platinum and Crown, then becomes a d4', () => {
+  it('the main coin climbs to the Cook Islands $3 and Bermuda $9, then becomes a d4', () => {
     const g = new Game(newState(), high);
     expect(g.state.handGrade).toBe(COIN_START_GRADE);
     g.state.pile[0] = [0, 0, 1, 1, 1];
     expect(g.mergeHand()).toBe(true);
-    expect(dieLabel(g.state.handTier, g.state.handGrade)).toBe('Platinum coin');
+    expect(dieLabel(g.state.handTier, g.state.handGrade)).toBe('Cook Islands $3 coin');
     expect(g.mergeHand()).toBe(true);
-    expect(dieLabel(g.state.handTier, g.state.handGrade)).toBe('Crown coin');
+    expect(dieLabel(g.state.handTier, g.state.handGrade)).toBe('Bermuda $9 coin');
     expect(g.mergeHand()).toBe(true);
     expect(g.state.handTier).toBe(1);
     expect(g.state.handGrade).toBe(0);
@@ -619,44 +619,7 @@ describe('mystery bags', () => {
   });
 });
 
-describe('themed coins and bills', () => {
-  it('sells themed coins in the coin stage, each dearer than the last', () => {
-    const g = new Game(newState(), high);
-    g.state.pips = 1e6;
-    const first = g.themedPrice('loonie');
-    expect(g.buyThemed('loonie')).toBe(true);
-    expect(g.themedPrice('loonie')).toBeGreaterThan(first);
-    expect(g.state.coinCase.loonie).toBe(1);
-    expect(g.buyThemed('nope')).toBe(false);
-    g.state.handTier = 1;
-    expect(g.buyThemed('toonie')).toBe(false); // not sold once a d4 is in hand
-  });
-
-  it('each kind in the case lifts every payout, and its coins flip with the table', () => {
-    const g = new Game(newState(), () => 0.01); // low rng: every themed coin lands heads
-    const plain = g.globalMult();
-    g.state.coinCase.toonie = 2;
-    g.state.coinCase.yen = 1;
-    expect(g.caseKinds()).toBe(2);
-    expect(g.globalMult()).toBeCloseTo(plain * (1 + 2 * BAL.caseBonus));
-    const ev = g.rollTable(false)!;
-    const themed = (2 * 2 + 4) * g.globalMult();
-    expect(ev.total).toBeGreaterThanOrEqual(themed - 1e-9);
-    expect(ev.total).toBeLessThan(themed * 3);
-    expect(g.expectedThemed()).toBeCloseTo(0.5 * (2 * 2 + 4) * g.globalMult());
-  });
-
-  it('keeps the case through a Recast but spends the bills', () => {
-    const g = new Game(newState(), high);
-    g.state.coinCase.us50 = 3;
-    g.state.bills['5'] = 2;
-    g.state.handTier = BAL.recastTier;
-    g.state.runPips = 1e12;
-    expect(g.recast()).toBeGreaterThan(0);
-    expect(g.state.coinCase.us50).toBe(3);
-    expect(g.state.bills['5']).toBe(0);
-  });
-
+describe('dollar bills', () => {
   it('bills pay interest every second, including offline', () => {
     const now = 1_000_000_000;
     const g = new Game(newState(now), high);
@@ -686,13 +649,19 @@ describe('themed coins and bills', () => {
     expect(BILLS.length).toBe(BAL.billBulkDiscount.length);
   });
 
-  it('round-trips the case and the bills through a save', () => {
+  it('round-trips the bills through a save', () => {
     const g = new Game(newState(), high);
-    g.state.coinCase.denarius = 2;
     g.state.bills['20'] = 3;
     const copy = importSave(exportSave(g.state))!;
-    expect(copy.coinCase.denarius).toBe(2);
     expect(copy.bills['20']).toBe(3);
-    expect(Object.keys(copy.coinCase).length).toBe(THEMED_COINS.length);
+  });
+
+  it('spends the bills on a Recast', () => {
+    const g = new Game(newState(), high);
+    g.state.bills['5'] = 2;
+    g.state.handTier = BAL.recastTier;
+    g.state.runPips = 1e12;
+    expect(g.recast()).toBeGreaterThan(0);
+    expect(g.state.bills['5']).toBe(0);
   });
 });
