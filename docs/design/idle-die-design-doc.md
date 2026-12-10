@@ -160,7 +160,7 @@ Bigger dice roll more slowly, so speed upgrades matter more on them. Slow, heavy
 
 ### Quality grades [Decided: grades per die, Proposed numbers]
 
-Coins are the exception: their grades are denominations (Chinese 10 cent 0.1, Australian 30 cent 0.3, Canadian $1 1, Cook Islands $3 3, Bermuda $9 9), described in section 8.
+Coins are the exception: their grades are denominations (Copper 0.1, Silver 0.3, Gold 1, Platinum 3, Crown 9), described in section 8.
 
 Forest chose **quality grades per die** as the way to add more tiers to the climb. Every die type exists in **three grades**:
 
@@ -170,7 +170,7 @@ Forest chose **quality grades per die** as the way to add more tiers to the clim
 | 2 | **Polished** | 3 | Merge **2 Rough** dice of the same type |
 | 3 | **Flawless** | 9 | Merge **2 Polished** dice of the same type |
 
-So the climb has **36 steps** (the coin in your hand as the Canadian $1, Cook Islands $3 and Bermuda $9, then 11 die types × 3 grades) instead of 12, and each step is a small, frequent reward. Merging the highest grade into the next die type works like this:
+So the climb has **36 steps** (the coin in your hand as Gold, Platinum and Crown, then 11 die types × 3 grades) instead of 12, and each step is a small, frequent reward. Merging the highest grade into the next die type works like this:
 
 - Merging **Flawless** dice of one type (the number needed is in section 9) produces **one Rough die of the next type**.
 - Grades and die types use the same merge interaction, so the player learns one mechanic.
@@ -298,7 +298,7 @@ Forest asked that every helper **visibly does their job at the table**, the way 
 - **Stepping up**: buying a die of the next type puts it in your hand, and your old hand die joins the pile at its grade (a coin joins at its denomination).
 - **[Decided] The hand die has grades and merges with pile dice.** The hand die can be Rough, Polished or Flawless like any die. Merging one pile die of the same type and grade into it raises its grade (the hand counts as one of the pair). When it is Flawless, merging in (merge need − 1) Flawless pile dice of its type turns it into a Rough die of the **next type**, so the hand die can climb the ladder by merging as well as by buying.
 - **[Decided]** The pile opens right at the start: you can **buy more coins before the d4**. Extra coins flip together with the one in your hand, and they merge up through the coin denominations.
-- **[Decided] Coin denominations.** The coins are **world coins** (Forest, 2026-12-09). Bought coins are small change: a Chinese 10 cent coin's heads pays **0.1** (tails 0), before upgrades. 2 **Chinese 10 cent** make 1 **Australian 30 cent** (0.3), 2 of those make 1 **Canadian $1** (1, the coin you start with), 2 Canadian $1 make 1 **Cook Islands $3** (3) and 2 of those make 1 **Bermuda $9** (9). Every merge pays out more than went in (about 1.5 times). The coin in your hand climbs Canadian $1, Cook Islands $3, Bermuda $9 by merging, and 2 Bermuda $9 coins make a d4 (32 Chinese 10 cent coins in all). The numbers merge cleanly (0.1, 0.3, 1) because Forest wanted that after trying finer coins. In the coin stage every denomination can be bought straight from the shop (a coin costs a Chinese 10 cent coin's price times 3 for each step up) and coins leave the shop once a d4 is in your hand: otherwise a d4 holder could buy so many cheap coins per flip that merging raced ahead.
+- **[Decided] Coin denominations.** Bought coins are **small change**: a Copper coin's heads pays **0.1** (tails 0), before upgrades. 2 **Copper** (0.1) make 1 **Silver** (0.3), 2 Silver make 1 **Gold** (1, the coin you start with), 2 Gold make 1 **Platinum** (3) and 2 Platinum make 1 **Crown** (9). Every merge pays out more than went in (about 1.5 times). The coin in your hand climbs Gold, Platinum, Crown by merging, and 2 Crowns make a d4 (32 Copper in all). **[Decided by Forest, 2026-12-09, after trying finer coins]** Finer denominations (0.05, 0.25, 0.5, 0.75) were built and removed within the hour: Forest wanted the numbers to merge cleanly (0.1, 0.3, 1) and the coin stage to feel like accruing coins for a bit. In the coin stage every denomination can be bought straight from the shop (a coin costs a Copper's price times 3 for each step up) and coins leave the shop once a d4 is in your hand: otherwise a d4 holder could buy so many cheap coins per flip that merging raced ahead. The card Forest picked named a Bronze coin; the ladder uses Copper, Silver, Gold, Platinum, Crown.
 - **[Decided] One size.** All dice, hand and pile, are drawn the same size (Forest: "make side die same size as others").
 - There are no slots and no loadouts. You shape the pile by **buying** and **merging** only (Q36, Q37).
 
@@ -322,7 +322,7 @@ Forest asked that every helper **visibly does their job at the table**, the way 
 
 | Merge | Dice needed | Value in | Value out | Ratio | Direct buy price vs. merge |
 | --- | --- | --- | --- | --- | --- |
-| Coin → d4 | 2 Bermuda $9 coins (= 32 Chinese 10 cent) | 9.0 | 15.0 | 1.67× | far below the merge cost (the d4 is the first purchase) |
+| Coin → d4 | 2 Crown coins (= 32 Copper) | 9.0 | 15.0 | 1.67× | far below the merge cost (the d4 is the first purchase) |
 | d4 → d6 | 2 Flawless d4 (= 8 Rough) | 270 | 406 | 1.50× | far above the merge cost |
 | d6 → d8 | 2 Flawless d6 (= 8 Rough) | 7,308 | 11,250 | 1.54× | far above the merge cost |
 | d8 → d10 | 3 Flawless d8 (= 12 Rough) | 303,750 | 495,000 | 1.63× | 2× the cost of climbing by merging |
@@ -518,11 +518,11 @@ Each die type has a limited number of special face slots, raised by Carver upgra
 
 **[Decided]** There are **several currencies, unlocked over time**, each tied to a system (Q16).
 
-### World coins and the Bank [Decided by Forest, 2026-12-09; details Proposed]
+### Coin case and Bank [Decided by Forest, 2026-12-09; details Proposed]
 
-Forest asked for **world coins** as the main coin ladder and a **dollar bill system**.
+Forest asked for a **dollar bill system** and **themed coins**: yen, Roman coins, the Canadian $1 and $2, an American 50 cent, an Australian 25 cent and a Chinese 10 cent. Cents and dollars are as Forest said. The Australian 25 cent is not a real coin, and the yen and the Roman coin had no amounts, so Claude chose a 500 yen coin and a denarius.
 
-- **World coins.** The five coin steps keep their values (0.1, 0.3, 1, 3, 9) and are real coins: **Chinese 10 cent** (0.1), **Australian 30 cent** (0.3, a 2021 commemorative coin), **Canadian $1 loonie** (1, the coin you start with), **Cook Islands $3** (3) and **Bermuda $9** (9, a 2007 commemorative). Forest's earlier ideas (American 50 cent, Australian 25 cent, Canadian $2, the yen and the Roman coin) did not fit these values and are not in the game.
+- **Coin case.** Seven themed coins are sold in the coin stage (while a coin is in your hand), each dearer than the last of its kind (1.15× per coin). Heads pays the coin's value (10c = 0.1, 25c = 0.25, 50c = 0.5, $1 = 1, $2 = 2, 500 yen = 4, denarius = 6), tails nothing. They flip with the table, lie in two rows at the front of it, and do not merge. Each different kind owned adds **+4%** to every payout. The case survives a Recast.
 - **Bank.** Dollar bills ($1, $5, $10, $20, $50, $100) are bought with Pips and are **not rolled**. Each dollar held pays **0.05 Pips a second**, scaled by the hand die's size and by payout upgrades, and it keeps paying offline. Price per bill is 100 per dollar, 1.1× per bill of that kind, scaled by the hand die's size so bills stay worth buying all game; bigger bills are up to 20% cheaper per dollar. A Recast spends them. They are not drawn on the table yet.
 
 ### Proposed currencies
@@ -560,7 +560,7 @@ All names are **[Proposed]** and easy to rename.
 
 | Die | Hand price (buy it into your hand) | Shelf price while it is your hand die | Shop growth per die's worth bought |
 | --- | --- | --- | --- |
-| Coin (Chinese 10 cent) | n/a | 2 | 1.32× |
+| Coin (Copper) | n/a | 2 | 1.32× |
 | d4 | 1,500 | 1,000 | 1.27× |
 | d6 | 1 million | 70,000 | 1.3× |
 | d8 | 150 million | 67 million | 1.34× |
@@ -753,7 +753,7 @@ Forest asked for a cozy dice shop, a better table, better helpers, nicer dice an
 - **The shop.** The table stands in a small wood-panelled shop: a plank floor with a red rug, shelves along the back wall with jars of dice, books, display dice and coin stacks, a window onto a night sky, a shop sign, two candles, the flicker of a hearth off to the left and dust drifting in the lamp light.
 - **The table.** A wooden rim with a polished bumper, a brass inlay, and green felt with a stitched border and a pip emblem. It stands at waist height on a pedestal.
 - **Helpers.** Drawn from the waist up with arms reaching to the table edge, their prop held in both hands, soft shading and eye glints. They stand just behind the rim, so the table hides their legs and they read as people gathered around it.
-- **Dice.** Every die from the d8 up is a faceted solid with its number on each face, drawn in one go from one sheet of numbers per type; the d16, d24, d30 and d60 have their own shapes and colours (section 5). In table physics the d30 and d60 roll as balls and rock onto a face at the end, like the d100. The d6 is a rounded cube with carved pips. The d4 is read at the top corner, like a real one: each face shows every corner's value next to that corner. Grades differ in finish: Rough is matte, Polished has a lacquer coat, Flawless gleams and glows a little. Coins are metal, each stamped with its value (10¢, 30¢, $1, $3, $9).
+- **Dice.** Every die from the d8 up is a faceted solid with its number on each face, drawn in one go from one sheet of numbers per type; the d16, d24, d30 and d60 have their own shapes and colours (section 5). In table physics the d30 and d60 roll as balls and rock onto a face at the end, like the d100. The d6 is a rounded cube with carved pips. The d4 is read at the top corner, like a real one: each face shows every corner's value next to that corner. Grades differ in finish: Rough is matte, Polished has a lacquer coat, Flawless gleams and glows a little. Coins are metal: copper, silver, gold, pale platinum and a purple Crown.
 - **Rendering.** Glossy things reflect a soft room, bright things (sparkles, flames, gold) bloom, and the corners of the picture darken a little. Settings has a **Glow effects** switch. If the table runs under 24 frames a second for 8 seconds, the game switches the glow off once by itself and says so; it never overrides a choice the player made with the switch.
 
 **Cost.** [Measured in a software renderer, which has no graphics card, so only the ratios mean anything.] With 15 dice the new look takes about 3 times the old frame time with the glow on and about 2 times with it off; table physics adds nothing to drawing. The scene is small in absolute terms: about 20,000 triangles and 140 draw calls with 15 dice, 250 with 41. Every d4 and d6 is drawn in one go (one sheet of faces each), and the shelf props are baked into three meshes. Frame rate on a real device is still to be measured by Forest.
@@ -1017,9 +1017,9 @@ Every answer from the planning session on 2026-12-08, in order.
 | 53 | Fail states? | Never lose anything |
 | 54 | Speed controls or time-skips? | Neither |
 | 79 | Token coin | Forest: Tokens come from a separate coin flip with a coin that looks like an arcade token. Built: a brass arcade token flips beside the dice every roll once a d4 is in hand; heads pays the combo's Tokens twice over, tails pays none (same average as before) |
-| 80 | Opening pace | Forest got the d6 in under 10 minutes and said so; d4 and d6 prices raised: d4 about 4 to 9 minutes (the coin stage), d6 about 8 to 12, d8 11 to 15, d10 23 to 36. Forest later asked to shorten only the opening: the first coins bought are cheaper (the first coin 10 instead of 15) and the discount fades out over the first 6 coins, so the whole coin stage stays as long |
+| 80 | Opening pace | Forest got the d6 in under 10 minutes and said so; d4 and d6 prices raised: d4 about 4 to 9 minutes (the coin stage), d6 about 8 to 12, d8 11 to 15, d10 23 to 36. Forest later asked to shorten only the opening: the first coins bought are cheaper (first Copper 10 instead of 15) and the discount fades out over the first 6 coins, so the whole coin stage stays as long |
 | 78 | Coin denominations | Forest tried 0.05 to 1 in six steps, then went back to 0.1, 0.3, 1 so numbers merge cleanly (Platinum 3 and Crown 9 stay); coins can be bought in every size in the coin stage and leave the shop at the d4; goals pay nothing in the coin stage |
-| 55 | Coin values (after playing M0) | Coin is 0/1; bought coins are small change (Chinese 10 cent 0.1, Australian 30 cent 0.3, Canadian $1 1) |
+| 55 | Coin values (after playing M0) | Coin is 0/1; bought coins are small change (Copper 0.1, Silver 0.3, Gold 1) |
 | 56 | Pacing (after playing M0) | Too fast at first, then a much slower curve was "impossible"; went back and re-tuned in between |
 | 57 | Table physics | Dice should really roll and knock into each other, as a toggle |
 | 58 | The rest of the ladder | Add every die up to the d100 |

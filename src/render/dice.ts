@@ -42,16 +42,18 @@ export interface DieSkin {
   glow: number;
   opacity: number;
   chase: boolean;
+  /** Themed coins from the Coin case print this on the heads side. */
+  glyph?: string;
 }
 
 const colorOf = (tier: number) => DIE_LOOK[DICE[tier].id].color;
 const inkOf = (tier: number) => DIE_LOOK[DICE[tier].id].ink;
 /** Every die on the table is drawn at this size, hand die included. */
 export const DIE_SCALE = 0.8;
-/** World coins: Chinese 10 cent, Australian 30 cent, Canadian $1, Cook Islands $3, Bermuda $9. Grade -1 is the Canadian $1. */
-const COIN_COLORS = ['#c9a24a', '#cfd4d8', '#e2b23c', '#d9dde0', '#8a5fc9'];
-const COIN_INK = ['#4b2e08', '#2f3438', '#5b3b06', '#2c3338', '#ffe08a'];
-const COIN_HEADS = ['10¢', '30¢', '$1', '$3', '$9'];
+/** Coin denominations: Copper, Silver, Gold, Platinum, Crown. Grade -1 is Gold. */
+const COIN_COLORS = ['#b8733a', '#cfd4d8', '#e2b23c', '#e9f1f7', '#7a4fc0'];
+const COIN_INK = ['#3d1d08', '#2f3438', '#5b3b06', '#33485a', '#ffe08a'];
+const COIN_HEADS = ['.1', '.3', '1', '3', '9'];
 
 /** d6 side order is +x, -x, +y, -y, +z, -z. Opposite faces add up to 7. */
 const D6_FACES = [1, 6, 2, 5, 3, 4];
@@ -148,13 +150,7 @@ function faceTexture(label: string, bg: string, ink: string, pips = false): THRE
     return tex;
   }
   ctx.fillStyle = ink;
-  // Long labels (a coin's 10¢ or $9) shrink to fit the face.
-  let size = 168;
-  ctx.font = `bold ${size}px Georgia, serif`;
-  while (ctx.measureText(label).width > 190 && size > 50) {
-    size -= 8;
-    ctx.font = `bold ${size}px Georgia, serif`;
-  }
+  ctx.font = 'bold 168px Georgia, serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, 128, 140);
@@ -490,10 +486,64 @@ function skinned(tier: number, skin: DieSkin): THREE.MeshPhysicalMaterial {
   });
 }
 
+/** A coin face with its glyph fitted to the width of the coin. */
+function glyphTexture(glyph: string, bg: string, ink: string): THREE.CanvasTexture {
+  const key = `glyph|${glyph}|${bg}|${ink}`;
+  const cached = textureCache.get(key);
+  if (cached) return cached;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = ink;
+  ctx.globalAlpha = 0.45;
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.arc(128, 128, 112, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = ink;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  let size = 120;
+  ctx.font = `bold ${size}px Georgia, serif`;
+  while (ctx.measureText(glyph).width > 170 && size > 30) {
+    size -= 6;
+    ctx.font = `bold ${size}px Georgia, serif`;
+  }
+  ctx.fillText(glyph, 128, 136);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/** A themed coin: its own colour on the side, the glyph on heads and a plain stamped face on tails. */
+function themedCoin(skin: DieSkin): THREE.MeshPhysicalMaterial[] {
+  const make = (map: THREE.Texture | null) =>
+    new THREE.MeshPhysicalMaterial({
+      color: map ? '#ffffff' : skin.color,
+      map,
+      roughness: 0.32,
+      metalness: 0.7,
+      clearcoat: 0.4,
+      clearcoatRoughness: 0.32,
+      emissive: new THREE.Color(skin.color),
+      emissiveIntensity: 0.06,
+    });
+  return [make(null), make(glyphTexture(skin.glyph ?? '?', skin.color, skin.ink)), make(glyphTexture('·', skin.color, skin.ink))];
+}
+
 function materialFor(tier: number, grade: number, skin?: DieSkin): THREE.Material | THREE.Material[] {
   const key = skin ? `${tier}:skin:${skin.id}:${skin.chase}` : `${tier}:${grade}`;
   let m = materialCache.get(key);
   if (m) return m;
+  if (skin && tier === 0) {
+    m = themedCoin(skin);
+    materialCache.set(key, m);
+    return m;
+  }
   if (skin && (tier === 2 || isPoly(tier))) {
     m = skinned(tier, skin);
     materialCache.set(key, m);
