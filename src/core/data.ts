@@ -97,7 +97,7 @@ export const GRADES: GradeDef[] = [
   { name: 'Flawless', mult: 9 },
 ];
 
-/** Themed coins from around the world. They sit in the Coin case, flip with the table and do not merge. Heads pays `heads`, tails nothing. */
+/** Fantasy coins. They sit in the Coin case, flip with the table and do not merge. Heads pays `heads`, tails nothing. */
 export interface ThemedCoinDef {
   id: string;
   name: string;
@@ -111,13 +111,13 @@ export interface ThemedCoinDef {
 }
 
 export const THEMED_COINS: ThemedCoinDef[] = [
-  { id: 'cn10', name: 'Chinese 10 cent', glyph: '10¢', heads: 0.1, color: '#c9a24a', ink: '#4b2e08', note: 'A small brass coin for a small beginning.' },
-  { id: 'au25', name: 'Australian 25 cent', glyph: '25¢', heads: 0.25, color: '#cfd4d8', ink: '#2f3438', note: 'There is no real 25 cent coin down under; this one is made up.' },
-  { id: 'us50', name: 'American 50 cent', glyph: '50¢', heads: 0.5, color: '#d9dde0', ink: '#2c3338', note: 'The half dollar, heavy and rarely seen.' },
-  { id: 'loonie', name: 'Canadian loonie ($1)', glyph: '$1', heads: 1, color: '#e2b23c', ink: '#5b3b06', note: 'Gold-coloured, with a loon on the back.' },
-  { id: 'toonie', name: 'Canadian toonie ($2)', glyph: '$2', heads: 2, color: '#d6d9dc', ink: '#5b3b06', note: 'Two metals in one coin.' },
-  { id: 'yen', name: 'Japanese 500 yen', glyph: '¥500', heads: 4, color: '#c8cdd0', ink: '#243038', note: 'Chunky and silver, with a ridged edge.' },
-  { id: 'denarius', name: 'Roman denarius', glyph: 'SPQR', heads: 6, color: '#b8b6a6', ink: '#2e2c22', note: 'Silver from an emperor\'s pocket.' },
+  { id: 'goblin', name: 'Goblin groat', glyph: '☠', heads: 0.1, color: '#7fa650', ink: '#1f2e12', note: 'Chewed at the edges. Goblins pay in these and then take them back.' },
+  { id: 'pixie', name: 'Pixie penny', glyph: '✦', heads: 0.25, color: '#e7a8d8', ink: '#5a1f4b', note: 'Light as a petal. It is gone if you blink.' },
+  { id: 'dwarf', name: 'Dwarf nugget', glyph: '⚒', heads: 0.5, color: '#b88a4a', ink: '#3a2509', note: 'Struck in a mountain forge. Very heavy for its size.' },
+  { id: 'elf', name: 'Elven leaf', glyph: '❦', heads: 1, color: '#9fe0b0', ink: '#14502a', note: 'A coin shaped by a tree, not a mint.' },
+  { id: 'dragon', name: 'Dragon scale', glyph: '⚔', heads: 2, color: '#d9503a', ink: '#ffe0b0', note: 'Still warm. Nobody asks where it came from.' },
+  { id: 'wizard', name: 'Wizard moon', glyph: '☾', heads: 4, color: '#9fb6ff', ink: '#1c2a6b', note: 'Shows a different phase every time you look.' },
+  { id: 'phoenix', name: 'Phoenix ember', glyph: '☀', heads: 6, color: '#ff9a3c', ink: '#5a1c00', note: 'Burns out and comes back as a coin again.' },
 ];
 
 /** Dollar bills. They are not rolled: they pay interest every second, even while you are away. */
