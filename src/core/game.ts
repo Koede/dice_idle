@@ -591,6 +591,8 @@ export class Game {
 
   /** What a coin of this denomination costs: a Copper coin's price times 3 for every step up (they are worth about 3 times more). Coin stage only. */
   coinPrice(grade: number): number {
+    // Your very first Copper coin is cheaper, so the single-coin opening is short.
+    if (grade === 0 && this.state.bought[0] === 0) return BAL.firstCopperPrice;
     return Math.max(1, Math.ceil(this.diePrice(0) * 3 ** grade));
   }
 
