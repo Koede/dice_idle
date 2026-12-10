@@ -433,7 +433,7 @@ function d6Geometry(): THREE.BufferGeometry {
 function geometryFor(tier: number): THREE.BufferGeometry {
   let g = geometryCache.get(tier);
   if (g) return g;
-  if (tier === 0) g = new THREE.CylinderGeometry(0.5, 0.5, 0.12, 32);
+  if (tier === 0) g = new THREE.CylinderGeometry(0.5, 0.5, 0.12, 64);
   else if (tier === 1) g = d4Geometry();
   else if (tier === 2) g = d6Geometry();
   else if (isPoly(tier)) g = polyShape(tier).geometry;
@@ -486,53 +486,205 @@ function skinned(tier: number, skin: DieSkin): THREE.MeshPhysicalMaterial {
   });
 }
 
-/** A coin face with its glyph fitted to the width of the coin. */
-function glyphTexture(glyph: string, bg: string, ink: string): THREE.CanvasTexture {
-  const key = `glyph|${glyph}|${bg}|${ink}`;
-  const cached = textureCache.get(key);
-  if (cached) return cached;
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 256, 256);
-  ctx.strokeStyle = ink;
-  ctx.globalAlpha = 0.45;
-  ctx.lineWidth = 10;
-  ctx.beginPath();
-  ctx.arc(128, 128, 112, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = ink;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  let size = 120;
+const tone = (color: string, amount: number) => new THREE.Color(color).offsetHSL(0, 0, amount).getStyle();
+
+/** Fits a coin's label inside the field. */
+function fitLabel(ctx: CanvasRenderingContext2D, label: string, widest: number, start: number): number {
+  let size = start;
   ctx.font = `bold ${size}px Georgia, serif`;
-  while (ctx.measureText(glyph).width > 170 && size > 30) {
+  while (ctx.measureText(label).width > widest && size > 28) {
     size -= 6;
     ctx.font = `bold ${size}px Georgia, serif`;
   }
-  ctx.fillText(glyph, 128, 136);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  textureCache.set(key, tex);
-  return tex;
+  return size;
 }
 
-/** A themed coin: its own colour on the side, the glyph on heads and a plain stamped face on tails. */
-function themedCoin(skin: DieSkin): THREE.MeshPhysicalMaterial[] {
-  const make = (map: THREE.Texture | null) =>
+/**
+ * One face of a real-looking coin: a raised rim, a ring of beads, a recessed field and an embossed
+ * label. The picture is paired with a bump map, so the relief catches the light as the coin tumbles.
+ */
+function coinFace(label: string, color: string, ink: string): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
+  const key = `coinface|${label}|${color}|${ink}`;
+  const cached = coinFaceCache.get(key);
+  if (cached) return cached;
+  const S = 256;
+  const C = S / 2;
+  const make = () => {
+    const c = document.createElement('canvas');
+    c.width = c.height = S;
+    return c;
+  };
+  const art = make();
+  const a = art.getContext('2d')!;
+  const hi = make();
+  const h = hi.getContext('2d')!;
+
+  // Base metal: lighter in the middle, darker towards the edge.
+  const base = a.createRadialGradient(C - 30, C - 40, 10, C, C, C);
+  base.addColorStop(0, tone(color, 0.12));
+  base.addColorStop(0.7, color);
+  base.addColorStop(1, tone(color, -0.14));
+  a.fillStyle = base;
+  a.fillRect(0, 0, S, S);
+  h.fillStyle = '#808080';
+  h.fillRect(0, 0, S, S);
+
+  // Raised rim with a groove just inside it.
+  a.lineWidth = 16;
+  a.strokeStyle = tone(color, 0.1);
+  a.beginPath();
+  a.arc(C, C, 116, 0, Math.PI * 2);
+  a.stroke();
+  a.lineWidth = 3;
+  a.strokeStyle = tone(color, -0.22);
+  a.beginPath();
+  a.arc(C, C, 106, 0, Math.PI * 2);
+  a.stroke();
+  h.lineWidth = 16;
+  h.strokeStyle = '#ffffff';
+  h.beginPath();
+  h.arc(C, C, 116, 0, Math.PI * 2);
+  h.stroke();
+
+  // Recessed field inside the beads.
+  a.fillStyle = 'rgba(0,0,0,0.07)';
+  a.beginPath();
+  a.arc(C, C, 90, 0, Math.PI * 2);
+  a.fill();
+  h.fillStyle = '#6a6a6a';
+  h.beginPath();
+  h.arc(C, C, 90, 0, Math.PI * 2);
+  h.fill();
+
+  // A ring of beads.
+  for (let i = 0; i < 40; i++) {
+    const ang = (i / 40) * Math.PI * 2;
+    const x = C + Math.cos(ang) * 98;
+    const y = C + Math.sin(ang) * 98;
+    a.fillStyle = tone(color, 0.14);
+    a.beginPath();
+    a.arc(x, y, 3.6, 0, Math.PI * 2);
+    a.fill();
+    h.fillStyle = '#ffffff';
+    h.beginPath();
+    h.arc(x, y, 3.6, 0, Math.PI * 2);
+    h.fill();
+  }
+
+  // Two small laurel sprigs under the label.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 7; i++) {
+      const ang = Math.PI / 2 + side * (0.35 + i * 0.2);
+      const x = C + Math.cos(ang) * 74;
+      const y = C + Math.sin(ang) * 74;
+      for (const ctx of [a, h]) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(ang + (side * Math.PI) / 2 + 0.5 * side);
+        ctx.fillStyle = ctx === a ? tone(color, 0.1) : '#d8d8d8';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 9, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  // The label, embossed: a dark edge below and a light edge above it.
+  a.textAlign = 'center';
+  a.textBaseline = 'middle';
+  h.textAlign = 'center';
+  h.textBaseline = 'middle';
+  const size = fitLabel(a, label, 130, 116);
+  h.font = `bold ${size}px Georgia, serif`;
+  a.fillStyle = 'rgba(0,0,0,0.38)';
+  a.fillText(label, C + 3, C - 4 + 3);
+  a.fillStyle = 'rgba(255,255,255,0.5)';
+  a.fillText(label, C - 2, C - 4 - 2);
+  a.fillStyle = ink;
+  a.fillText(label, C, C - 4);
+  h.fillStyle = '#ffffff';
+  h.fillText(label, C, C - 4);
+
+  // A little wear: faint scratches.
+  a.strokeStyle = 'rgba(255,255,255,0.08)';
+  a.lineWidth = 1;
+  for (let i = 0; i < 14; i++) {
+    a.beginPath();
+    const x = 30 + ((i * 53) % 190);
+    const y = 30 + ((i * 97) % 190);
+    a.moveTo(x, y);
+    a.lineTo(x + 26, y - 14 + (i % 5) * 6);
+    a.stroke();
+  }
+
+  const map = new THREE.CanvasTexture(art);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  const bump = new THREE.CanvasTexture(hi);
+  bump.anisotropy = 4;
+  const out = { map, bump };
+  coinFaceCache.set(key, out);
+  return out;
+}
+const coinFaceCache = new Map<string, { map: THREE.CanvasTexture; bump: THREE.CanvasTexture }>();
+
+/** The milled edge of a coin: fine vertical reeding all the way round. */
+function coinEdge(color: string): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
+  const key = `coinedge|${color}`;
+  const cached = coinFaceCache.get(key);
+  if (cached) return cached;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 16;
+  const x = c.getContext('2d')!;
+  x.fillStyle = tone(color, 0.04);
+  x.fillRect(0, 0, 128, 16);
+  const hc = document.createElement('canvas');
+  hc.width = 128;
+  hc.height = 16;
+  const h = hc.getContext('2d')!;
+  h.fillStyle = '#c0c0c0';
+  h.fillRect(0, 0, 128, 16);
+  for (let i = 0; i < 128; i += 4) {
+    x.fillStyle = tone(color, -0.16);
+    x.fillRect(i, 0, 2, 16);
+    h.fillStyle = '#303030';
+    h.fillRect(i, 0, 2, 16);
+  }
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const bump = new THREE.CanvasTexture(hc);
+  for (const tex of [map, bump]) {
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.repeat.set(24, 1);
+  }
+  const out = { map, bump };
+  coinFaceCache.set(key, out);
+  return out;
+}
+
+/** A coin: reeded edge, heads and tails faces. `heads` and `tails` are what is stamped on each side. */
+function coinMaterials(color: string, ink: string, heads: string, tails: string): THREE.MeshPhysicalMaterial[] {
+  const make = (tex: { map: THREE.Texture; bump: THREE.Texture }, strength: number) =>
     new THREE.MeshPhysicalMaterial({
-      color: map ? '#ffffff' : skin.color,
-      map,
-      roughness: 0.32,
-      metalness: 0.7,
-      clearcoat: 0.4,
-      clearcoatRoughness: 0.32,
-      emissive: new THREE.Color(skin.color),
-      emissiveIntensity: 0.06,
+      color: '#ffffff',
+      map: tex.map,
+      bumpMap: tex.bump,
+      bumpScale: strength,
+      roughness: 0.3,
+      metalness: 0.8,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.3,
+      emissive: new THREE.Color(color),
+      emissiveIntensity: 0.05,
     });
-  return [make(null), make(glyphTexture(skin.glyph ?? '?', skin.color, skin.ink)), make(glyphTexture('·', skin.color, skin.ink))];
+  return [make(coinEdge(color), 1.4), make(coinFace(heads, color, ink), 3), make(coinFace(tails, color, ink), 3)];
+}
+
+/** A themed coin: its own colour and stamp on the same real-coin build. */
+function themedCoin(skin: DieSkin): THREE.MeshPhysicalMaterial[] {
+  return coinMaterials(skin.color, skin.ink, skin.glyph ?? '?', '0');
 }
 
 function materialFor(tier: number, grade: number, skin?: DieSkin): THREE.Material | THREE.Material[] {
@@ -551,7 +703,8 @@ function materialFor(tier: number, grade: number, skin?: DieSkin): THREE.Materia
   }
   if (tier === 0) {
     // Cylinder groups: side, top cap (heads), bottom cap (tails = 0).
-    m = [standard(tier, grade), standard(tier, grade, COIN_HEADS[grade < 0 ? COIN_START_GRADE : grade]), standard(tier, grade, '0')];
+    const g = grade < 0 ? COIN_START_GRADE : grade;
+    m = coinMaterials(COIN_COLORS[g], COIN_INK[g], COIN_HEADS[g], '0');
   } else if (tier === 1) {
     m = standard(tier, grade, undefined, d4Texture(colorOf(tier), inkOf(tier)));
   } else if (tier === 2) {
