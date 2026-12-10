@@ -1,4 +1,4 @@
-import { BILLS, DICE, HELPERS, PERKS, THEMED_COINS, TOKEN_UPGRADES, UPGRADES, gradesFor, tierOf } from './data';
+import { BILLS, DICE, HELPERS, PERKS, TOKEN_UPGRADES, UPGRADES, gradesFor, tierOf } from './data';
 import { BAGS, BAG_RULES, MYSTERY, newBagState } from './bags';
 import { GOALS } from './goals';
 import { newState, startGrade, type GameState } from './game';
@@ -85,7 +85,6 @@ export function normalize(raw: unknown): GameState {
   s.bags.sinceChase = int(r.bags?.sinceChase);
   s.bags.opened = int(r.bags?.opened);
   s.bestRoll = num(r.bestRoll, 0);
-  s.coinCase = Object.fromEntries(THEMED_COINS.map((c) => [c.id, int((r.coinCase as Record<string, unknown> | undefined)?.[c.id])]));
   s.bills = Object.fromEntries(BILLS.map((b) => [String(b), int((r.bills as Record<string, unknown> | undefined)?.[String(b)])]));
   const levels = <K extends string>(src: unknown, defs: readonly { id: K; max: number }[]) =>
     Object.fromEntries(defs.map((d) => [d.id, Math.min(d.max, int((src as Record<string, unknown> | undefined)?.[d.id]))])) as Record<K, number>;
