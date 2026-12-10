@@ -623,20 +623,20 @@ describe('themed coins and bills', () => {
   it('sells themed coins in the coin stage, each dearer than the last', () => {
     const g = new Game(newState(), high);
     g.state.pips = 1e6;
-    const first = g.themedPrice('loonie');
-    expect(g.buyThemed('loonie')).toBe(true);
-    expect(g.themedPrice('loonie')).toBeGreaterThan(first);
-    expect(g.state.coinCase.loonie).toBe(1);
+    const first = g.themedPrice('elf');
+    expect(g.buyThemed('elf')).toBe(true);
+    expect(g.themedPrice('elf')).toBeGreaterThan(first);
+    expect(g.state.coinCase.elf).toBe(1);
     expect(g.buyThemed('nope')).toBe(false);
     g.state.handTier = 1;
-    expect(g.buyThemed('toonie')).toBe(false); // not sold once a d4 is in hand
+    expect(g.buyThemed('dragon')).toBe(false); // not sold once a d4 is in hand
   });
 
   it('each kind in the case lifts every payout, and its coins flip with the table', () => {
     const g = new Game(newState(), () => 0.01); // low rng: every themed coin lands heads
     const plain = g.globalMult();
-    g.state.coinCase.toonie = 2;
-    g.state.coinCase.yen = 1;
+    g.state.coinCase.dragon = 2;
+    g.state.coinCase.wizard = 1;
     expect(g.caseKinds()).toBe(2);
     expect(g.globalMult()).toBeCloseTo(plain * (1 + 2 * BAL.caseBonus));
     const ev = g.rollTable(false)!;
@@ -648,12 +648,12 @@ describe('themed coins and bills', () => {
 
   it('keeps the case through a Recast but spends the bills', () => {
     const g = new Game(newState(), high);
-    g.state.coinCase.us50 = 3;
+    g.state.coinCase.dwarf = 3;
     g.state.bills['5'] = 2;
     g.state.handTier = BAL.recastTier;
     g.state.runPips = 1e12;
     expect(g.recast()).toBeGreaterThan(0);
-    expect(g.state.coinCase.us50).toBe(3);
+    expect(g.state.coinCase.dwarf).toBe(3);
     expect(g.state.bills['5']).toBe(0);
   });
 
@@ -688,10 +688,10 @@ describe('themed coins and bills', () => {
 
   it('round-trips the case and the bills through a save', () => {
     const g = new Game(newState(), high);
-    g.state.coinCase.denarius = 2;
+    g.state.coinCase.phoenix = 2;
     g.state.bills['20'] = 3;
     const copy = importSave(exportSave(g.state))!;
-    expect(copy.coinCase.denarius).toBe(2);
+    expect(copy.coinCase.phoenix).toBe(2);
     expect(copy.bills['20']).toBe(3);
     expect(Object.keys(copy.coinCase).length).toBe(THEMED_COINS.length);
   });

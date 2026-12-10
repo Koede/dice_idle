@@ -430,10 +430,33 @@ function d6Geometry(): THREE.BufferGeometry {
   return g;
 }
 
+/** A coin with a milled edge: 96 ridges cut into the rim, so they show against the light as it spins. */
+function milledCoinGeometry(): THREE.BufferGeometry {
+  const segments = 192;
+  const radius = 0.5;
+  const depth = 0.02;
+  const cyl = new THREE.CylinderGeometry(radius, radius, 0.12, segments);
+  const pos = cyl.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    // Only the outer ring of the sides and of both faces gets the ridges; the middle of a face stays flat.
+    if (Math.hypot(x, z) < radius - 0.001) continue;
+    const step = Math.round(((Math.atan2(x, z) + Math.PI) / (Math.PI * 2)) * segments);
+    const r = radius - (step % 2 === 0 ? 0 : depth);
+    const a = Math.atan2(x, z);
+    pos.setXYZ(i, Math.sin(a) * r, pos.getY(i), Math.cos(a) * r);
+  }
+  // Flat shading, so each ridge flank catches the light on its own.
+  const flat = cyl.toNonIndexed();
+  flat.computeVertexNormals();
+  return flat;
+}
+
 function geometryFor(tier: number): THREE.BufferGeometry {
   let g = geometryCache.get(tier);
   if (g) return g;
-  if (tier === 0) g = new THREE.CylinderGeometry(0.5, 0.5, 0.12, 64);
+  if (tier === 0) g = milledCoinGeometry();
   else if (tier === 1) g = d4Geometry();
   else if (tier === 2) g = d6Geometry();
   else if (isPoly(tier)) g = polyShape(tier).geometry;
@@ -629,42 +652,30 @@ function coinFace(label: string, color: string, ink: string): { map: THREE.Canva
 }
 const coinFaceCache = new Map<string, { map: THREE.CanvasTexture; bump: THREE.CanvasTexture }>();
 
-/** The milled edge of a coin: fine vertical reeding all the way round. */
+/** The edge of a coin is plain metal: its milled ridges are real geometry (see milledCoinGeometry). */
 function coinEdge(color: string): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
   const key = `coinedge|${color}`;
   const cached = coinFaceCache.get(key);
   if (cached) return cached;
   const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 16;
+  c.width = c.height = 8;
   const x = c.getContext('2d')!;
-  x.fillStyle = tone(color, 0.04);
-  x.fillRect(0, 0, 128, 16);
-  const hc = document.createElement('canvas');
-  hc.width = 128;
-  hc.height = 16;
-  const h = hc.getContext('2d')!;
-  h.fillStyle = '#c0c0c0';
-  h.fillRect(0, 0, 128, 16);
-  for (let i = 0; i < 128; i += 4) {
-    x.fillStyle = tone(color, -0.16);
-    x.fillRect(i, 0, 2, 16);
-    h.fillStyle = '#303030';
-    h.fillRect(i, 0, 2, 16);
-  }
+  x.fillStyle = tone(color, -0.03);
+  x.fillRect(0, 0, 8, 8);
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
+  const hc = document.createElement('canvas');
+  hc.width = hc.height = 8;
+  const h = hc.getContext('2d')!;
+  h.fillStyle = '#808080';
+  h.fillRect(0, 0, 8, 8);
   const bump = new THREE.CanvasTexture(hc);
-  for (const tex of [map, bump]) {
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.repeat.set(24, 1);
-  }
   const out = { map, bump };
   coinFaceCache.set(key, out);
   return out;
 }
 
-/** A coin: reeded edge, heads and tails faces. `heads` and `tails` are what is stamped on each side. */
+/** A coin: milled edge, heads and tails faces. `heads` and `tails` are what is stamped on each side. */
 function coinMaterials(color: string, ink: string, heads: string, tails: string): THREE.MeshPhysicalMaterial[] {
   const make = (tex: { map: THREE.Texture; bump: THREE.Texture }, strength: number) =>
     new THREE.MeshPhysicalMaterial({
@@ -679,7 +690,7 @@ function coinMaterials(color: string, ink: string, heads: string, tails: string)
       emissive: new THREE.Color(color),
       emissiveIntensity: 0.05,
     });
-  return [make(coinEdge(color), 1.4), make(coinFace(heads, color, ink), 3), make(coinFace(tails, color, ink), 3)];
+  return [make(coinEdge(color), 0), make(coinFace(heads, color, ink), 3), make(coinFace(tails, color, ink), 3)];
 }
 
 /** A themed coin: its own colour and stamp on the same real-coin build. */
