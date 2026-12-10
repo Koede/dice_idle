@@ -77,11 +77,18 @@ export function renderLeft(game: Game): string {
         const have = s.coinCase[c.id] ?? 0;
         if (game.themedPrice(c.id) > Math.max(s.pips, 1) * 6 && have === 0) continue;
         html += buyButton('themed', c.id, `${c.name} <span class="count">× ${have}</span><br><small>${c.glyph} heads pays ${c.heads}</small>`, game.themedPrice(c.id), s.pips, fmt);
+        if (have >= 2) html += `<div class="row"><span class="count">${have} ${c.name}</span><button class="small" data-act="mergeThemed" data-arg="${c.id}" ${game.canMergeThemed(c.id) ? '' : 'disabled'}>${BAL.gradeMergeNeed} → 1 ${THEMED_COINS[THEMED_COINS.findIndex((x) => x.id === c.id) + 1]?.name ?? 'nothing'}</button></div>`;
       }
     } else {
-      html += owned.map((c) => `<div class="row"><span>${c.name}</span><span class="count">× ${s.coinCase[c.id]}</span></div>`).join('');
+      html += owned
+        .map((c) => {
+          const next = THEMED_COINS[THEMED_COINS.findIndex((x) => x.id === c.id) + 1];
+          const merge = next ? `<button class="small" data-act="mergeThemed" data-arg="${c.id}" ${game.canMergeThemed(c.id) ? '' : 'disabled'}>${BAL.gradeMergeNeed} → 1 ${next.name}</button>` : '';
+          return `<div class="row"><span>${c.name} <span class="count">× ${s.coinCase[c.id]}</span></span>${merge}</div>`;
+        })
+        .join('');
     }
-    html += `<p class="note">${game.caseKinds()} of ${THEMED_COINS.length} kinds collected: every payout is ${(BAL.caseBonus * game.caseKinds() * 100).toFixed(0)}% higher (${(BAL.caseBonus * 100).toFixed(0)}% per kind). They flip with the table and keep their place after a Recast. They are sold while a coin is in your hand.</p>`;
+    html += `<p class="note">${game.caseKinds()} of ${THEMED_COINS.length} kinds collected: every payout is ${(BAL.caseBonus * game.caseKinds() * 100).toFixed(0)}% higher (${(BAL.caseBonus * 100).toFixed(0)}% per kind). They lie in the pile and flip with the table. Two of a kind merge into the next kind up, which pays about 1.5 times as much. The case keeps its place after a Recast. They are sold while a coin is in your hand.</p>`;
   }
 
   // ----- Bank -----

@@ -97,7 +97,7 @@ export const GRADES: GradeDef[] = [
   { name: 'Flawless', mult: 9 },
 ];
 
-/** Fantasy coins. They sit in the Coin case, flip with the table and do not merge. Heads pays `heads`, tails nothing. */
+/** Fantasy coins. They sit in the pile with the other coins and flip with the table. Two of one kind merge into the next kind up (about 1.5 times the value). Heads pays `heads`, tails nothing. */
 export interface ThemedCoinDef {
   id: string;
   name: string;
@@ -112,12 +112,12 @@ export interface ThemedCoinDef {
 
 export const THEMED_COINS: ThemedCoinDef[] = [
   { id: 'goblin', name: 'Goblin groat', glyph: '☠', heads: 0.1, color: '#7fa650', ink: '#1f2e12', note: 'Chewed at the edges. Goblins pay in these and then take them back.' },
-  { id: 'pixie', name: 'Pixie penny', glyph: '✦', heads: 0.25, color: '#e7a8d8', ink: '#5a1f4b', note: 'Light as a petal. It is gone if you blink.' },
-  { id: 'dwarf', name: 'Dwarf nugget', glyph: '⚒', heads: 0.5, color: '#b88a4a', ink: '#3a2509', note: 'Struck in a mountain forge. Very heavy for its size.' },
-  { id: 'elf', name: 'Elven leaf', glyph: '❦', heads: 1, color: '#9fe0b0', ink: '#14502a', note: 'A coin shaped by a tree, not a mint.' },
-  { id: 'dragon', name: 'Dragon scale', glyph: '⚔', heads: 2, color: '#d9503a', ink: '#ffe0b0', note: 'Still warm. Nobody asks where it came from.' },
-  { id: 'wizard', name: 'Wizard moon', glyph: '☾', heads: 4, color: '#9fb6ff', ink: '#1c2a6b', note: 'Shows a different phase every time you look.' },
-  { id: 'phoenix', name: 'Phoenix ember', glyph: '☀', heads: 6, color: '#ff9a3c', ink: '#5a1c00', note: 'Burns out and comes back as a coin again.' },
+  { id: 'pixie', name: 'Pixie penny', glyph: '✦', heads: 0.3, color: '#e7a8d8', ink: '#5a1f4b', note: 'Light as a petal. It is gone if you blink.' },
+  { id: 'dwarf', name: 'Dwarf nugget', glyph: '⚒', heads: 1, color: '#b88a4a', ink: '#3a2509', note: 'Struck in a mountain forge. Very heavy for its size.' },
+  { id: 'elf', name: 'Elven leaf', glyph: '❦', heads: 3, color: '#9fe0b0', ink: '#14502a', note: 'A coin shaped by a tree, not a mint.' },
+  { id: 'dragon', name: 'Dragon scale', glyph: '⚔', heads: 9, color: '#d9503a', ink: '#ffe0b0', note: 'Still warm. Nobody asks where it came from.' },
+  { id: 'wizard', name: 'Wizard moon', glyph: '☾', heads: 27, color: '#9fb6ff', ink: '#1c2a6b', note: 'Shows a different phase every time you look.' },
+  { id: 'phoenix', name: 'Phoenix ember', glyph: '☀', heads: 81, color: '#ff9a3c', ink: '#5a1c00', note: 'Burns out and comes back as a coin again.' },
 ];
 
 /** Dollar bills. They are not rolled: they pay interest every second, even while you are away. */
