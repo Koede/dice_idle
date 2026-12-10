@@ -42,6 +42,8 @@ export interface DieSkin {
   glow: number;
   opacity: number;
   chase: boolean;
+  /** Themed coins from the Coin case print this on the heads side. */
+  glyph?: string;
 }
 
 const colorOf = (tier: number) => DIE_LOOK[DICE[tier].id].color;
@@ -484,10 +486,64 @@ function skinned(tier: number, skin: DieSkin): THREE.MeshPhysicalMaterial {
   });
 }
 
+/** A coin face with its glyph fitted to the width of the coin. */
+function glyphTexture(glyph: string, bg: string, ink: string): THREE.CanvasTexture {
+  const key = `glyph|${glyph}|${bg}|${ink}`;
+  const cached = textureCache.get(key);
+  if (cached) return cached;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = ink;
+  ctx.globalAlpha = 0.45;
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.arc(128, 128, 112, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = ink;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  let size = 120;
+  ctx.font = `bold ${size}px Georgia, serif`;
+  while (ctx.measureText(glyph).width > 170 && size > 30) {
+    size -= 6;
+    ctx.font = `bold ${size}px Georgia, serif`;
+  }
+  ctx.fillText(glyph, 128, 136);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/** A themed coin: its own colour on the side, the glyph on heads and a plain stamped face on tails. */
+function themedCoin(skin: DieSkin): THREE.MeshPhysicalMaterial[] {
+  const make = (map: THREE.Texture | null) =>
+    new THREE.MeshPhysicalMaterial({
+      color: map ? '#ffffff' : skin.color,
+      map,
+      roughness: 0.32,
+      metalness: 0.7,
+      clearcoat: 0.4,
+      clearcoatRoughness: 0.32,
+      emissive: new THREE.Color(skin.color),
+      emissiveIntensity: 0.06,
+    });
+  return [make(null), make(glyphTexture(skin.glyph ?? '?', skin.color, skin.ink)), make(glyphTexture('·', skin.color, skin.ink))];
+}
+
 function materialFor(tier: number, grade: number, skin?: DieSkin): THREE.Material | THREE.Material[] {
   const key = skin ? `${tier}:skin:${skin.id}:${skin.chase}` : `${tier}:${grade}`;
   let m = materialCache.get(key);
   if (m) return m;
+  if (skin && tier === 0) {
+    m = themedCoin(skin);
+    materialCache.set(key, m);
+    return m;
+  }
   if (skin && (tier === 2 || isPoly(tier))) {
     m = skinned(tier, skin);
     materialCache.set(key, m);

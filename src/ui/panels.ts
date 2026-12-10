@@ -1,4 +1,4 @@
-import { BAL, COIN_START_GRADE, DICE, HELPERS, PERKS, TOKEN_UPGRADES, UPGRADES, gradeName, gradesFor } from '../core/data';
+import { BAL, BILLS, COIN_START_GRADE, DICE, HELPERS, PERKS, THEMED_COINS, TOKEN_UPGRADES, UPGRADES, gradeName, gradesFor } from '../core/data';
 import { formatNumber } from '../core/format';
 import { topGrade, type Game } from '../core/game';
 import { portraitUrl } from '../render/portraits';
@@ -66,6 +66,33 @@ export function renderLeft(game: Game): string {
   if (shop.length) {
     html += `<h2>Shop</h2>${shop.join('')}`;
     if (pileOpen) html += `<p class="note">Every die you own rolls with the one in your hand. A new hand die sends your old one to the pile. The shop gets dearer as you buy, and settles again when a new type of die reaches your hand. A small die costs its fair share of a big one, so merging up never loses value.</p>`;
+  }
+
+  // ----- Coin case -----
+  const owned = THEMED_COINS.filter((c) => (s.coinCase[c.id] ?? 0) > 0);
+  if ((game.canBuyThemed() && s.totalPips >= 20) || owned.length > 0) {
+    html += `<h2>Coin case</h2>`;
+    if (game.canBuyThemed()) {
+      for (const c of THEMED_COINS) {
+        const have = s.coinCase[c.id] ?? 0;
+        if (game.themedPrice(c.id) > Math.max(s.pips, 1) * 6 && have === 0) continue;
+        html += buyButton('themed', c.id, `${c.name} <span class="count">× ${have}</span><br><small>${c.glyph} heads pays ${c.heads}</small>`, game.themedPrice(c.id), s.pips, fmt);
+      }
+    } else {
+      html += owned.map((c) => `<div class="row"><span>${c.name}</span><span class="count">× ${s.coinCase[c.id]}</span></div>`).join('');
+    }
+    html += `<p class="note">${game.caseKinds()} of ${THEMED_COINS.length} kinds collected: every payout is ${(BAL.caseBonus * game.caseKinds() * 100).toFixed(0)}% higher (${(BAL.caseBonus * 100).toFixed(0)}% per kind). They flip with the table and keep their place after a Recast. They are sold while a coin is in your hand.</p>`;
+  }
+
+  // ----- Bank -----
+  if (s.totalPips >= 60 || game.billTotal() > 0) {
+    html += `<h2>Bank</h2>`;
+    for (const b of BILLS) {
+      const have = s.bills[String(b)] ?? 0;
+      if (game.billPrice(b) > Math.max(s.pips, 1) * 6 && have === 0) continue;
+      html += buyButton('bill', b, `$${b} bill <span class="count">× ${have}</span>`, game.billPrice(b), s.pips, fmt);
+    }
+    html += `<p class="note">Bills are not rolled. $${game.billTotal()} held pays ${fmt(game.billIncome())} Pips a second in interest, even while you are away. A Recast spends them.</p>`;
   }
 
   // ----- Upgrades -----

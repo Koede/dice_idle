@@ -97,7 +97,44 @@ export const GRADES: GradeDef[] = [
   { name: 'Flawless', mult: 9 },
 ];
 
+/** Themed coins from around the world. They sit in the Coin case, flip with the table and do not merge. Heads pays `heads`, tails nothing. */
+export interface ThemedCoinDef {
+  id: string;
+  name: string;
+  /** What shows on the face. */
+  glyph: string;
+  heads: number;
+  /** Face colour and ink. */
+  color: string;
+  ink: string;
+  note: string;
+}
+
+export const THEMED_COINS: ThemedCoinDef[] = [
+  { id: 'cn10', name: 'Chinese 10 cent', glyph: '10¢', heads: 0.1, color: '#c9a24a', ink: '#4b2e08', note: 'A small brass coin for a small beginning.' },
+  { id: 'au25', name: 'Australian 25 cent', glyph: '25¢', heads: 0.25, color: '#cfd4d8', ink: '#2f3438', note: 'There is no real 25 cent coin down under; this one is made up.' },
+  { id: 'us50', name: 'American 50 cent', glyph: '50¢', heads: 0.5, color: '#d9dde0', ink: '#2c3338', note: 'The half dollar, heavy and rarely seen.' },
+  { id: 'loonie', name: 'Canadian loonie ($1)', glyph: '$1', heads: 1, color: '#e2b23c', ink: '#5b3b06', note: 'Gold-coloured, with a loon on the back.' },
+  { id: 'toonie', name: 'Canadian toonie ($2)', glyph: '$2', heads: 2, color: '#d6d9dc', ink: '#5b3b06', note: 'Two metals in one coin.' },
+  { id: 'yen', name: 'Japanese 500 yen', glyph: '¥500', heads: 4, color: '#c8cdd0', ink: '#243038', note: 'Chunky and silver, with a ridged edge.' },
+  { id: 'denarius', name: 'Roman denarius', glyph: 'SPQR', heads: 6, color: '#b8b6a6', ink: '#2e2c22', note: 'Silver from an emperor\'s pocket.' },
+];
+
+/** Dollar bills. They are not rolled: they pay interest every second, even while you are away. */
+export const BILLS = [1, 5, 10, 20, 50, 100] as const;
+
 export const BAL = {
+  /** Each different themed coin in the Coin case adds this much to every payout. */
+  caseBonus: 0.04,
+  /** Themed coin price per point of heads value, at the first coin of a kind. */
+  themedPricePerHead: 150,
+  themedPriceGrowth: 1.15,
+  /** Bill price per dollar for the first bill of a kind; bigger bills are a little cheaper per dollar. */
+  billPricePerDollar: 100,
+  billPriceGrowth: 1.1,
+  billBulkDiscount: [1, 0.96, 0.92, 0.88, 0.84, 0.8],
+  /** Pips per second paid per dollar held, before the hand die's size and payout upgrades scale it. */
+  billRate: 0.05,
   /** The first coins bought cost this share of the shop price (the first Copper is 10 instead of 15), rising back to the full price by the coin after `openingCoins`. */
   openingPriceShare: 2 / 3,
   openingCoins: 6,
