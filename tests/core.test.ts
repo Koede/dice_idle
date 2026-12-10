@@ -69,17 +69,23 @@ describe('buying', () => {
     expect(g.state.pile[1][0]).toBe(1);
   });
 
-  it('the very first Copper coin is cheaper than later ones', () => {
+  it('the first few coins are cheaper, and the discount fades out', () => {
     const g = new Game(newState(), high);
-    expect(g.coinPrice(0)).toBe(BAL.firstCopperPrice);
-    g.state.pips = 100;
-    expect(g.buyCoin(0)).toBe(true);
-    expect(g.state.pips).toBe(100 - BAL.firstCopperPrice);
-    expect(g.coinPrice(0)).toBeGreaterThan(BAL.firstCopperPrice);
+    expect(g.coinPrice(0)).toBe(10); // 15 at full price
+    g.state.pips = 1e6;
+    let last = g.coinPrice(0);
+    for (let i = 0; i < BAL.openingCoins; i++) {
+      expect(g.buyCoin(0)).toBe(true);
+      expect(g.coinPrice(0)).toBeGreaterThanOrEqual(last);
+      last = g.coinPrice(0);
+    }
+    // After the opening coins the price is the plain shop price.
+    expect(g.coinPrice(0)).toBe(Math.ceil(g.diePrice(0)));
   });
 
   it('raises the price with each purchase and refuses when too poor', () => {
     const g = new Game(newState(), high);
+    g.state.bought[0] = BAL.openingCoins; // past the cheap opening coins
     g.state.pips = 150;
     const first = g.coinPrice(COIN_START_GRADE); // a Gold coin is worth 10 Copper, priced at 9 times a Copper (15 Pips)
     expect(first).toBe(135);
