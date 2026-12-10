@@ -1010,7 +1010,7 @@ Every answer from the planning session on 2026-12-08, in order.
 | 53 | Fail states? | Never lose anything |
 | 54 | Speed controls or time-skips? | Neither |
 | 79 | Token coin | Forest: Tokens come from a separate coin flip with a coin that looks like an arcade token. Built: a brass arcade token flips beside the dice every roll once a d4 is in hand; heads pays the combo's Tokens twice over, tails pays none (same average as before) |
-| 80 | Opening pace | Forest got the d6 in under 10 minutes and said so; d4 and d6 prices raised: d4 about 4 to 9 minutes (the coin stage), d6 about 8 to 12; the very first Copper coin costs 10 instead of 15 so the single-coin opening is a little shorter (Forest: shorten the single coin to Copper coin, not the whole coin stage), d8 11 to 15, d10 23 to 36 |
+| 80 | Opening pace | Forest got the d6 in under 10 minutes and said so; d4 and d6 prices raised: d4 about 4 to 9 minutes (the coin stage), d6 about 8 to 12; the first coins bought are cheaper (the first Copper costs 10 instead of 15), and the discount fades out over the first 6 coins, so the opening is a little shorter (Forest: shorten the single coin to the first Copper coin and the next few, not the whole coin stage), d8 11 to 15, d10 23 to 36 |
 | 78 | Coin denominations | Forest tried 0.05 to 1 in six steps, then went back to 0.1, 0.3, 1 so numbers merge cleanly (Platinum 3 and Crown 9 stay); coins can be bought in every size in the coin stage and leave the shop at the d4; goals pay nothing in the coin stage |
 | 55 | Coin values (after playing M0) | Coin is 0/1; bought coins are small change (Copper 0.1, Silver 0.3, Gold 1) |
 | 56 | Pacing (after playing M0) | Too fast at first, then a much slower curve was "impossible"; went back and re-tuned in between |

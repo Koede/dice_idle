@@ -98,8 +98,9 @@ export const GRADES: GradeDef[] = [
 ];
 
 export const BAL = {
-  /** Price of the very first Copper coin (later ones follow the shop price, 15 at the start). */
-  firstCopperPrice: 10,
+  /** The first coins bought cost this share of the shop price (the first Copper is 10 instead of 15), rising back to the full price by the coin after `openingCoins`. */
+  openingPriceShare: 2 / 3,
+  openingCoins: 6,
   /** A goal pays this share of the Pips earned while you worked on it, between the two limits below (seconds of income). */
   goalShare: 0.05,
   goalMinSeconds: 2,
