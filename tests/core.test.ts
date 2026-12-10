@@ -69,6 +69,15 @@ describe('buying', () => {
     expect(g.state.pile[1][0]).toBe(1);
   });
 
+  it('the very first Copper coin is cheaper than later ones', () => {
+    const g = new Game(newState(), high);
+    expect(g.coinPrice(0)).toBe(BAL.firstCopperPrice);
+    g.state.pips = 100;
+    expect(g.buyCoin(0)).toBe(true);
+    expect(g.state.pips).toBe(100 - BAL.firstCopperPrice);
+    expect(g.coinPrice(0)).toBeGreaterThan(BAL.firstCopperPrice);
+  });
+
   it('raises the price with each purchase and refuses when too poor', () => {
     const g = new Game(newState(), high);
     g.state.pips = 150;

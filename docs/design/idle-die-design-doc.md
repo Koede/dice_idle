@@ -554,7 +554,7 @@ All names are **[Proposed]** and easy to rename.
 | Die | Hand price (buy it into your hand) | Shelf price while it is your hand die | Shop growth per die's worth bought |
 | --- | --- | --- | --- |
 | Coin (Copper) | n/a | 2 | 1.32× |
-| d4 | 1,100 | 1,000 | 1.27× |
+| d4 | 1,500 | 1,000 | 1.27× |
 | d6 | 1 million | 70,000 | 1.3× |
 | d8 | 150 million | 67 million | 1.34× |
 | d10 | 9.5 billion | 110 billion | 1.39× |
@@ -1010,7 +1010,7 @@ Every answer from the planning session on 2026-12-08, in order.
 | 53 | Fail states? | Never lose anything |
 | 54 | Speed controls or time-skips? | Neither |
 | 79 | Token coin | Forest: Tokens come from a separate coin flip with a coin that looks like an arcade token. Built: a brass arcade token flips beside the dice every roll once a d4 is in hand; heads pays the combo's Tokens twice over, tails pays none (same average as before) |
-| 80 | Opening pace | Forest got the d6 in under 10 minutes and said so; d4 and d6 prices raised: d4 about 3 to 7 minutes (the coin stage, shortened a little when Forest asked for a moderately long single-coin stage: d4 hand price 1,500 to 1,100), d6 about 8 to 12 before that change, d8 11 to 15, d10 23 to 36 |
+| 80 | Opening pace | Forest got the d6 in under 10 minutes and said so; d4 and d6 prices raised: d4 about 4 to 9 minutes (the coin stage), d6 about 8 to 12; the very first Copper coin costs 10 instead of 15 so the single-coin opening is a little shorter (Forest: shorten the single coin to Copper coin, not the whole coin stage), d8 11 to 15, d10 23 to 36 |
 | 78 | Coin denominations | Forest tried 0.05 to 1 in six steps, then went back to 0.1, 0.3, 1 so numbers merge cleanly (Platinum 3 and Crown 9 stay); coins can be bought in every size in the coin stage and leave the shop at the d4; goals pay nothing in the coin stage |
 | 55 | Coin values (after playing M0) | Coin is 0/1; bought coins are small change (Copper 0.1, Silver 0.3, Gold 1) |
 | 56 | Pacing (after playing M0) | Too fast at first, then a much slower curve was "impossible"; went back and re-tuned in between |
