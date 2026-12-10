@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BAL, COIN_START_GRADE, DICE, GRADES, HELPERS, shareOf, tierOf } from '../src/core/data';
+import { BAL, BILLS, THEMED_COINS, COIN_START_GRADE, DICE, GRADES, HELPERS, shareOf, tierOf } from '../src/core/data';
 import { COMBO_CAP, scoreCombos } from '../src/core/combos';
 import { Game, newState, topGrade } from '../src/core/game';
 import { formatNumber } from '../src/core/format';
@@ -359,7 +359,7 @@ describe('saves and formatting', () => {
     // The goal carries on from the die in hand.
     const before = goalAt(s.goal - 1);
     expect(before).toEqual({ kind: 'hand', tier: s.handTier, grade: 1 });
-    expect(s.version).toBe(5);
+    expect(s.version).toBe(6);
   });
 
   it('round-trips through export and import', () => {
@@ -616,5 +616,83 @@ describe('mystery bags', () => {
     // Junk in a save is dropped.
     const odd = normalize({ ...g.state, mystery: { 'wood-d6': { stars: 99, chase: 1 }, nonsense: { stars: 1 } } });
     expect(odd.mystery).toEqual({ 'wood-d6': { stars: 5, chase: false } });
+  });
+});
+
+describe('themed coins and bills', () => {
+  it('sells themed coins in the coin stage, each dearer than the last', () => {
+    const g = new Game(newState(), high);
+    g.state.pips = 1e6;
+    const first = g.themedPrice('loonie');
+    expect(g.buyThemed('loonie')).toBe(true);
+    expect(g.themedPrice('loonie')).toBeGreaterThan(first);
+    expect(g.state.coinCase.loonie).toBe(1);
+    expect(g.buyThemed('nope')).toBe(false);
+    g.state.handTier = 1;
+    expect(g.buyThemed('toonie')).toBe(false); // not sold once a d4 is in hand
+  });
+
+  it('each kind in the case lifts every payout, and its coins flip with the table', () => {
+    const g = new Game(newState(), () => 0.01); // low rng: every themed coin lands heads
+    const plain = g.globalMult();
+    g.state.coinCase.toonie = 2;
+    g.state.coinCase.yen = 1;
+    expect(g.caseKinds()).toBe(2);
+    expect(g.globalMult()).toBeCloseTo(plain * (1 + 2 * BAL.caseBonus));
+    const ev = g.rollTable(false)!;
+    const themed = (2 * 2 + 4) * g.globalMult();
+    expect(ev.total).toBeGreaterThanOrEqual(themed - 1e-9);
+    expect(ev.total).toBeLessThan(themed * 3);
+    expect(g.expectedThemed()).toBeCloseTo(0.5 * (2 * 2 + 4) * g.globalMult());
+  });
+
+  it('keeps the case through a Recast but spends the bills', () => {
+    const g = new Game(newState(), high);
+    g.state.coinCase.us50 = 3;
+    g.state.bills['5'] = 2;
+    g.state.handTier = BAL.recastTier;
+    g.state.runPips = 1e12;
+    expect(g.recast()).toBeGreaterThan(0);
+    expect(g.state.coinCase.us50).toBe(3);
+    expect(g.state.bills['5']).toBe(0);
+  });
+
+  it('bills pay interest every second, including offline', () => {
+    const now = 1_000_000_000;
+    const g = new Game(newState(now), high);
+    g.state.pips = 1e6;
+    const price = g.billPrice(10);
+    expect(g.buyBill(10)).toBe(true);
+    expect(g.state.pips).toBe(1e6 - price);
+    expect(g.billTotal()).toBe(10);
+    const perSec = g.billIncome();
+    expect(perSec).toBeCloseTo(10 * BAL.billRate);
+    expect(g.incomePerSecond()).toBeCloseTo(perSec);
+    const before = g.state.pips;
+    g.tick(2);
+    expect(g.state.pips).toBeCloseTo(before + perSec * 2);
+    g.state.lastSeen = now;
+    const away = g.applyOffline(now + 3600_000)!;
+    expect(away.earned).toBeCloseTo(perSec * 3600);
+    expect(g.buyBill(7)).toBe(false);
+  });
+
+  it('bigger bills cost less per dollar, and prices follow the hand die', () => {
+    const g = new Game(newState(), high);
+    expect(g.billPrice(100) / 100).toBeLessThan(g.billPrice(1));
+    const coinPrice = g.billPrice(1);
+    g.state.handTier = 1;
+    expect(g.billPrice(1)).toBeGreaterThan(coinPrice);
+    expect(BILLS.length).toBe(BAL.billBulkDiscount.length);
+  });
+
+  it('round-trips the case and the bills through a save', () => {
+    const g = new Game(newState(), high);
+    g.state.coinCase.denarius = 2;
+    g.state.bills['20'] = 3;
+    const copy = importSave(exportSave(g.state))!;
+    expect(copy.coinCase.denarius).toBe(2);
+    expect(copy.bills['20']).toBe(3);
+    expect(Object.keys(copy.coinCase).length).toBe(THEMED_COINS.length);
   });
 });
