@@ -634,6 +634,20 @@ export class Game {
     return Math.max(1, Math.ceil(def.heads * BAL.themedPricePerHead * BAL.themedPriceGrowth ** (this.state.coinCase[id] ?? 0) * this.discount()));
   }
 
+  /** Two fantasy coins of one kind merge into one of the next kind up. The last kind has nowhere to go. */
+  canMergeThemed(id: string): boolean {
+    const i = THEMED_COINS.findIndex((c) => c.id === id);
+    return i >= 0 && i < THEMED_COINS.length - 1 && (this.state.coinCase[id] ?? 0) >= BAL.gradeMergeNeed;
+  }
+
+  mergeThemed(id: string): boolean {
+    if (!this.canMergeThemed(id)) return false;
+    const next = THEMED_COINS[THEMED_COINS.findIndex((c) => c.id === id) + 1].id;
+    this.state.coinCase[id] -= BAL.gradeMergeNeed;
+    this.state.coinCase[next] = (this.state.coinCase[next] ?? 0) + 1;
+    return true;
+  }
+
   /** Themed coins are sold in the coin stage only, like the plain coins. */
   canBuyThemed(): boolean {
     return this.state.handTier === 0;
@@ -823,6 +837,12 @@ export class Game {
           }
         }
         while (this.mergeUp(tier)) {
+          merges++;
+          progress = true;
+        }
+      }
+      for (const c of THEMED_COINS) {
+        while (this.mergeThemed(c.id)) {
           merges++;
           progress = true;
         }

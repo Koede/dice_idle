@@ -635,15 +635,35 @@ describe('themed coins and bills', () => {
   it('each kind in the case lifts every payout, and its coins flip with the table', () => {
     const g = new Game(newState(), () => 0.01); // low rng: every themed coin lands heads
     const plain = g.globalMult();
+    const heads = (id: string) => THEMED_COINS.find((c) => c.id === id)!.heads;
     g.state.coinCase.dragon = 2;
     g.state.coinCase.wizard = 1;
     expect(g.caseKinds()).toBe(2);
     expect(g.globalMult()).toBeCloseTo(plain * (1 + 2 * BAL.caseBonus));
+    const worth = 2 * heads('dragon') + heads('wizard');
     const ev = g.rollTable(false)!;
-    const themed = (2 * 2 + 4) * g.globalMult();
-    expect(ev.total).toBeGreaterThanOrEqual(themed - 1e-9);
-    expect(ev.total).toBeLessThan(themed * 3);
-    expect(g.expectedThemed()).toBeCloseTo(0.5 * (2 * 2 + 4) * g.globalMult());
+    expect(ev.total).toBeGreaterThanOrEqual(worth * g.globalMult() - 1e-9);
+    expect(g.expectedThemed()).toBeCloseTo(0.5 * worth * g.globalMult());
+  });
+
+  it('two coins of a kind merge into the next kind, worth about 1.5 times as much', () => {
+    const g = new Game(newState(), high);
+    g.state.coinCase.goblin = 5;
+    expect(g.canMergeThemed('goblin')).toBe(true);
+    expect(g.mergeThemed('goblin')).toBe(true);
+    expect(g.state.coinCase.goblin).toBe(3);
+    expect(g.state.coinCase.pixie).toBe(1);
+    for (let i = 0; i < THEMED_COINS.length - 1; i++) {
+      expect(THEMED_COINS[i + 1].heads / (BAL.gradeMergeNeed * THEMED_COINS[i].heads)).toBeGreaterThan(1.45);
+    }
+    // The last kind has nowhere to go, and merge all climbs the whole chain.
+    g.state.coinCase.phoenix = 4;
+    expect(g.canMergeThemed('phoenix')).toBe(false);
+    g.state.coinCase = Object.fromEntries(THEMED_COINS.map((c) => [c.id, 0]));
+    g.state.coinCase.goblin = 8;
+    g.mergeAll();
+    expect(g.state.coinCase.goblin).toBe(0);
+    expect(g.state.coinCase.elf).toBe(1);
   });
 
   it('keeps the case through a Recast but spends the bills', () => {

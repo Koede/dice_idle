@@ -287,7 +287,8 @@ export class TableScene {
     }
     this.hand = new DieVisual(s.handTier, s.handGrade, new THREE.Vector3(0, 0, 0.3));
     this.scene.add(this.hand.mesh);
-    const slots = this.pileSlots(visible.length);
+    // Coin case coins take the next places in the pile's rings, after the dice.
+    const slots = this.pileSlots(visible.length + caseIds.length);
     this.pile = visible.slice(0, slots.length).map((v, i) => new DieVisual(v.tier, v.grade, slots[i]));
     for (const d of this.pile) this.scene.add(d.mesh);
     const ring = this.mysterySlots(themed.length);
@@ -296,7 +297,8 @@ export class TableScene {
       return new DieVisual(def.tier, 0, ring[i], DIE_SCALE, { id: def.id, ...look, chase: own.chase });
     });
     for (const d of this.mystery) this.scene.add(d.mesh);
-    const casedAt = this.casedSlots(caseIds.length);
+    const fallback = this.casedSlots(caseIds.length);
+    const casedAt = caseIds.map((_, i) => slots[visible.length + i] ?? fallback[i]);
     this.cased = caseIds.map((id, i) => {
       const def = THEMED_COINS.find((c) => c.id === id)!;
       return new DieVisual(0, 1, casedAt[i], DIE_SCALE * 0.8, {
