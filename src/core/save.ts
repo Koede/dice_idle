@@ -1,7 +1,7 @@
-import { BILLS, DICE, HELPERS, PERKS, TOKEN_UPGRADES, UPGRADES, gradesFor, tierOf } from './data';
+import { BILLS, DICE, HELPERS, PERKS, TOKEN_UPGRADES, UPGRADES, gradesFor, startGrade, tierOf } from './data';
 import { BAGS, BAG_RULES, MYSTERY, newBagState } from './bags';
 import { GOALS } from './goals';
-import { newState, startGrade, type GameState } from './game';
+import { newState, type GameState } from './game';
 
 const KEY = 'idle-die-save-v1';
 
