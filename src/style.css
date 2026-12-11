@@ -68,11 +68,11 @@ button:disabled { cursor: default; }
 .goal .reward { flex: none; font-size: 12px; font-weight: bold; color: var(--accent); white-space: nowrap; }
 .goal .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(0, 0, 0, 0.5); }
 .goal .bar div { height: 100%; background: linear-gradient(90deg, #e2b23c, #ffd27a); transition: width 0.25s; }
-.goal.done { border-color: #ffd27a; animation: goalGlow 1.2s ease-in-out infinite alternate; }
-.goal.done button { flex: none; padding: 6px 12px; font-size: 13px; font-weight: bold; border-radius: 9px; background: linear-gradient(180deg, #f6c853, #c98a1c); color: #2a1b10; border: 1px solid #ffe3a0; white-space: nowrap; animation: claimPulse 0.9s ease-in-out infinite alternate; }
+.goal.done { border-color: #ffd27a; }
+.goal.done button { flex: none; padding: 6px 12px; font-size: 13px; font-weight: bold; border-radius: 9px; background: linear-gradient(180deg, #f6c853, #c98a1c); color: #2a1b10; border: 1px solid #ffe3a0; white-space: nowrap; }
 @keyframes goalGlow { from { box-shadow: 0 0 8px rgba(255, 210, 122, 0.3); } to { box-shadow: 0 0 22px rgba(255, 210, 122, 0.7); } }
 @keyframes claimPulse { from { transform: scale(1); } to { transform: scale(1.06); } }
-.popup.goalpop { font-size: 22px; color: #ffd27a; }
+.popup.goalpop { font-size: 16px; color: #ffd27a; }
 @media (min-width: 900px), (max-height: 520px) {
   #goal { top: 12px; left: 50%; right: auto; transform: translateX(-50%); width: min(440px, 44%); }
 }
@@ -189,23 +189,24 @@ p.cap, p.note { margin: 6px 2px 2px; font-size: 12px; line-height: 1.4; color: v
   transform: translate(-50%, -50%);
   color: #fff3c4;
   font-weight: bold;
-  font-size: 16px;
+  font-size: 14px;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
-  animation: floatUp 1.1s ease-out forwards;
+  opacity: 0.92;
+  animation: floatUp 0.9s ease-out forwards;
   white-space: nowrap;
 }
-.popup.big { font-size: 26px; color: var(--accent); }
+.popup.big { font-size: 18px; color: var(--accent); }
 @keyframes floatUp {
   from { opacity: 1; margin-top: 0; }
-  to { opacity: 0; margin-top: -60px; }
+  to { opacity: 0; margin-top: -36px; }
 }
-.popup.combo { font-size: 18px; color: #9fe0ff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); white-space: nowrap; }
-.popup.lucky { font-size: 16px; color: #8fd18a; }
-.popup.tokens { font-size: 17px; color: #f3d27a; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75); white-space: nowrap; }
-.popup.smith { font-size: 16px; color: #ffb070; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); white-space: nowrap; }
-.popup.charm { font-size: 15px; color: #b6f27a; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); white-space: nowrap; }
-.popup.bank { font-size: 15px; color: #ffd27a; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); white-space: nowrap; }
-.popup.tokens { font-size: 15px; color: #9fe0ff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); white-space: nowrap; }
+.popup.combo { font-size: 13px; color: #9fe0ff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); white-space: nowrap; }
+.popup.lucky { font-size: 12px; color: #8fd18a; }
+.popup.tokens { font-size: 12px; color: #f3d27a; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75); white-space: nowrap; }
+.popup.smith { font-size: 12px; color: #ffb070; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); white-space: nowrap; }
+.popup.charm { font-size: 12px; color: #b6f27a; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); white-space: nowrap; }
+.popup.bank { font-size: 12px; color: #ffd27a; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); white-space: nowrap; }
+.popup.tokens { font-size: 12px; color: #9fe0ff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); white-space: nowrap; }
 
 
 /* ---------- modal ---------- */
@@ -251,24 +252,24 @@ select {
 }
 
 /* ---------- big moments ---------- */
-/* Banners for big moments. */
-#banner { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); pointer-events: none; text-align: center; opacity: 0; z-index: 3; white-space: nowrap; }
-#banner.show { animation: bannerPop 1.8s ease-out forwards; }
-#banner .title { font-size: 44px; font-weight: bold; color: #fff3c4; text-shadow: 0 3px 0 #8a5a00, 0 6px 18px rgba(0, 0, 0, 0.7); letter-spacing: 1px; }
-#banner.gold .title { font-size: 56px; color: #ffd27a; }
-#banner.combo .title { color: #9fe0ff; text-shadow: 0 3px 0 #2a6a8a, 0 6px 18px rgba(0, 0, 0, 0.7); }
-#banner .sub { font-size: 17px; color: #f3e6d0; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); margin-top: 4px; }
+/* Big moments get a small toast under the goal, not a poster over the table. */
+#banner { position: absolute; left: 50%; top: 108px; transform: translateX(-50%); pointer-events: none; text-align: center; opacity: 0; z-index: 3; white-space: nowrap; padding: 5px 14px; border-radius: 999px; background: rgba(22, 14, 10, 0.78); border: 1px solid rgba(242, 193, 78, 0.3); }
+#banner.show { animation: bannerPop 1.5s ease-out forwards; }
+#banner .title { display: inline; font-size: 16px; font-weight: bold; color: #ffe29a; }
+#banner.gold .title { color: #ffd27a; }
+#banner.combo .title { color: #9fe0ff; }
+#banner .sub { display: inline; margin-left: 8px; font-size: 12px; color: #cdb892; }
+@media (min-width: 900px), (max-height: 520px) { #banner { top: 64px; } }
 @keyframes bannerPop {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
-  14% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); }
-  24% { transform: translate(-50%, -50%) scale(1); }
-  75% { opacity: 1; transform: translate(-50%, -54%) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -62%) scale(0.96); }
+  0% { opacity: 0; transform: translate(-50%, -8px); }
+  12% { opacity: 1; transform: translate(-50%, 0); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -4px); }
 }
 
 /* Confetti and glints float above everything. */
 #fx { position: fixed; inset: 0; pointer-events: none; z-index: 50; overflow: hidden; }
-.confetti { position: absolute; width: 7px; height: 11px; border-radius: 2px; animation: confettiFly 1.2s cubic-bezier(0.2, 0.7, 0.4, 1) forwards; }
+.confetti { position: absolute; width: 5px; height: 7px; border-radius: 2px; animation: confettiFly 1.2s cubic-bezier(0.2, 0.7, 0.4, 1) forwards; }
 @keyframes confettiFly {
   0% { transform: translate(-50%, -50%) rotate(0deg); opacity: 1; }
   35% { transform: translate(calc(-50% + var(--dx) * 0.6), calc(-50% + var(--up))) rotate(calc(var(--r) * 0.4)); opacity: 1; }
@@ -375,5 +376,6 @@ ul.rules li { margin: 5px 0; }
   #sheet { height: auto; }
 }
 @media (max-height: 520px) and (max-width: 899px) {
+  #banner { top: 108px; }
   #goal { top: 56px; left: 12px; right: 12px; width: auto; transform: none; }
 }
