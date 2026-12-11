@@ -1,4 +1,4 @@
-import { BAL, BILLS, COIN_START_GRADE, DICE, HELPERS, PERKS, TOKEN_UPGRADES, UPGRADES, gradeName, gradesFor } from '../core/data';
+import { BAL, BILLS, COIN_START_GRADE, DICE, HELPERS, PERKS, TOKEN_UPGRADES, UPGRADES, dieLabel, gradeName, gradesFor } from '../core/data';
 import { formatNumber } from '../core/format';
 import { topGrade, type Game } from '../core/game';
 import { portraitUrl } from '../render/portraits';
@@ -18,8 +18,7 @@ function buyButton(act: string, arg: number | string, label: string, cost: numbe
   return `<button class="wide" data-act="${act}" data-arg="${arg}" ${disabled}><span>${label}</span><span class="cost">${fmt(cost)}${unit}</span></button>`;
 }
 
-const dieName = (tier: number, grade: number) =>
-  tier === 0 ? `${gradeName(0, grade)} coin` : `${gradeName(tier, grade)} ${DICE[tier].name}`;
+const dieName = dieLabel;
 
 export function renderTopbar(game: Game): string {
   const s = game.state;
@@ -69,8 +68,8 @@ export function renderLeft(game: Game): string {
   }
 
   // ----- Bank -----
-  if (s.totalPips >= 60 || game.billTotal() > 0) {
-    html += `<h2>Bank</h2>`;
+  if (game.bankOpen() || game.billTotal() > 0) {
+    html += `<h2>Marlo's Bank</h2>`;
     for (const b of BILLS) {
       const have = s.bills[String(b)] ?? 0;
       if (game.billPrice(b) > Math.max(s.pips, 1) * 6 && have === 0) continue;
@@ -178,7 +177,7 @@ function recastHtml(game: Game, fmt: (n: number) => string): string {
   if (game.canRecast() || s.totalEmbers > 0) {
     const preview = game.embersPreview();
     html += `<h2>Recast</h2><div class="recast">
-      <p class="note">Melt everything down and start again from the coin. You keep Embers and their perks. Every Ember you ever earn also adds ${Math.round(2)}% to all payouts.</p>
+      <p class="note">Melt everything down and start again from the coin. You keep Embers and their perks. Embers are spent on perks, so they pay once.</p>
       ${
         game.canRecast()
           ? `<button class="wide" data-act="recast"><span>Recast now</span><span class="cost">+${fmt(preview)} Embers</span></button>`

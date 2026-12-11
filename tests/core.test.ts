@@ -5,7 +5,7 @@ import { Game, newState, topGrade } from '../src/core/game';
 import { formatNumber } from '../src/core/format';
 import { dieLabel, goalAt } from '../src/core/goals';
 import { exportSave, importSave, normalize } from '../src/core/save';
-import { BAGS, BAG_RULES, MYSTERY, RARITIES, chaseChance, themePoints } from '../src/core/bags';
+import { BAGS, BAG_RULES, MYSTERY, RARITIES, THEMES, chaseChance, themePoints } from '../src/core/bags';
 
 /** The combo multiplier for a raw bonus, after the soft cap. */
 const softCap = (raw: number) => 1 + COMBO_CAP * (1 - Math.exp(-raw / COMBO_CAP));
@@ -320,10 +320,10 @@ describe('helpers', () => {
 });
 
 describe('recast', () => {
-  it('needs a d8, gives Embers, and keeps perks', () => {
+  it('needs a d20, gives Embers, and keeps perks', () => {
     const g = new Game(newState(), high);
     expect(g.canRecast()).toBe(false);
-    g.state.handTier = 3;
+    g.state.handTier = BAL.recastTier;
     g.state.runPips = 1e9;
     g.state.perks.friends = 1;
     expect(g.embersPreview()).toBe(1 + 5);
@@ -331,7 +331,8 @@ describe('recast', () => {
     expect(g.state.handTier).toBe(0);
     expect(g.state.embers).toBe(6);
     expect(g.state.helpers.roller).toBe(1);
-    expect(g.globalMult()).toBeCloseTo(1 + 6 * 0.02);
+    // Embers are spent on perks, so they add nothing to payouts by themselves.
+    expect(g.globalMult()).toBeCloseTo(1);
   });
 });
 
@@ -419,7 +420,7 @@ describe('mystery bags', () => {
       expect(BAGS[1].odds[r]).toBeGreaterThan(BAGS[0].odds[r]);
       expect(BAGS[2].odds[r]).toBeGreaterThan(BAGS[1].odds[r]);
     }
-    expect(MYSTERY.length).toBe(60);
+    expect(MYSTERY.length).toBe(15);
   });
 
   it('a bag costs Tokens, gives a die, and the next one of its kind is dearer', () => {
@@ -429,9 +430,9 @@ describe('mystery bags', () => {
     const got = g.openBag('pouch')!;
     expect(got).toHaveLength(1);
     expect(got[0]).toMatchObject({ outcome: 'new', chase: false, stars: 0 });
-    expect(got[0].def.id).toBe('wood-d6');
+    expect(got[0].def.id).toBe('moss-d6');
     expect(g.state.tokens).toBe(1e9 - price);
-    expect(g.state.mystery['wood-d6']).toEqual({ stars: 0, chase: false });
+    expect(g.state.mystery['moss-d6']).toEqual({ stars: 0, chase: false });
     expect(g.bagCost('pouch')).toBe(Math.ceil(300 * 1.15));
     expect(g.bagCost('bag')).toBe(5000);
   });
@@ -490,49 +491,42 @@ describe('mystery bags', () => {
     expect(chaseChance(BAGS[0], g.state.bags.sinceChase)).toBeCloseTo(0.011);
     const r = g.openBag('pouch')![0];
     expect(r).toMatchObject({ chase: true, outcome: 'chase' });
-    expect(g.state.mystery['wood-d6'].chase).toBe(true);
+    expect(g.state.mystery['moss-d6'].chase).toBe(true);
     expect(g.state.bags.sinceChase).toBe(0);
   });
 
   it('a theme grows stronger with more of its dice, with steps at 2, 4 and 5', () => {
     const owned: Record<string, { stars: number; chase: boolean }> = {};
-    const ids = MYSTERY.filter((m) => m.theme === 'wood').map((m) => m.id);
+    const ids = MYSTERY.filter((m) => m.theme === 'moss').map((m) => m.id);
     const points = ids.map((id) => {
       owned[id] = { stars: 0, chase: false };
-      return themePoints(owned, 'wood');
+      return themePoints(owned, 'moss');
     });
     expect(points).toEqual([1, 3, 4, 7, 11]);
     owned[ids[0]].chase = true;
-    expect(themePoints(owned, 'wood')).toBe(12);
-    expect(themePoints(owned, 'bone')).toBe(0);
-    // Wood: all dice pay 1% more per point.
-    const g = atD6(seq(0.5));
-    const plain = g.globalMult();
-    g.state.mystery = owned;
-    g.refreshSynergy();
-    expect(g.globalMult()).toBeCloseTo(plain * 1.12);
+    expect(themePoints(owned, 'moss')).toBe(12);
+    expect(themePoints(owned, 'star')).toBe(0);
   });
 
-  it('each theme feeds its own bonus', () => {
+  it('there are three themes, each with a number that nothing else in the game changes', () => {
+    expect(THEMES.map((t) => t.id)).toEqual(['moss', 'cheese', 'star']);
     const g = atD6(seq(0.5));
-    const base = { lucky: g.pLucky(), low: g.pLow(), bias: g.pBias(), price: g.diePrice(2) };
+    const base = { lucky: g.luckyMult(), bag: g.bagCost('pouch'), pay: g.globalMult(), unit: 0 };
     for (const m of MYSTERY) g.state.mystery[m.id] = { stars: 0, chase: false };
     g.refreshSynergy();
-    expect(g.pLucky()).toBeCloseTo(base.lucky + 11 * 0.0025);
-    expect(g.pLow()).toBeCloseTo(base.low + 11 * 0.0075);
-    expect(g.pBias()).toBeCloseTo(base.bias + 11 * 0.005);
-    expect(g.diePrice(2)).toBe(Math.ceil(base.price * (1 - 11 * 0.005)));
-    expect(g.themeBonus('candy')).toBeCloseTo(0.22);
+    expect(g.luckyMult()).toBeCloseTo(base.lucky + 11 * 0.05);
+    expect(g.bagCost('pouch')).toBe(Math.ceil(BAGS[0].base * (1 - 11 * 0.01)));
+    expect(g.globalMult()).toBeCloseTo(base.pay); // themes never touch the all-payout number
   });
 
   it('a mystery die pays a share of what the hand die pays, more with stars and as a chaser', () => {
     const g = atD6(seq(0.5));
-    g.state.mystery['bone-d12'] = { stars: 0, chase: false };
+    g.state.mystery['star-d12'] = { stars: 0, chase: false };
     g.refreshSynergy();
     // Bone adds a little luck to both, so compare like with like.
     const share = () => g.expectedMystery() / g.expectedHand();
     expect(share()).toBeCloseTo(RARITIES[2].share, 6);
-    g.state.mystery['bone-d12'] = { stars: 5, chase: true };
+    g.state.mystery['star-d12'] = { stars: 5, chase: true };
     g.refreshSynergy();
     expect(share()).toBeCloseTo(RARITIES[2].share * 2 * 2, 6);
     // It follows the hand die up the ladder.
@@ -556,21 +550,15 @@ describe('mystery bags', () => {
     expect(e.total).toBeCloseTo(paid * e.combo.mult);
   });
 
-  it('the newer themes each change their own number', () => {
+  it('Moss makes mystery dice pay more', () => {
     const g = atD6(seq(0.5));
-    g.state.mystery['wood-d6'] = { stars: 0, chase: false };
-    const wood = g.ownedMystery()[0];
-    const before = { lucky: g.luckyMult(), bag: g.bagCost('pouch'), up: g.upgradeCost('mult'), hire: g.helperCost('roller'), combo: g.comboBoost(), off: g.offlineCapHours(), unit: g.mysteryUnit(wood.def, wood.own) };
-    for (const m of MYSTERY) if (['obsidian', 'ember', 'frost', 'moss', 'cheese', 'star'].includes(m.theme)) g.state.mystery[m.id] = { stars: 0, chase: false };
+    g.state.mystery['moss-d6'] = { stars: 0, chase: false };
     g.refreshSynergy();
-    // A full set is 5 dice + 3 set points = 8... plus the steps at 2 and 4: 5 + 1 + 2 + 3 = 11 points.
-    expect(g.luckyMult()).toBeCloseTo(before.lucky + 11 * 0.05);
-    expect(g.bagCost('pouch')).toBe(Math.ceil(BAGS[0].base * (1 - 0.11)));
-    expect(g.upgradeCost('mult')).toBeLessThan(before.up);
-    expect(g.helperCost('roller')).toBeLessThan(before.hire);
-    expect(g.comboBoost()).toBeCloseTo(before.combo + 11 * 0.015);
-    expect(g.offlineCapHours()).toBeCloseTo(before.off + 11 / 6);
-    expect(g.mysteryUnit(wood.def, wood.own)).toBeCloseTo(before.unit * (1 + 11 * 0.03));
+    const first = g.ownedMystery()[0];
+    const before = g.mysteryUnit(first.def, first.own);
+    for (const m of MYSTERY) g.state.mystery[m.id] = { stars: 0, chase: false };
+    g.refreshSynergy();
+    expect(g.mysteryUnit(first.def, first.own)).toBeCloseTo((before / 1.03) * (1 + 11 * 0.03));
   });
 
   it('a goal pays a small share of what you earned on it, between a floor and a cap of seconds of income', () => {
@@ -602,7 +590,7 @@ describe('mystery bags', () => {
     g.openBag('pouch');
     g.state.handTier = BAL.recastTier;
     g.state.runPips = 1e12;
-    expect(g.state.mystery['wood-d6']).toEqual({ stars: 1, chase: false });
+    expect(g.state.mystery['moss-d6']).toEqual({ stars: 1, chase: false });
     const back = importSave(exportSave(g.state))!;
     expect(back.mystery).toEqual(g.state.mystery);
     expect(back.bags).toEqual(g.state.bags);
@@ -611,11 +599,11 @@ describe('mystery bags', () => {
     expect(g.state.mystery).toEqual({});
     expect(g.state.bags.bought.pouch).toBe(0);
     expect(g.bagCost('pouch')).toBe(BAGS[0].base);
-    expect(g.themeBonus('wood')).toBe(0);
+    expect(g.themeBonus('moss')).toBe(0);
     expect(g.bagsUnlocked()).toBe(false);
     // Junk in a save is dropped.
-    const odd = normalize({ ...g.state, mystery: { 'wood-d6': { stars: 99, chase: 1 }, nonsense: { stars: 1 } } });
-    expect(odd.mystery).toEqual({ 'wood-d6': { stars: 5, chase: false } });
+    const odd = normalize({ ...g.state, mystery: { 'moss-d6': { stars: 99, chase: 1 }, nonsense: { stars: 1 } } });
+    expect(odd.mystery).toEqual({ 'moss-d6': { stars: 5, chase: false } });
   });
 });
 
@@ -652,11 +640,13 @@ describe('bills and the token coin', () => {
     const g = new Game(newState(now), high);
     g.state.pips = 1e6;
     const price = g.billPrice(10);
+    expect(g.buyBill(10)).toBe(false); // the Bank opens when Marlo is hired
+    g.state.helpers.banker = 1;
     expect(g.buyBill(10)).toBe(true);
     expect(g.state.pips).toBe(1e6 - price);
     expect(g.billTotal()).toBe(10);
     const perSec = g.billIncome();
-    expect(perSec).toBeCloseTo(10 * BAL.billRate);
+    expect(perSec).toBeCloseTo(10 * BAL.billRate * (1 + BAL.bankerInterest));
     expect(g.incomePerSecond()).toBeCloseTo(perSec);
     const before = g.state.pips;
     g.tick(2);
@@ -709,7 +699,7 @@ describe('helper quirks', () => {
     g.state.bills['10'] = 1;
     const plain = g.billIncome();
     g.state.helpers.banker = 4;
-    expect(g.billIncome()).toBeCloseTo(plain * (1 + 4 * BAL.bankerInterest) * (1 + 0.15 * 4), 5);
+    expect(g.billIncome()).toBeCloseTo(plain * (1 + 4 * BAL.bankerInterest), 5);
     const m = new Game(newState(), () => 0.99);
     m.state.handTier = 4;
     m.state.pile[1][0] = 4;

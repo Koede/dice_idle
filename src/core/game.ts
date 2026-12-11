@@ -3,7 +3,6 @@ import {
   BILLS,
   COIN_START_GRADE,
   DICE,
-  EMBER_BONUS,
   HELPERS,
   PERKS,
   TOKEN_UPGRADES,
@@ -205,11 +204,8 @@ export class Game {
     const s = this.state;
     return (
       1.2 ** this.up('mult') *
-      (1 + 0.15 * s.helpers.banker) *
-      (1 + 0.2 * Math.max(0, s.helpers.roller - 1)) *
-      1.5 ** s.perks.kindling *
-      (1 + EMBER_BONUS * s.totalEmbers) *
-      (1 + this.themeBonus('wood'))
+      (1 + BAL.pipPayout * Math.max(0, s.helpers.roller - 1)) *
+      1.5 ** s.perks.kindling
     );
   }
 
@@ -226,16 +222,16 @@ export class Game {
 
   /** Chance that a face below average is rolled again. */
   pLow(): number {
-    return Math.min(0.6, 0.04 * this.state.helpers.charmer) + this.themeBonus('crystal');
+    return Math.min(0.6, 0.04 * this.state.helpers.charmer);
   }
 
   /** Chance that a die rolls twice and keeps the higher face. */
   pBias(): number {
-    return Math.min(0.5, 0.04 * this.state.tokenUps.bias) + this.themeBonus('ghost');
+    return Math.min(0.5, 0.04 * this.state.tokenUps.bias);
   }
 
   pLucky(): number {
-    return Math.min(0.5, 0.02 * this.up('lucky') + 0.01 * this.state.helpers.charmer) + this.themeBonus('bone');
+    return Math.min(0.5, 0.02 * this.up('lucky'));
   }
 
   manualBonus(): number {
@@ -248,7 +244,7 @@ export class Game {
   }
 
   comboBoost(): number {
-    return 1 + 0.2 * this.state.helpers.spotter + 0.1 * this.state.tokenUps.eyes + this.themeBonus('ember');
+    return 1 + 0.1 * this.state.tokenUps.eyes;
   }
 
   /** Seconds per table roll, set by the hand die. */
@@ -260,7 +256,7 @@ export class Game {
   }
 
   offlineCapHours(): number {
-    return BAL.offlineCapHours + 2 * this.state.helpers.banker + 4 * this.state.perks.coals + this.themeBonus('frost');
+    return BAL.offlineCapHours + 2 * this.state.helpers.banker + 4 * this.state.perks.coals;
   }
 
   /** Expected face after the low-face reroll and the keep-the-higher bias. */
@@ -515,11 +511,12 @@ export class Game {
       mystery.push(r);
     }
     const total = sum * combo.mult;
-    const comboTokens = combo.tokens * (1 + 0.25 * s.helpers.spotter) * (1 + this.themeBonus('candy'));
+    const comboTokens = combo.tokens * (1 + 0.25 * s.helpers.spotter);
     // Tokens come from a separate token coin that flips with the table (from the d4 on). It pays on every flip,
-    // by the face it lands on, and combos pay their Tokens on top.
+    // by the face it lands on times the roll's combo bonus, and combos pay their own Tokens on top.
     const tokenHeads = s.handTier > 0 ? this.rng() < Math.min(0.95, this.pHeads() + (combo.mult > 1 ? BAL.spotterHeads * s.helpers.spotter : 0)) : null;
-    const faceTokens = tokenHeads === null ? 0 : (tokenHeads ? BAL.tokenFaceHeads : BAL.tokenFaceTails) * (1 + 0.25 * s.helpers.spotter) * (1 + this.themeBonus('candy'));
+    // The face pays, and a combo multiplies it: the coin pays most on the rolls that make combos.
+    const faceTokens = tokenHeads === null ? 0 : (tokenHeads ? BAL.tokenFaceHeads : BAL.tokenFaceTails) * (1 + 0.25 * s.helpers.spotter) * combo.mult;
     const tokens = tokenHeads === null ? 0 : faceTokens + comboTokens;
     s.tokens += tokens;
     s.comboAvg = s.comboAvg * 0.95 + combo.mult * 0.05;
@@ -570,7 +567,7 @@ export class Game {
   // ---------- buying dice ----------
 
   private discount(): number {
-    return 0.92 ** this.up('haggle') * (1 - this.themeBonus('brass'));
+    return 0.92 ** this.up('haggle');
   }
 
   diePrice(tier: number): number {
@@ -626,6 +623,11 @@ export class Game {
     return DICE[this.state.handTier].tierMult;
   }
 
+  /** The Bank is Marlo's job: it opens when he is hired. */
+  bankOpen(): boolean {
+    return this.state.helpers.banker > 0;
+  }
+
   billPrice(value: number): number {
     const i = BILLS.indexOf(value as (typeof BILLS)[number]);
     const owned = this.state.bills[String(value)] ?? 0;
@@ -633,7 +635,7 @@ export class Game {
   }
 
   buyBill(value: number): boolean {
-    if (!BILLS.includes(value as (typeof BILLS)[number]) || !this.spend(this.billPrice(value))) return false;
+    if (!this.bankOpen() || !BILLS.includes(value as (typeof BILLS)[number]) || !this.spend(this.billPrice(value))) return false;
     this.state.bills[String(value)] = (this.state.bills[String(value)] ?? 0) + 1;
     return true;
   }
@@ -778,7 +780,7 @@ export class Game {
 
   upgradeCost(id: UpgradeId): number {
     const d = UPGRADES.find((u) => u.id === id)!;
-    return Math.ceil(d.base * d.growth ** this.state.upgrades[id] * (1 - this.themeBonus('obsidian')));
+    return Math.ceil(d.base * d.growth ** this.state.upgrades[id]);
   }
 
   buyUpgrade(id: UpgradeId): boolean {
@@ -790,7 +792,7 @@ export class Game {
 
   helperCost(id: HelperId): number {
     const d = HELPERS.find((h) => h.id === id)!;
-    return Math.ceil(d.hire * d.growth ** this.state.helpers[id] * (1 - this.themeBonus('obsidian')));
+    return Math.ceil(d.hire * d.growth ** this.state.helpers[id]);
   }
 
   helperVisible(id: HelperId): boolean {
