@@ -60,23 +60,6 @@ button:disabled { cursor: default; }
 .g.tok { border-radius: 50%; background: radial-gradient(circle at 35% 30%, #e3f7ff, #4aa8d8); box-shadow: 0 0 0 1px rgba(10, 40, 60, 0.6); }
 .g.emb { width: 10px; height: 14px; border-radius: 50% 50% 50% 50% / 68% 68% 32% 32%; background: linear-gradient(#ffd27a, #ff6a2a); }
 
-/* ---------- goal: one slim pill ---------- */
-#goal { position: absolute; z-index: 2; top: 62px; left: 12px; right: 12px; pointer-events: none; }
-.goal { pointer-events: auto; position: relative; display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 7px 12px 10px; overflow: hidden; cursor: default; background: rgba(22, 14, 10, 0.8); border: 1px solid rgba(242, 193, 78, 0.35); border-radius: 12px; font-size: 14px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
-.goal::before { content: '★'; color: var(--accent); font-size: 13px; }
-.goal .text { flex: 1; min-width: 0; line-height: 1.2; }
-.goal .reward { flex: none; font-size: 12px; font-weight: bold; color: var(--accent); white-space: nowrap; }
-.goal .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(0, 0, 0, 0.5); }
-.goal .bar div { height: 100%; background: linear-gradient(90deg, #e2b23c, #ffd27a); transition: width 0.25s; }
-.goal.done { border-color: #ffd27a; }
-.goal.done button { flex: none; padding: 6px 12px; font-size: 13px; font-weight: bold; border-radius: 9px; background: linear-gradient(180deg, #f6c853, #c98a1c); color: #2a1b10; border: 1px solid #ffe3a0; white-space: nowrap; }
-@keyframes goalGlow { from { box-shadow: 0 0 8px rgba(255, 210, 122, 0.3); } to { box-shadow: 0 0 22px rgba(255, 210, 122, 0.7); } }
-@keyframes claimPulse { from { transform: scale(1); } to { transform: scale(1.06); } }
-.popup.goalpop { font-size: 16px; color: #ffd27a; }
-@media (min-width: 900px), (max-height: 520px) {
-  #goal { top: 12px; left: 50%; right: auto; transform: translateX(-50%); width: min(440px, 44%); }
-}
-
 /* ---------- roll button and advice ---------- */
 #hint { position: absolute; left: 50%; bottom: 112px; transform: translateX(-50%); max-width: min(86%, 440px); padding: 6px 14px; border-radius: 999px; background: rgba(22, 14, 10, 0.72); color: #e8d9bc; font-size: 14px; line-height: 1.3; text-align: center; pointer-events: none; z-index: 2; animation: fadeIn 0.4s ease-out; }
 #hint:empty { display: none; }
@@ -252,14 +235,13 @@ select {
 }
 
 /* ---------- big moments ---------- */
-/* Big moments get a small toast under the goal, not a poster over the table. */
-#banner { position: absolute; left: 50%; top: 108px; transform: translateX(-50%); pointer-events: none; text-align: center; opacity: 0; z-index: 3; white-space: nowrap; padding: 5px 14px; border-radius: 999px; background: rgba(22, 14, 10, 0.78); border: 1px solid rgba(242, 193, 78, 0.3); }
+/* Big moments get a small toast under the HUD, not a poster over the table. */
+#banner { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); pointer-events: none; text-align: center; opacity: 0; z-index: 3; white-space: nowrap; padding: 5px 14px; border-radius: 999px; background: rgba(22, 14, 10, 0.78); border: 1px solid rgba(242, 193, 78, 0.3); }
 #banner.show { animation: bannerPop 1.5s ease-out forwards; }
 #banner .title { display: inline; font-size: 16px; font-weight: bold; color: #ffe29a; }
 #banner.gold .title { color: #ffd27a; }
 #banner.combo .title { color: #9fe0ff; }
 #banner .sub { display: inline; margin-left: 8px; font-size: 12px; color: #cdb892; }
-@media (min-width: 900px), (max-height: 520px) { #banner { top: 64px; } }
 @keyframes bannerPop {
   0% { opacity: 0; transform: translate(-50%, -8px); }
   12% { opacity: 1; transform: translate(-50%, 0); }
@@ -376,6 +358,5 @@ ul.rules li { margin: 5px 0; }
   #sheet { height: auto; }
 }
 @media (max-height: 520px) and (max-width: 899px) {
-  #banner { top: 108px; }
-  #goal { top: 56px; left: 12px; right: 12px; width: auto; transform: none; }
+  #banner { top: 56px; }
 }
