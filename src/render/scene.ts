@@ -824,10 +824,10 @@ export class TableScene {
       d.update(now);
       d.shimmer(now);
     }
-    if (this.game.state.handTier > 0 && !this.tokenCoin) {
+    if (!this.game.inCoinStage() && !this.tokenCoin) {
       this.tokenCoin = new TokenCoin(new THREE.Vector3(3.3, 0, 2.6));
       this.scene.add(this.tokenCoin.mesh);
-    } else if (this.game.state.handTier === 0 && this.tokenCoin) {
+    } else if (this.game.inCoinStage() && this.tokenCoin) {
       this.scene.remove(this.tokenCoin.mesh);
       this.tokenCoin.dispose();
       this.tokenCoin = null;

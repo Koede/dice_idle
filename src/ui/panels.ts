@@ -13,6 +13,9 @@ export interface UiExtras {
   stressCount: number;
 }
 
+/** The stress test is a developer tool: it only shows with ?debug in the address. */
+const DEBUG = typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug');
+
 function buyButton(act: string, arg: number | string, label: string, cost: number, have: number, fmt: (n: number) => string, unit = ''): string {
   const disabled = have < cost ? 'disabled' : '';
   return `<button class="wide" data-act="${act}" data-arg="${arg}" ${disabled}><span>${label}</span><span class="cost">${fmt(cost)}${unit}</span></button>`;
@@ -30,8 +33,7 @@ export function renderTopbar(game: Game): string {
     ${s.tokens > 0 || Object.values(s.tokenUps).some((v) => v > 0) ? `<span class="cur tokens">${fmt(Math.floor(s.tokens))} Tokens</span>` : ''}
     ${s.totalEmbers > 0 ? `<span class="cur embers">${fmt(s.embers)} Embers</span>` : ''}
     <span class="rate">${rate > 0 ? `${fmt(rate)} per second from helpers` : ''}</span>
-    <span class="spacer"></span>
-    <span class="rate">Prototype M1</span>`;
+    <span class="spacer"></span>`;
 }
 
 export function renderLeft(game: Game): string {
@@ -42,13 +44,13 @@ export function renderLeft(game: Game): string {
   // ----- Shop -----
   const shop: string[] = [];
   const next = s.handTier + 1;
-  if (next < DICE.length && (s.totalPips >= 8 || s.handTier > 0)) {
+  if (next < DICE.length && (s.totalPips >= 8 || !game.inCoinStage())) {
     shop.push(buyButton('buy', next, `Buy a ${DICE[next].name} for your hand`, game.diePrice(next), s.pips, fmt));
   }
   // Extra dice for the pile are available from the very first coins.
-  const pileOpen = s.handTier > 0 || s.totalPips >= 1 || game.pileCount() > 0;
+  const pileOpen = !game.inCoinStage() || s.totalPips >= 1 || game.pileCount() > 0;
   if (pileOpen) {
-    if (s.handTier === 0) {
+    if (game.inCoinStage()) {
       // Coin stage: every denomination is for sale, bigger ones appearing as you can near them.
       const coin = DICE[0].grades!;
       for (let g = 0; g < coin.length; g++) {
@@ -64,7 +66,7 @@ export function renderLeft(game: Game): string {
   }
   if (shop.length) {
     html += `<h2>Shop</h2>${shop.join('')}`;
-    if (pileOpen) html += `<p class="note">Every die you own rolls with the one in your hand. A new hand die sends your old one to the pile. The shop gets dearer as you buy, and settles again when a new type of die reaches your hand. A small die costs its fair share of a big one, so merging up never loses value.</p>`;
+    if (pileOpen) html += `<p class="note">Every die you own rolls with the one in your hand. The shop gets dearer as you buy and settles when a new type reaches your hand. Smaller dice cost their fair share of a big one, and merging pays about 1.5 times what went in.</p>`;
   }
 
   // ----- Bank -----
@@ -73,9 +75,9 @@ export function renderLeft(game: Game): string {
     for (const b of BILLS) {
       const have = s.bills[String(b)] ?? 0;
       if (game.billPrice(b) > Math.max(s.pips, 1) * 6 && have === 0) continue;
-      html += buyButton('bill', b, `$${b} bill <span class="count">× ${have}</span>`, game.billPrice(b), s.pips, fmt);
+      html += buyButton('bill', b, `${b}-mark note <span class="count">× ${have}</span>`, game.billPrice(b), s.pips, fmt);
     }
-    html += `<p class="note">Bills are not rolled. $${game.billTotal()} held pays ${fmt(game.billIncome())} Pips a second in interest, even while you are away. A Recast spends them.</p>`;
+    html += `<p class="note">Notes are not rolled. ${game.billTotal()} marks held pay ${fmt(game.billIncome())} Pips a second in interest, even while you are away. A Recast spends them.</p>`;
   }
 
   // ----- Upgrades -----
@@ -131,7 +133,7 @@ function helpersHtml(game: Game, fmt: (n: number) => string): string {
 
 function mergingHtml(game: Game): string {
   const s = game.state;
-  if (game.pileCount() === 0 && s.handTier === 0) return '';
+  if (game.pileCount() === 0 && game.inCoinStage()) return '';
   let html = `<h2>Merging</h2>`;
   // The hand die first: it merges with pile dice of the same type.
   const need = game.handMergeNeed();
@@ -212,7 +214,7 @@ export function renderRight(game: Game, extras: UiExtras): string {
     <div class="row"><span>Glow effects</span><button class="small" data-act="glow">${s.settings.glow ? 'On' : 'Off'}</button></div>
     <div class="row"><span>Sound</span><button class="small" data-act="mute">${s.settings.muted ? 'Off' : 'On'}</button></div>
     <div class="row"><button class="small" data-act="export">Export save</button><button class="small" data-act="import">Import save</button><button class="small" data-act="reset">Reset</button></div>
-    <h2>Stress test</h2>
+    ${DEBUG ? `<h2>Stress test</h2>
     <p class="note">Spawns extra tumbling dice to find how many this device can draw smoothly.</p>
     <div class="row">
       <button class="small" data-act="stress" data-arg="25">25</button>
@@ -222,13 +224,13 @@ export function renderRight(game: Game, extras: UiExtras): string {
       <button class="small" data-act="stress" data-arg="0">Clear</button>
     </div>
     <div class="row"><span>${extras.stressCount} test dice</span><span><b>${extras.fps.toFixed(0)}</b> frames per second</span></div>
-    ${s.settings.physics ? `<div class="row"><span>Last physics throw</span><span><b>${extras.physicsMs.toFixed(0)}</b> ms to simulate</span></div>` : ''}`;
+    ${s.settings.physics ? `<div class="row"><span>Last physics throw</span><span><b>${extras.physicsMs.toFixed(0)}</b> ms to simulate</span></div>` : ''}` : ''}`;
   return html;
 }
 
 export function hintText(game: Game): string {
   const s = game.state;
-  if (s.handTier === 0) {
+  if (game.inCoinStage()) {
     if (s.rolls < 3) return 'Click the table to flip your coin. Heads pays 1, tails pays 0.';
     if (s.pips >= game.diePrice(1)) return 'You can afford a d4. Look in the shop.';
     if (game.pileCount() === 0 && s.pips >= game.diePrice(0)) return 'You can buy Goblin groats. They all flip together.';

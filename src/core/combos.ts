@@ -1,4 +1,4 @@
-import { DICE } from './data';
+import { DICE, isCoin } from './data';
 
 // Combos: patterns in one table roll that raise the whole roll's payout.
 // Coins are left out (with only 0 and 1 they would pair up on every flip).
@@ -35,7 +35,7 @@ export const COMBO_RULES = {
 };
 
 export function scoreCombos(rolled: { tier: number; face: number }[], boost = 1): ComboResult {
-  const dice = rolled.filter((r) => r.tier > 0);
+  const dice = rolled.filter((r) => !isCoin(r.tier));
   const parts: ComboPart[] = [];
   let tokens = 0;
   if (dice.length === 0) return { mult: 1, parts, tokens, groups: [] };
@@ -80,7 +80,7 @@ export function scoreCombos(rolled: { tier: number; face: number }[], boost = 1)
   const groups: number[][] = [];
   const byFace = new Map<number, number[]>();
   rolled.forEach((r, i) => {
-    if (r.tier === 0) return;
+    if (isCoin(r.tier)) return;
     byFace.set(r.face, [...(byFace.get(r.face) ?? []), i]);
   });
   for (const members of byFace.values()) if (members.length >= 2) groups.push(members);
