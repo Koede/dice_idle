@@ -6,7 +6,7 @@ import { clearSave, exportSave, importSave, loadGame, saveGame } from './core/sa
 import { DICE } from './core/data';
 import { dieLabel } from './core/goals';
 import { TableScene } from './render/scene';
-import { hintText, renderLeft, renderRight, renderTopbar } from './ui/panels';
+import { SETTINGS_TAB, dockHtml, hintText, renderHud, renderTabs, settingsHtml, toggleInfo, type TabId, type TabInfo } from './ui/panels';
 import { collectionHtml, oddsHtml, revealCardHtml } from './ui/bags';
 import { BAGS, type BagId, type BagReveal } from './core/bags';
 
@@ -16,6 +16,8 @@ const game = new Game(loadGame() ?? newState());
 setMuted(game.state.settings.muted);
 
 const stage = $('stage');
+const rollBtn = $('roll');
+let rollReady = false;
 const scene = new TableScene($<HTMLCanvasElement>('scene'), game);
 scene.setPhysics(game.state.settings.physics);
 scene.setFancy(game.state.settings.glow);
@@ -329,7 +331,13 @@ function manualRoll(): void {
   game.rollTable(true);
 }
 
-stage.addEventListener('click', manualRoll);
+// Anything marked noroll (the settings button, the goal) is a control, not the table.
+stage.addEventListener('click', (ev) => {
+  if ((ev.target as HTMLElement).closest('.noroll')) return;
+  // A press that closed a sheet makes the table grow under the finger: that click is not a roll.
+  if (performance.now() - lastPress < 450) return;
+  manualRoll();
+});
 window.addEventListener('keydown', (ev) => {
   if (ev.code === 'Space' && !(ev.target instanceof HTMLTextAreaElement)) {
     ev.preventDefault();
@@ -390,6 +398,10 @@ function handleAction(act: string, arg: string, el?: Element): void {
       );
       return;
     }
+    case 'info': toggleInfo(arg); drawUi(true); return;
+    case 'format':
+      game.state.settings.numberFormat = arg as NumberFormat;
+      break;
     case 'mute':
       game.state.settings.muted = !game.state.settings.muted;
       setMuted(game.state.settings.muted);
@@ -449,29 +461,50 @@ function handleAction(act: string, arg: string, el?: Element): void {
   drawUi(true);
 }
 
-for (const id of ['left', 'right']) {
-  const panel = $(id);
-  // Panels redraw often (prices light up as Pips come in), so buttons act on
-  // press rather than on release: a redraw between the two would eat the click.
-  const act = (ev: Event) => {
-    const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
-    if (el && !(el as HTMLButtonElement).disabled) handleAction(el.dataset.act!, el.dataset.arg ?? '', el);
-  };
+// ---------- the dock and its sheet ----------
+
+/** The one sheet that is open, if any. The table stays the focus: nothing else is ever on screen. */
+let openTab: TabId | null = null;
+/** Tabs that appeared since the player last looked: they pulse until opened. */
+const freshTabs = new Set<TabId>();
+const knownTabs = new Set<TabId>(renderTabs(game).map((t) => t.id));
+let tabs: TabInfo[] = [];
+
+function toggleTab(id: string): void {
+  unlockAudio();
+  const next = id === 'close' || id === openTab ? null : (id as TabId);
+  openTab = next;
+  if (next) freshTabs.delete(next);
+  chime(next ? 700 : 520, 0.04);
+  drawUi(true);
+}
+
+const sheet = $('sheet');
+const dock = $('dock');
+const hud = $('hud');
+// Buttons act on press rather than on release: the sheet redraws often (prices light up as
+// Pips come in), and a redraw between the two would eat the click.
+let lastPress = 0;
+const press = (ev: Event) => {
+  lastPress = performance.now();
+  const target = ev.target as HTMLElement;
+  const tab = target.closest<HTMLElement>('[data-tab]');
+  if (tab) return toggleTab(tab.dataset.tab!);
+  const el = target.closest<HTMLElement>('[data-act]');
+  if (el && !(el as HTMLButtonElement).disabled) handleAction(el.dataset.act!, el.dataset.arg ?? '', el);
+};
+for (const panel of [sheet, dock, hud]) {
   panel.addEventListener('pointerdown', (ev) => {
-    if (ev.button === 0) act(ev);
+    if (ev.button === 0) press(ev);
   });
   // Keyboard presses (Enter or Space on a focused button) arrive as clicks with no pointer.
   panel.addEventListener('click', (ev) => {
-    if (ev.detail === 0) act(ev);
-  });
-  panel.addEventListener('change', (ev) => {
-    const el = ev.target as HTMLSelectElement;
-    if (el.dataset.change === 'format') {
-      game.state.settings.numberFormat = el.value as NumberFormat;
-      drawUi(true);
-    }
+    if (ev.detail === 0) press(ev);
   });
 }
+window.addEventListener('keydown', (ev) => {
+  if (ev.code === 'Escape' && openTab && modal.hidden) toggleTab('close');
+});
 
 // ---------- goals ----------
 
@@ -480,14 +513,12 @@ function goalHtml(): string {
   const g = game.goalInfo(fmt);
   const parts = [g.pips > 0 ? `+${fmt(g.pips)} Pips` : '', g.tokens ? `+${g.tokens} Tokens` : ''].filter(Boolean);
   const reward = parts.join(' · ');
-  return `<div class="goal ${g.done ? 'done' : ''}">
-    <div class="row"><span class="label">Goal ${game.state.goal + 1}</span><span class="text">${g.text}</span>
-    ${g.done ? `<button data-goal="claim">Claim ${reward}</button>` : reward ? `<span class="reward">${reward}</span>` : ''}</div>
+  return `<div class="goal noroll ${g.done ? 'done' : ''}">
+    <span class="text">${g.text}</span>
+    ${g.done ? `<button data-goal="claim">Claim ${reward}</button>` : reward ? `<span class="reward">${reward}</span>` : ''}
     <div class="bar"><div style="width:${Math.round(g.progress * 100)}%"></div></div>
   </div>`;
 }
-// The goal sits on the table area: keep its presses from rolling the dice.
-for (const type of ['click', 'pointerdown']) goalEl.addEventListener(type, (ev) => ev.stopPropagation());
 goalEl.addEventListener('pointerdown', (ev) => {
   const btn = (ev.target as HTMLElement).closest('[data-goal]');
   if (!btn) return;
@@ -514,7 +545,7 @@ function updatePips(dt: number): void {
   if (el) el.textContent = fmt(shownPips);
 }
 function bumpPips(): void {
-  const el = document.querySelector('#topbar .pips');
+  const el = document.querySelector('#hud .pips');
   if (!el) return;
   el.classList.remove('bump');
   void (el as HTMLElement).offsetWidth;
@@ -554,12 +585,25 @@ function drawUi(force = false): void {
   const now = performance.now();
   if (!force && now - lastUi < 200) return;
   lastUi = now;
-  setHtml('topbar', renderTopbar(game));
-  setHtml('left', renderLeft(game));
-  // Do not rebuild the right panel while its dropdown is open.
-  if (!(document.activeElement instanceof HTMLSelectElement)) {
-    setHtml('right', renderRight(game, { fps, stressCount: scene.stressCount(), physicsMs: scene.physicsSimMs() }));
+  const settings: TabInfo = { ...SETTINGS_TAB, label: '', ready: false, html: settingsHtml(game, { fps, stressCount: scene.stressCount(), physicsMs: scene.physicsSimMs() }) };
+  tabs = renderTabs(game);
+  // A tab seen for the first time pulses until it is opened.
+  for (const t of tabs) {
+    if (!knownTabs.has(t.id)) {
+      knownTabs.add(t.id);
+      freshTabs.add(t.id);
+    }
   }
+  const current = openTab === 'settings' ? settings : tabs.find((t) => t.id === openTab);
+  if (openTab && !current) openTab = null; // for example after a Recast takes the tab away
+  setHtml('hud', renderHud(game));
+  setHtml('dock', dockHtml(tabs, openTab, freshTabs));
+  sheet.hidden = !current;
+  document.getElementById('app')!.classList.toggle('sheet-open', !!current);
+  if (current) {
+    $('sheet-title').textContent = current.title;
+    setHtml('sheet-body', current.html);
+  } else delete cache['sheet-body'];
   setHtml('hint', hintText(game));
   setHtml('goal', goalHtml());
 }
@@ -579,7 +623,9 @@ function frame(now: number): void {
     game.tick(Math.min(elapsed, 0.25));
   }
   const rollTime = game.rollTime();
-  $('cooldown-fill').style.width = `${(1 - game.tableCooldown / rollTime) * 100}%`;
+  const ready = game.tableCooldown <= 0;
+  rollBtn.style.setProperty('--p', ready ? '1' : String(1 - game.tableCooldown / rollTime));
+  if (ready !== rollReady) rollBtn.classList.toggle('ready', (rollReady = ready));
   scene.render();
   drawUi();
   updatePips(Math.min(elapsed, 0.25));
