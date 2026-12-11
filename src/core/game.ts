@@ -6,7 +6,6 @@ import {
   EMBER_BONUS,
   HELPERS,
   PERKS,
-  THEMED_COINS,
   TOKEN_UPGRADES,
   UPGRADES,
   averageFace,
@@ -60,7 +59,6 @@ export interface GameState {
   /** How much was bought for the pile since the hand die last changed type, counted in dice of the hand's type (drives the price). */
   shopHeat: number;
   /** Themed coins owned, by id. The collection survives a Recast. */
-  coinCase: Record<string, number>;
   /** Dollar bills held, by denomination. A Recast spends them. */
   bills: Record<string, number>;
   /** Mystery dice found in bags, by id. They are part of the run's dice pool, so a Recast clears them. */
@@ -112,16 +110,8 @@ export interface MysteryResult {
   chase: boolean;
 }
 
-/** How one drawn Coin case coin landed. */
-export interface CaseFlip {
-  id: string;
-  heads: boolean;
-}
-
 export interface RollEvent {
   manual: boolean;
-  /** The Coin case coins that are drawn on the table (up to two of each kind), in the order of visibleCase(). */
-  cased: CaseFlip[];
   hand: DieResult;
   /** Mystery dice, in the order of ownedMystery(). */
   mystery: MysteryResult[];
@@ -168,7 +158,6 @@ export function newState(now = Date.now()): GameState {
     pile: DICE.map((_, t) => gradesFor(t).map(() => 0)),
     bought: DICE.map(() => 0),
     shopHeat: 0,
-    coinCase: Object.fromEntries(THEMED_COINS.map((c) => [c.id, 0])),
     bills: Object.fromEntries(BILLS.map((b) => [String(b), 0])),
     mystery: {},
     bags: newBagState(),
@@ -220,7 +209,6 @@ export class Game {
       (1 + 0.2 * Math.max(0, s.helpers.roller - 1)) *
       1.5 ** s.perks.kindling *
       (1 + EMBER_BONUS * s.totalEmbers) *
-      (1 + BAL.caseBonus * this.caseKinds()) *
       (1 + this.themeBonus('wood'))
     );
   }
@@ -327,7 +315,7 @@ export class Game {
   incomePerSecond(): number {
     const interest = this.billIncome();
     if (!this.state.helpers.roller) return interest;
-    return interest + ((this.expectedHand() + this.expectedPile() + this.expectedMystery() + this.expectedThemed()) * this.state.comboAvg) / this.rollTime();
+    return interest + ((this.expectedHand() + this.expectedPile() + this.expectedMystery()) * this.state.comboAvg) / this.rollTime();
   }
 
   // ---------- mystery dice ----------
@@ -517,13 +505,13 @@ export class Game {
       if (r.lucky) luckyCount++;
       mystery.push(r);
     }
-    const flips = this.flipThemed();
-    sum += flips.sum;
     const total = sum * combo.mult;
     const comboTokens = combo.tokens * (1 + 0.25 * s.helpers.spotter) * (1 + this.themeBonus('candy'));
-    // Tokens come from a separate token coin that flips with the table (from the d4 on): heads pays double, tails nothing.
+    // Tokens come from a separate token coin that flips with the table (from the d4 on). It pays on every flip,
+    // by the face it lands on, and combos pay their Tokens on top.
     const tokenHeads = s.handTier > 0 ? this.rng() < 0.5 : null;
-    const tokens = tokenHeads === null ? 0 : tokenHeads ? comboTokens * 2 : 0;
+    const faceTokens = tokenHeads === null ? 0 : (tokenHeads ? BAL.tokenFaceHeads : BAL.tokenFaceTails) * (1 + 0.25 * s.helpers.spotter) * (1 + this.themeBonus('candy'));
+    const tokens = tokenHeads === null ? 0 : faceTokens + comboTokens;
     s.tokens += tokens;
     s.comboAvg = s.comboAvg * 0.95 + combo.mult * 0.05;
     s.bestCombo = Math.max(s.bestCombo, combo.mult);
@@ -534,7 +522,7 @@ export class Game {
     if (goal.kind === 'combo' && s.goalTarget > 0 && combo.mult >= s.goalTarget) s.goalHit = true;
     const record = s.bestRoll > 0 && total > s.bestRoll * 1.2;
     s.bestRoll = Math.max(s.bestRoll, total);
-    const event: RollEvent = { manual, cased: flips.drawn, hand, mystery, pile, total, combo, luckyCount, tokens, tokenHeads, record };
+    const event: RollEvent = { manual, hand, mystery, pile, total, combo, luckyCount, tokens, tokenHeads, record };
     if (s.autoMerge && s.helpers.smith > 0) {
       const merges = this.mergeAll();
       if (merges > 0) this.onAutoMerge(merges);
@@ -614,7 +602,7 @@ export class Game {
     }
   }
 
-  /** What a coin of this denomination costs: a Copper coin's price times 3 for every step up (they are worth about 3 times more). Coin stage only. */
+  /** What a coin of this denomination costs: a Goblin groat's price times 3 for every step up (they are worth about 3 times more). Coin stage only. */
   coinPrice(grade: number): number {
     // The first few coins are cheaper and the discount fades out, so the opening is short.
     const ramp = Math.min(this.state.bought[0], BAL.openingCoins) / BAL.openingCoins;
@@ -622,77 +610,7 @@ export class Game {
     return Math.max(1, Math.ceil(this.diePrice(0) * 3 ** grade * opening - 1e-9));
   }
 
-  // ---------- themed coins and bills ----------
-
-  /** How many different themed coins are in the Coin case. */
-  caseKinds(): number {
-    return THEMED_COINS.reduce((n, c) => n + ((this.state.coinCase[c.id] ?? 0) > 0 ? 1 : 0), 0);
-  }
-
-  themedPrice(id: string): number {
-    const def = THEMED_COINS.find((c) => c.id === id)!;
-    return Math.max(1, Math.ceil(def.heads * BAL.themedPricePerHead * BAL.themedPriceGrowth ** (this.state.coinCase[id] ?? 0) * this.discount()));
-  }
-
-  /** Two fantasy coins of one kind merge into one of the next kind up. The last kind has nowhere to go. */
-  canMergeThemed(id: string): boolean {
-    const i = THEMED_COINS.findIndex((c) => c.id === id);
-    return i >= 0 && i < THEMED_COINS.length - 1 && (this.state.coinCase[id] ?? 0) >= BAL.gradeMergeNeed;
-  }
-
-  mergeThemed(id: string): boolean {
-    if (!this.canMergeThemed(id)) return false;
-    const next = THEMED_COINS[THEMED_COINS.findIndex((c) => c.id === id) + 1].id;
-    this.state.coinCase[id] -= BAL.gradeMergeNeed;
-    this.state.coinCase[next] = (this.state.coinCase[next] ?? 0) + 1;
-    return true;
-  }
-
-  /** Themed coins are sold in the coin stage only, like the plain coins. */
-  canBuyThemed(): boolean {
-    return this.state.handTier === 0;
-  }
-
-  buyThemed(id: string): boolean {
-    if (!this.canBuyThemed() || !THEMED_COINS.some((c) => c.id === id) || !this.spend(this.themedPrice(id))) return false;
-    this.state.coinCase[id] = (this.state.coinCase[id] ?? 0) + 1;
-    return true;
-  }
-
-  /** What the Coin case pays per roll on average. */
-  expectedThemed(): number {
-    let heads = 0;
-    for (const c of THEMED_COINS) heads += (this.state.coinCase[c.id] ?? 0) * c.heads;
-    return 0.5 * heads * this.globalMult();
-  }
-
-  /** The Coin case coins drawn on the table: up to two of each kind you own. */
-  visibleCase(): string[] {
-    const out: string[] = [];
-    for (const c of THEMED_COINS) {
-      const n = Math.min(2, this.state.coinCase[c.id] ?? 0);
-      for (let i = 0; i < n; i++) out.push(c.id);
-    }
-    return out;
-  }
-
-  /** Flips every themed coin. A coin is a coin: heads pays its value, tails nothing. */
-  private flipThemed(): { sum: number; drawn: CaseFlip[] } {
-    let sum = 0;
-    const drawn: CaseFlip[] = [];
-    for (const c of THEMED_COINS) {
-      const n = this.state.coinCase[c.id] ?? 0;
-      const rolled = Math.min(n, 1000);
-      for (let i = 0; i < rolled; i++) {
-        const heads = this.rng() < 0.5;
-        if (heads) sum += c.heads * this.globalMult();
-        if (i < 2) drawn.push({ id: c.id, heads });
-      }
-      // A huge case is paid at its average instead of coin by coin.
-      if (n > rolled) sum += 0.5 * (n - rolled) * c.heads * this.globalMult();
-    }
-    return { sum, drawn };
-  }
+  // ---------- bills ----------
 
   /** Bills grow in price with the size of your hand die, so they stay worth buying all game. */
   private billScale(): number {
@@ -739,7 +657,7 @@ export class Game {
       this.state.bought[tier]++;
       this.state.shopHeat += 1 / this.shopShare(tier);
     }
-    // A bought coin is small change (Copper); dice arrive Rough.
+    // A bought coin is small change (Goblin groat); dice arrive Rough.
     this.gainDie(tier, 0);
     return true;
   }
@@ -841,12 +759,6 @@ export class Game {
           progress = true;
         }
       }
-      for (const c of THEMED_COINS) {
-        while (this.mergeThemed(c.id)) {
-          merges++;
-          progress = true;
-        }
-      }
     }
     return merges;
   }
@@ -925,7 +837,6 @@ export class Game {
     s.totalEmbers = old.totalEmbers + gained;
     s.recasts = old.recasts + 1;
     s.perks = { ...old.perks };
-    s.coinCase = { ...old.coinCase };
     s.settings = { ...old.settings };
     s.bestCombo = old.bestCombo;
     if (s.perks.friends) s.helpers.roller = 1;
@@ -942,7 +853,7 @@ export class Game {
 
   /** What one table roll is worth on average right now. */
   rollValue(): number {
-    return (this.expectedHand() + this.expectedPile() + this.expectedMystery() + this.expectedThemed()) * this.state.comboAvg;
+    return (this.expectedHand() + this.expectedPile() + this.expectedMystery()) * this.state.comboAvg;
   }
 
   upgradeLevels(): number {

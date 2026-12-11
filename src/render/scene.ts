@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BAL, DICE, HELPERS, THEMED_COINS, gradeName, gradesFor } from '../core/data';
+import { BAL, DICE, HELPERS, gradeName, gradesFor } from '../core/data';
 import type { DieResult, Game, RollEvent } from '../core/game';
 import { formatNumber } from '../core/format';
 import { THEMES } from '../core/bags';
@@ -101,8 +101,6 @@ export class TableScene {
   private pile: DieVisual[] = [];
   /** Themed dice from mystery bags, in the order of game.ownedMystery(). */
   private mystery: DieVisual[] = [];
-  /** Coin case coins, in the order of game.visibleCase(). */
-  private cased: DieVisual[] = [];
   /** A warm ring on the felt under the die in your hand. */
   private handRing: THREE.Mesh;
   /** Hired helpers standing around the table. */
@@ -247,21 +245,9 @@ export class TableScene {
     return slots;
   }
 
-  /** Coin case coins lie in two short rows near the front edge of the table. */
-  private casedSlots(count: number): THREE.Vector3[] {
-    const slots: THREE.Vector3[] = [];
-    for (let i = 0; i < count; i++) {
-      const row = Math.floor(i / 7);
-      const col = i % 7;
-      slots.push(new THREE.Vector3(-3.3 + col * 1.1, 0, 3.7 + row * 0.9));
-    }
-    return slots;
-  }
-
   /** Rebuilds the meshes when the set of owned dice changes. */
   private sync(): void {
     const s = this.game.state;
-    const caseIds = this.game.visibleCase();
     const themed = this.game.ownedMystery().slice(0, MYSTERY_VISIBLE);
     // With mystery dice on the outer ring, the pile keeps to the three rings inside it.
     const cap = themed.length ? Math.min(BAL.maxVisiblePileDice, 38) : BAL.maxVisiblePileDice;
@@ -273,22 +259,21 @@ export class TableScene {
         }
       }
     }
-    const signature = `${s.handTier}:${s.handGrade}|${visible.map((v) => `${v.tier}${v.grade}`).join('')}|${themed.map((m) => `${m.def.id}${m.own.chase ? '*' : ''}`).join(',')}|${caseIds.join(',')}`;
+    const signature = `${s.handTier}:${s.handGrade}|${visible.map((v) => `${v.tier}${v.grade}`).join('')}|${themed.map((m) => `${m.def.id}${m.own.chase ? '*' : ''}`).join(',')}`;
     if (signature === this.signature) return;
     this.signature = signature;
 
     this.physics?.finishPlayback();
     const before = [this.hand, ...this.pile].filter((d): d is DieVisual => !!d);
-    const old = [...before, ...this.mystery, ...this.cased].filter((d) => d.physical);
-    for (const d of [this.hand, ...this.pile, ...this.mystery, ...this.cased]) {
+    const old = [...before, ...this.mystery].filter((d) => d.physical);
+    for (const d of [this.hand, ...this.pile, ...this.mystery]) {
       if (!d) continue;
       this.scene.remove(d.mesh);
       d.dispose();
     }
     this.hand = new DieVisual(s.handTier, s.handGrade, new THREE.Vector3(0, 0, 0.3));
     this.scene.add(this.hand.mesh);
-    // Coin case coins take the next places in the pile's rings, after the dice.
-    const slots = this.pileSlots(visible.length + caseIds.length);
+    const slots = this.pileSlots(visible.length);
     this.pile = visible.slice(0, slots.length).map((v, i) => new DieVisual(v.tier, v.grade, slots[i]));
     for (const d of this.pile) this.scene.add(d.mesh);
     const ring = this.mysterySlots(themed.length);
@@ -297,16 +282,6 @@ export class TableScene {
       return new DieVisual(def.tier, 0, ring[i], DIE_SCALE, { id: def.id, ...look, chase: own.chase });
     });
     for (const d of this.mystery) this.scene.add(d.mesh);
-    const fallback = this.casedSlots(caseIds.length);
-    const casedAt = caseIds.map((_, i) => slots[visible.length + i] ?? fallback[i]);
-    this.cased = caseIds.map((id, i) => {
-      const def = THEMED_COINS.find((c) => c.id === id)!;
-      return new DieVisual(0, 1, casedAt[i], DIE_SCALE * 0.8, {
-        id: `case:${id}`, color: def.color, ink: def.ink, glyph: def.glyph,
-        roughness: 0.3, metalness: 0.7, glow: 0, opacity: 1, chase: false,
-      });
-    });
-    for (const d of this.cased) this.scene.add(d.mesh);
     if (this.physics) this.placeForPhysics(old);
     if (this.smithPending) {
       this.smithPending = false;
@@ -433,7 +408,7 @@ export class TableScene {
 
   /** Keeps dice where they lay, and finds room for new ones. */
   private placeForPhysics(old: DieVisual[]): void {
-    const dice = [this.hand!, ...this.pile, ...this.mystery, ...this.cased];
+    const dice = [this.hand!, ...this.pile, ...this.mystery];
     const used = new Set<DieVisual>();
     const taken: { p: THREE.Vector3; r: number }[] = [];
     const fresh: DieVisual[] = [];
@@ -511,10 +486,6 @@ export class TableScene {
         const d = this.mystery[i];
         if (d && d.skin?.id === r.id) throws.push({ visual: d, face: r.face });
       });
-      e.cased.forEach((r, i) => {
-        const d = this.cased[i];
-        if (d && d.skin?.id === `case:${r.id}`) throws.push({ visual: d, face: r.heads ? 1 : 0 });
-      });
       this.physics.throwDice(throws, now, this.game.rollTime() * 0.92, roller && !e.manual ? roller.base : undefined);
       // Wren's sparkles chase the charmed dice while they tumble.
       for (const [d, r] of charms) this.wrenTrail(d, 0.55, () => charmHit(d, r));
@@ -542,10 +513,6 @@ export class TableScene {
     e.mystery.forEach((r, i) => {
       const d = this.mystery[i];
       if (d && d.skin?.id === r.id) d.roll(r.face, now, duration * (0.85 + Math.random() * 0.15));
-    });
-    e.cased.forEach((r, i) => {
-      const d = this.cased[i];
-      if (d && d.skin?.id === `case:${r.id}`) d.roll(r.heads ? 1 : 0, now, duration * (0.85 + Math.random() * 0.15));
     });
   }
 
@@ -852,7 +819,6 @@ export class TableScene {
       h.sprite.rotation.z = h.base.x < -0.5 ? -lean : h.base.x > 0.5 ? lean : 0;
     }
     for (const d of this.pile) d.update(now);
-    for (const d of this.cased) d.update(now);
     for (const d of this.mystery) {
       d.update(now);
       d.shimmer(now);

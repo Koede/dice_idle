@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BAL, BILLS, THEMED_COINS, COIN_START_GRADE, DICE, GRADES, HELPERS, shareOf, tierOf } from '../src/core/data';
+import { BAL, BILLS, COIN_START_GRADE, DICE, GRADES, HELPERS, shareOf, tierOf } from '../src/core/data';
 import { COMBO_CAP, scoreCombos } from '../src/core/combos';
 import { Game, newState, topGrade } from '../src/core/game';
 import { formatNumber } from '../src/core/format';
@@ -162,14 +162,14 @@ describe('merging', () => {
     expect(g.mergeHand()).toBe(false);
   });
 
-  it('the main coin climbs to Platinum and Crown, then becomes a d4', () => {
+  it('the main coin climbs to Wizard moon and Dragon scale, then becomes a d4', () => {
     const g = new Game(newState(), high);
     expect(g.state.handGrade).toBe(COIN_START_GRADE);
     g.state.pile[0] = [0, 0, 1, 1, 1];
     expect(g.mergeHand()).toBe(true);
-    expect(dieLabel(g.state.handTier, g.state.handGrade)).toBe('Platinum coin');
+    expect(dieLabel(g.state.handTier, g.state.handGrade)).toBe('Wizard moon coin');
     expect(g.mergeHand()).toBe(true);
-    expect(dieLabel(g.state.handTier, g.state.handGrade)).toBe('Crown coin');
+    expect(dieLabel(g.state.handTier, g.state.handGrade)).toBe('Dragon scale coin');
     expect(g.mergeHand()).toBe(true);
     expect(g.state.handTier).toBe(1);
     expect(g.state.handGrade).toBe(0);
@@ -619,62 +619,32 @@ describe('mystery bags', () => {
   });
 });
 
-describe('themed coins and bills', () => {
-  it('sells themed coins in the coin stage, each dearer than the last', () => {
+describe('bills and the token coin', () => {
+  it('a Recast spends the bills', () => {
     const g = new Game(newState(), high);
-    g.state.pips = 1e6;
-    const first = g.themedPrice('elf');
-    expect(g.buyThemed('elf')).toBe(true);
-    expect(g.themedPrice('elf')).toBeGreaterThan(first);
-    expect(g.state.coinCase.elf).toBe(1);
-    expect(g.buyThemed('nope')).toBe(false);
-    g.state.handTier = 1;
-    expect(g.buyThemed('dragon')).toBe(false); // not sold once a d4 is in hand
-  });
-
-  it('each kind in the case lifts every payout, and its coins flip with the table', () => {
-    const g = new Game(newState(), () => 0.01); // low rng: every themed coin lands heads
-    const plain = g.globalMult();
-    const heads = (id: string) => THEMED_COINS.find((c) => c.id === id)!.heads;
-    g.state.coinCase.dragon = 2;
-    g.state.coinCase.wizard = 1;
-    expect(g.caseKinds()).toBe(2);
-    expect(g.globalMult()).toBeCloseTo(plain * (1 + 2 * BAL.caseBonus));
-    const worth = 2 * heads('dragon') + heads('wizard');
-    const ev = g.rollTable(false)!;
-    expect(ev.total).toBeGreaterThanOrEqual(worth * g.globalMult() - 1e-9);
-    expect(g.expectedThemed()).toBeCloseTo(0.5 * worth * g.globalMult());
-  });
-
-  it('two coins of a kind merge into the next kind, worth about 1.5 times as much', () => {
-    const g = new Game(newState(), high);
-    g.state.coinCase.goblin = 5;
-    expect(g.canMergeThemed('goblin')).toBe(true);
-    expect(g.mergeThemed('goblin')).toBe(true);
-    expect(g.state.coinCase.goblin).toBe(3);
-    expect(g.state.coinCase.pixie).toBe(1);
-    for (let i = 0; i < THEMED_COINS.length - 1; i++) {
-      expect(THEMED_COINS[i + 1].heads / (BAL.gradeMergeNeed * THEMED_COINS[i].heads)).toBeGreaterThan(1.45);
-    }
-    // The last kind has nowhere to go, and merge all climbs the whole chain.
-    g.state.coinCase.phoenix = 4;
-    expect(g.canMergeThemed('phoenix')).toBe(false);
-    g.state.coinCase = Object.fromEntries(THEMED_COINS.map((c) => [c.id, 0]));
-    g.state.coinCase.goblin = 8;
-    g.mergeAll();
-    expect(g.state.coinCase.goblin).toBe(0);
-    expect(g.state.coinCase.elf).toBe(1);
-  });
-
-  it('keeps the case through a Recast but spends the bills', () => {
-    const g = new Game(newState(), high);
-    g.state.coinCase.dwarf = 3;
     g.state.bills['5'] = 2;
     g.state.handTier = BAL.recastTier;
     g.state.runPips = 1e12;
     expect(g.recast()).toBeGreaterThan(0);
-    expect(g.state.coinCase.dwarf).toBe(3);
     expect(g.state.bills['5']).toBe(0);
+  });
+
+  it('the token coin pays by the face it lands on, on every flip, with combos on top', () => {
+    const heads = new Game(newState(), () => 0.01);
+    heads.state.handTier = 1;
+    const a = heads.rollTable(false)!;
+    expect(a.tokenHeads).toBe(true);
+    expect(a.tokens).toBeGreaterThanOrEqual(BAL.tokenFaceHeads);
+    const tails = new Game(newState(), () => 0.99);
+    tails.state.handTier = 1;
+    const b = tails.rollTable(false)!;
+    expect(b.tokenHeads).toBe(false);
+    expect(b.tokens).toBeGreaterThanOrEqual(BAL.tokenFaceTails);
+    expect(tails.state.tokens).toBe(b.tokens);
+    // The coin stage has no token coin.
+    const coin = new Game(newState(), () => 0.01).rollTable(false)!;
+    expect(coin.tokenHeads).toBeNull();
+    expect(coin.tokens).toBe(0);
   });
 
   it('bills pay interest every second, including offline', () => {
@@ -706,13 +676,10 @@ describe('themed coins and bills', () => {
     expect(BILLS.length).toBe(BAL.billBulkDiscount.length);
   });
 
-  it('round-trips the case and the bills through a save', () => {
+  it('round-trips the bills through a save', () => {
     const g = new Game(newState(), high);
-    g.state.coinCase.phoenix = 2;
     g.state.bills['20'] = 3;
     const copy = importSave(exportSave(g.state))!;
-    expect(copy.coinCase.phoenix).toBe(2);
     expect(copy.bills['20']).toBe(3);
-    expect(Object.keys(copy.coinCase).length).toBe(THEMED_COINS.length);
   });
 });

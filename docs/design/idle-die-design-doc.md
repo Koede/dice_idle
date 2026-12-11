@@ -160,7 +160,7 @@ Bigger dice roll more slowly, so speed upgrades matter more on them. Slow, heavy
 
 ### Quality grades [Decided: grades per die, Proposed numbers]
 
-Coins are the exception: their grades are denominations (Copper 0.1, Silver 0.3, Gold 1, Platinum 3, Crown 9), described in section 8.
+Coins are the exception: their grades are denominations (Goblin groat 0.1, Pixie penny 0.3, Dwarf nugget 1, Wizard moon 3, Dragon scale 9), described in section 8.
 
 Forest chose **quality grades per die** as the way to add more tiers to the climb. Every die type exists in **three grades**:
 
@@ -170,7 +170,7 @@ Forest chose **quality grades per die** as the way to add more tiers to the clim
 | 2 | **Polished** | 3 | Merge **2 Rough** dice of the same type |
 | 3 | **Flawless** | 9 | Merge **2 Polished** dice of the same type |
 
-So the climb has **36 steps** (the coin in your hand as Gold, Platinum and Crown, then 11 die types × 3 grades) instead of 12, and each step is a small, frequent reward. Merging the highest grade into the next die type works like this:
+So the climb has **36 steps** (the coin in your hand as Dwarf nugget, Wizard moon and Dragon scale, then 11 die types × 3 grades) instead of 12, and each step is a small, frequent reward. Merging the highest grade into the next die type works like this:
 
 - Merging **Flawless** dice of one type (the number needed is in section 9) produces **one Rough die of the next type**.
 - Grades and die types use the same merge interaction, so the player learns one mechanic.
@@ -298,7 +298,7 @@ Forest asked that every helper **visibly does their job at the table**, the way 
 - **Stepping up**: buying a die of the next type puts it in your hand, and your old hand die joins the pile at its grade (a coin joins at its denomination).
 - **[Decided] The hand die has grades and merges with pile dice.** The hand die can be Rough, Polished or Flawless like any die. Merging one pile die of the same type and grade into it raises its grade (the hand counts as one of the pair). When it is Flawless, merging in (merge need − 1) Flawless pile dice of its type turns it into a Rough die of the **next type**, so the hand die can climb the ladder by merging as well as by buying.
 - **[Decided]** The pile opens right at the start: you can **buy more coins before the d4**. Extra coins flip together with the one in your hand, and they merge up through the coin denominations.
-- **[Decided] Coin denominations.** Bought coins are **small change**: a Copper coin's heads pays **0.1** (tails 0), before upgrades. 2 **Copper** (0.1) make 1 **Silver** (0.3), 2 Silver make 1 **Gold** (1, the coin you start with), 2 Gold make 1 **Platinum** (3) and 2 Platinum make 1 **Crown** (9). Every merge pays out more than went in (about 1.5 times). The coin in your hand climbs Gold, Platinum, Crown by merging, and 2 Crowns make a d4 (32 Copper in all). **[Decided by Forest, 2026-12-09, after trying finer coins]** Finer denominations (0.05, 0.25, 0.5, 0.75) were built and removed within the hour: Forest wanted the numbers to merge cleanly (0.1, 0.3, 1) and the coin stage to feel like accruing coins for a bit. In the coin stage every denomination can be bought straight from the shop (a coin costs a Copper's price times 3 for each step up) and coins leave the shop once a d4 is in your hand: otherwise a d4 holder could buy so many cheap coins per flip that merging raced ahead. The card Forest picked named a Bronze coin; the ladder uses Copper, Silver, Gold, Platinum, Crown.
+- **[Decided] Coin denominations.** Bought coins are **small change**: a Goblin groat's heads pays **0.1** (tails 0), before upgrades. The coins are fantasy coins [Decided by Forest, 2026-12-09: "replace with fantasy coins only"]: 2 **Goblin groats** (0.1) make 1 **Pixie penny** (0.3), 2 Pixie pennies make 1 **Dwarf nugget** (1, the coin you start with), 2 Dwarf nuggets make 1 **Wizard moon** (3) and 2 Wizard moons make 1 **Dragon scale** (9). Each has its own colour and emblem (skull, star, hammer, moon, sword) over its value; the Elven leaf and Phoenix ember were drawn up but are not used. Every merge pays out more than went in (about 1.5 times). The coin in your hand climbs Dwarf nugget, Wizard moon, Dragon scale by merging, and 2 Dragon scales make a d4 (32 Goblin groats in all). **[Decided by Forest, 2026-12-09, after trying finer coins]** Finer denominations (0.05, 0.25, 0.5, 0.75) were built and removed within the hour: Forest wanted the numbers to merge cleanly (0.1, 0.3, 1) and the coin stage to feel like accruing coins for a bit. In the coin stage every denomination can be bought straight from the shop (a coin costs a Goblin groat's price times 3 for each step up) and coins leave the shop once a d4 is in your hand: otherwise a d4 holder could buy so many cheap coins per flip that merging raced ahead. The card Forest picked named a Bronze coin; the ladder uses Copper, Silver, Gold, Platinum, Crown.
 - **[Decided] One size.** All dice, hand and pile, are drawn the same size (Forest: "make side die same size as others").
 - There are no slots and no loadouts. You shape the pile by **buying** and **merging** only (Q36, Q37).
 
@@ -322,7 +322,7 @@ Forest asked that every helper **visibly does their job at the table**, the way 
 
 | Merge | Dice needed | Value in | Value out | Ratio | Direct buy price vs. merge |
 | --- | --- | --- | --- | --- | --- |
-| Coin → d4 | 2 Crown coins (= 32 Copper) | 9.0 | 15.0 | 1.67× | far below the merge cost (the d4 is the first purchase) |
+| Coin → d4 | 2 Dragon scales (= 32 Goblin groats) | 9.0 | 15.0 | 1.67× | far below the merge cost (the d4 is the first purchase) |
 | d4 → d6 | 2 Flawless d4 (= 8 Rough) | 270 | 406 | 1.50× | far above the merge cost |
 | d6 → d8 | 2 Flawless d6 (= 8 Rough) | 7,308 | 11,250 | 1.54× | far above the merge cost |
 | d8 → d10 | 3 Flawless d8 (= 12 Rough) | 303,750 | 495,000 | 1.63× | 2× the cost of climbing by merging |
@@ -518,11 +518,10 @@ Each die type has a limited number of special face slots, raised by Carver upgra
 
 **[Decided]** There are **several currencies, unlocked over time**, each tied to a system (Q16).
 
-### Coin case and Bank [Decided by Forest, 2026-12-09; details Proposed]
+### Bank [Decided by Forest, 2026-12-09; details Proposed]
 
-Forest asked for a **dollar bill system** and **themed coins**. He first asked for coins from around the world, tried making them the main ladder, then went back to kingdom currency for the main coins and asked for **fun fantasy coin types** instead of the world coins. So the Coin case holds fantasy coins.
+Forest asked for a **dollar bill system** and themed coins. The coins went through world currencies, a separate Coin case and kingdom currency, and ended as **the main coin ladder itself being fantasy coins** (section 8). There is no separate Coin case.
 
-- **Coin case.** Seven fantasy coins (Goblin groat, Pixie penny, Dwarf nugget, Elven leaf, Dragon scale, Wizard moon, Phoenix ember) are sold in the coin stage (while a coin is in your hand), each dearer than the last of its kind (1.15× per coin). Heads pays the coin's value, tails nothing. The values go up ×3 each step (0.1, 0.3, 1, 3, 9, 27, 81), so **two of a kind merge into one of the next kind**, worth about 1.5 times as much; Phoenix ember is the last kind. They lie in the pile's rings with the other coins and flip with the table. Each different kind owned adds **+4%** to every payout. The case survives a Recast.
 - **Bank.** Dollar bills ($1, $5, $10, $20, $50, $100) are bought with Pips and are **not rolled**. Each dollar held pays **0.05 Pips a second**, scaled by the hand die's size and by payout upgrades, and it keeps paying offline. Price per bill is 100 per dollar, 1.1× per bill of that kind, scaled by the hand die's size so bills stay worth buying all game; bigger bills are up to 20% cheaper per dollar. A Recast spends them. They are not drawn on the table yet.
 
 ### Proposed currencies
@@ -560,7 +559,7 @@ All names are **[Proposed]** and easy to rename.
 
 | Die | Hand price (buy it into your hand) | Shelf price while it is your hand die | Shop growth per die's worth bought |
 | --- | --- | --- | --- |
-| Coin (Copper) | n/a | 2 | 1.32× |
+| Coin (Goblin groat) | n/a | 2 | 1.32× |
 | d4 | 1,500 | 1,000 | 1.27× |
 | d6 | 1 million | 70,000 | 1.3× |
 | d8 | 150 million | 67 million | 1.34× |
@@ -603,7 +602,7 @@ The prices were tuned three times on 2026-12-09: for the 12-die ladder, again fr
 
 ### Token shop [Built in M1]
 
-Tokens come from combos (section 12).
+Tokens come from the token coin, which pays on every flip by the face it lands on (heads 2, tails 1), and from combos (section 12).
 
 | Upgrade | Effect | First cost | Growth | Max |
 | --- | --- | --- | --- | --- |
@@ -753,7 +752,7 @@ Forest asked for a cozy dice shop, a better table, better helpers, nicer dice an
 - **The shop.** The table stands in a small wood-panelled shop: a plank floor with a red rug, shelves along the back wall with jars of dice, books, display dice and coin stacks, a window onto a night sky, a shop sign, two candles, the flicker of a hearth off to the left and dust drifting in the lamp light.
 - **The table.** A wooden rim with a polished bumper, a brass inlay, and green felt with a stitched border and a pip emblem. It stands at waist height on a pedestal.
 - **Helpers.** Drawn from the waist up with arms reaching to the table edge, their prop held in both hands, soft shading and eye glints. They stand just behind the rim, so the table hides their legs and they read as people gathered around it.
-- **Dice.** Every die from the d8 up is a faceted solid with its number on each face, drawn in one go from one sheet of numbers per type; the d16, d24, d30 and d60 have their own shapes and colours (section 5). In table physics the d30 and d60 roll as balls and rock onto a face at the end, like the d100. The d6 is a rounded cube with carved pips. The d4 is read at the top corner, like a real one: each face shows every corner's value next to that corner. Grades differ in finish: Rough is matte, Polished has a lacquer coat, Flawless gleams and glows a little. Coins are metal and look like real coins, with 96 milled ridges cut into the rim: copper, silver, gold, pale platinum and a purple Crown, each with a raised rim, a ring of beads, an embossed value on heads and a milled edge (themed Coin case coins are built the same way).
+- **Dice.** Every die from the d8 up is a faceted solid with its number on each face, drawn in one go from one sheet of numbers per type; the d16, d24, d30 and d60 have their own shapes and colours (section 5). In table physics the d30 and d60 roll as balls and rock onto a face at the end, like the d100. The d6 is a rounded cube with carved pips. The d4 is read at the top corner, like a real one: each face shows every corner's value next to that corner. Grades differ in finish: Rough is matte, Polished has a lacquer coat, Flawless gleams and glows a little. Coins are metal and look like real coins, with 96 milled ridges cut into the rim: the five fantasy coins: a green Goblin groat (skull), a pink Pixie penny (star), a bronze Dwarf nugget (hammer), a blue Wizard moon (moon) and a red Dragon scale (sword), each with a raised rim, a ring of beads, an embossed emblem with its value under it on heads (tails shows 0) and a milled edge. The token coin is a brass arcade token with its payout, 2 or 1, printed on each face.
 - **Rendering.** Glossy things reflect a soft room, bright things (sparkles, flames, gold) bloom, and the corners of the picture darken a little. Settings has a **Glow effects** switch. If the table runs under 24 frames a second for 8 seconds, the game switches the glow off once by itself and says so; it never overrides a choice the player made with the switch.
 
 **Cost.** [Measured in a software renderer, which has no graphics card, so only the ratios mean anything.] With 15 dice the new look takes about 3 times the old frame time with the glow on and about 2 times with it off; table physics adds nothing to drawing. The scene is small in absolute terms: about 20,000 triangles and 140 draw calls with 15 dice, 250 with 41. Every d4 and d6 is drawn in one go (one sheet of faces each), and the shelf props are baked into three meshes. Frame rate on a real device is still to be measured by Forest.
@@ -1016,10 +1015,11 @@ Every answer from the planning session on 2026-12-08, in order.
 | 52 | What do visitors offer? | A mix of trades, quests and gifts |
 | 53 | Fail states? | Never lose anything |
 | 54 | Speed controls or time-skips? | Neither |
-| 79 | Token coin | Forest: Tokens come from a separate coin flip with a coin that looks like an arcade token. Built: a brass arcade token flips beside the dice every roll once a d4 is in hand; heads pays the combo's Tokens twice over, tails pays none (same average as before) |
-| 80 | Opening pace | Forest got the d6 in under 10 minutes and said so; d4 and d6 prices raised: d4 about 4 to 9 minutes (the coin stage), d6 about 8 to 12, d8 11 to 15, d10 23 to 36. Forest later asked to shorten only the opening: the first coins bought are cheaper (first Copper 10 instead of 15) and the discount fades out over the first 6 coins, so the whole coin stage stays as long |
-| 78 | Coin denominations | Forest tried 0.05 to 1 in six steps, then went back to 0.1, 0.3, 1 so numbers merge cleanly (Platinum 3 and Crown 9 stay); coins can be bought in every size in the coin stage and leave the shop at the d4; goals pay nothing in the coin stage |
-| 55 | Coin values (after playing M0) | Coin is 0/1; bought coins are small change (Copper 0.1, Silver 0.3, Gold 1) |
+| 79 | Token coin | Forest: Tokens come from a separate coin flip with a coin that looks like an arcade token. Built: a brass arcade token flips beside the dice every roll once a d4 is in hand. Forest then asked that it pay on every flip, by the face it lands on: the number printed on the face (heads 2, tails 1), with combos paying their Tokens on top. This raises Token income by 1.5 a roll; the two numbers are `BAL.tokenFaceHeads` and `BAL.tokenFaceTails` |
+| 81 | Fantasy main coins | Forest: "replace with fantasy coins only". The five main coins are now the Goblin groat, Pixie penny, Dwarf nugget, Wizard moon and Dragon scale (same values, merges and prices as before); the separate Coin case was removed. Saves from the Coin case build lose any case coins |
+| 80 | Opening pace | Forest got the d6 in under 10 minutes and said so; d4 and d6 prices raised: d4 about 4 to 9 minutes (the coin stage), d6 about 8 to 12, d8 11 to 15, d10 23 to 36. Forest later asked to shorten only the opening: the first coins bought are cheaper (first Goblin groat 10 instead of 15) and the discount fades out over the first 6 coins, so the whole coin stage stays as long |
+| 78 | Coin denominations | Forest tried 0.05 to 1 in six steps, then went back to 0.1, 0.3, 1 so numbers merge cleanly (the 3 and 9 coins stay; they became the Wizard moon and Dragon scale when the coins turned fantasy); coins can be bought in every size in the coin stage and leave the shop at the d4; goals pay nothing in the coin stage |
+| 55 | Coin values (after playing M0) | Coin is 0/1; bought coins are small change (Goblin groat 0.1, Pixie penny 0.3, Dwarf nugget 1) |
 | 56 | Pacing (after playing M0) | Too fast at first, then a much slower curve was "impossible"; went back and re-tuned in between |
 | 57 | Table physics | Dice should really roll and knock into each other, as a toggle |
 | 58 | The rest of the ladder | Add every die up to the d100 |
