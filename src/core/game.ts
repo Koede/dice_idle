@@ -1,13 +1,14 @@
 import {
   BAL,
   BILLS,
-  COIN_START_GRADE,
   DICE,
   HELPERS,
   PERKS,
   TOKEN_UPGRADES,
   UPGRADES,
   averageFace,
+  isCoin,
+  startGrade,
   gradeMult,
   gradesFor,
   shareOf,
@@ -57,8 +58,7 @@ export interface GameState {
   bought: number[];
   /** How much was bought for the pile since the hand die last changed type, counted in dice of the hand's type (drives the price). */
   shopHeat: number;
-  /** Themed coins owned, by id. The collection survives a Recast. */
-  /** Dollar bills held, by denomination. A Recast spends them. */
+  /** Marlo's notes held, by value in marks. A Recast spends them. */
   bills: Record<string, number>;
   /** Mystery dice found in bags, by id. They are part of the run's dice pool, so a Recast clears them. */
   mystery: Record<string, OwnedMystery>;
@@ -138,8 +138,7 @@ export type Rng = () => number;
 const zeroes = <K extends string>(ids: readonly { id: K }[]) =>
   Object.fromEntries(ids.map((d) => [d.id, 0])) as Record<K, number>;
 
-/** The grade a fresh hand die starts at: coins are Gold, dice are Rough. */
-export const startGrade = (tier: number) => (tier === 0 ? COIN_START_GRADE : 0);
+export { startGrade };
 export const topGrade = (tier: number) => gradesFor(tier).length - 1;
 
 export function newState(now = Date.now()): GameState {
@@ -268,7 +267,7 @@ export class Game {
     const below = faces.filter((f) => f < avg).length / n;
     // Distribution after the low-face reroll. Coins lean towards heads when Pip is hired.
     const h = this.pHeads();
-    const p = tier === 0
+    const p = isCoin(tier)
       ? [(1 - h) * (1 - pLow * h), h + (1 - h) * pLow * h]
       : faces.map((f) => (f < avg ? (1 - pLow) / n : 1 / n) + (pLow * below) / n);
     const e1 = faces.reduce((a, f, i) => a + f * p[i], 0);
@@ -299,6 +298,11 @@ export class Game {
 
   expectedHand(): number {
     return this.expectedDie(this.state.handTier, this.state.handGrade);
+  }
+
+  /** The opening: a coin is still your hand die. Coin shop, no combos, no token coin, no goal pay. */
+  inCoinStage(): boolean {
+    return isCoin(this.state.handTier);
   }
 
   pileCount(): number {
@@ -440,7 +444,7 @@ export class Game {
   private drawFace(tier: number): number {
     const faces = DICE[tier].faces;
     const avg = averageFace(tier);
-    const draw = () => (tier === 0 ? (this.rng() >= 1 - this.pHeads() ? 1 : 0) : faces[Math.floor(this.rng() * faces.length)]);
+    const draw = () => (isCoin(tier) ? (this.rng() >= 1 - this.pHeads() ? 1 : 0) : faces[Math.floor(this.rng() * faces.length)]);
     let face = draw();
     this.lastCharm = null;
     if (face < avg && this.rng() < this.pLow()) {
@@ -514,7 +518,7 @@ export class Game {
     const comboTokens = combo.tokens * (1 + 0.25 * s.helpers.spotter);
     // Tokens come from a separate token coin that flips with the table (from the d4 on). It pays on every flip,
     // by the face it lands on times the roll's combo bonus, and combos pay their own Tokens on top.
-    const tokenHeads = s.handTier > 0 ? this.rng() < Math.min(0.95, this.pHeads() + (combo.mult > 1 ? BAL.spotterHeads * s.helpers.spotter : 0)) : null;
+    const tokenHeads = !this.inCoinStage() ? this.rng() < Math.min(0.95, this.pHeads() + (combo.mult > 1 ? BAL.spotterHeads * s.helpers.spotter : 0)) : null;
     // The face pays, and a combo multiplies it: the coin pays most on the rolls that make combos.
     const faceTokens = tokenHeads === null ? 0 : (tokenHeads ? BAL.tokenFaceHeads : BAL.tokenFaceTails) * (1 + 0.25 * s.helpers.spotter) * combo.mult;
     const tokens = tokenHeads === null ? 0 : faceTokens + comboTokens;
@@ -584,7 +588,7 @@ export class Game {
   /** The shop stocks the next die up, the hand's type, and a few types below it. */
   canSeeDie(tier: number): boolean {
     // Coins are small change for the coin stage only: once a d4 is in your hand the shop stops stocking them.
-    if (tier === 0 && this.state.handTier > 0) return false;
+    if (isCoin(tier) && !this.inCoinStage()) return false;
     return tier <= this.state.handTier + 1 && tier >= this.state.handTier - BAL.shopDepth && tier < DICE.length;
   }
 
@@ -653,7 +657,7 @@ export class Game {
   /** Buys a coin of any denomination for the pile while a coin is your hand die. */
   buyCoin(grade: number): boolean {
     const s = this.state;
-    if (s.handTier !== 0 || grade < 0 || grade > topGrade(0) || !this.spend(this.coinPrice(grade))) return false;
+    if (!this.inCoinStage() || grade < 0 || grade > topGrade(0) || !this.spend(this.coinPrice(grade))) return false;
     s.bought[0]++;
     // A Gold coin's worth of coins heats the shop by one step.
     s.shopHeat += 3 ** grade / 9;
@@ -662,7 +666,7 @@ export class Game {
   }
 
   buyDie(tier: number): boolean {
-    if (tier === 0) return this.buyCoin(0);
+    if (isCoin(tier)) return this.buyCoin(0);
     if (!this.canSeeDie(tier) || !this.spend(this.diePrice(tier))) return false;
     if (tier <= this.state.handTier) {
       this.state.bought[tier]++;
@@ -799,7 +803,7 @@ export class Game {
     const d = HELPERS.find((h) => h.id === id)!;
     const s = this.state;
     if (s.helpers[id] > 0) return true;
-    if (id === 'roller') return s.handTier > 0 || s.totalPips >= 50;
+    if (id === 'roller') return !this.inCoinStage() || s.totalPips >= 50;
     return s.handTier >= d.unlockTier;
   }
 
@@ -949,7 +953,7 @@ export class Game {
    */
   goalPips(): number {
     const s = this.state;
-    if (s.handTier === 0) return 0; // no goal bonuses in the coin stage
+    if (this.inCoinStage()) return 0; // no goal bonuses in the coin stage
     const perSecond = this.rollValue() / this.rollTime();
     const share = BAL.goalShare * Math.max(0, s.runPips - s.goalFrom);
     const pips = Math.min(BAL.goalMaxSeconds * perSecond, Math.max(BAL.goalMinSeconds * perSecond, share));
