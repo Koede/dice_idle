@@ -171,6 +171,8 @@ export class TableScene {
     this.post = new PostFx(this.renderer, this.scene, this.camera);
     this.resize();
     window.addEventListener('resize', () => this.resize());
+    // The table area changes size when a sheet opens or closes.
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => this.resize()).observe(this.canvas);
   }
 
   resize(): void {
