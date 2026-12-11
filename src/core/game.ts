@@ -1,8 +1,8 @@
 import {
   BAL,
+  BILLS,
   COIN_START_GRADE,
   DICE,
-  EMBER_BONUS,
   HELPERS,
   PERKS,
   TOKEN_UPGRADES,
@@ -57,6 +57,9 @@ export interface GameState {
   bought: number[];
   /** How much was bought for the pile since the hand die last changed type, counted in dice of the hand's type (drives the price). */
   shopHeat: number;
+  /** Themed coins owned, by id. The collection survives a Recast. */
+  /** Dollar bills held, by denomination. A Recast spends them. */
+  bills: Record<string, number>;
   /** Mystery dice found in bags, by id. They are part of the run's dice pool, so a Recast clears them. */
   mystery: Record<string, OwnedMystery>;
   /** Bag prices and streak counters. */
@@ -141,7 +144,7 @@ export const topGrade = (tier: number) => gradesFor(tier).length - 1;
 
 export function newState(now = Date.now()): GameState {
   return {
-    version: 5,
+    version: 6,
     pips: 0,
     totalPips: 0,
     runPips: 0,
@@ -154,6 +157,7 @@ export function newState(now = Date.now()): GameState {
     pile: DICE.map((_, t) => gradesFor(t).map(() => 0)),
     bought: DICE.map(() => 0),
     shopHeat: 0,
+    bills: Object.fromEntries(BILLS.map((b) => [String(b), 0])),
     mystery: {},
     bags: newBagState(),
     goal: 0,
@@ -200,11 +204,8 @@ export class Game {
     const s = this.state;
     return (
       1.2 ** this.up('mult') *
-      (1 + 0.15 * s.helpers.banker) *
-      (1 + 0.2 * Math.max(0, s.helpers.roller - 1)) *
-      1.5 ** s.perks.kindling *
-      (1 + EMBER_BONUS * s.totalEmbers) *
-      (1 + this.themeBonus('wood'))
+      (1 + BAL.pipPayout * Math.max(0, s.helpers.roller - 1)) *
+      1.5 ** s.perks.kindling
     );
   }
 
@@ -214,18 +215,23 @@ export class Game {
     return gradeMult(tier, grade) * (g >= 1 ? 1 + 0.25 * this.up('polish') : 1);
   }
 
+  /** Chance that a coin lands heads: even, plus Pip's lean. */
+  pHeads(): number {
+    return Math.min(0.8, 0.5 + BAL.pipHeads * this.state.helpers.roller);
+  }
+
   /** Chance that a face below average is rolled again. */
   pLow(): number {
-    return Math.min(0.6, 0.04 * this.state.helpers.charmer) + this.themeBonus('crystal');
+    return Math.min(0.6, 0.04 * this.state.helpers.charmer);
   }
 
   /** Chance that a die rolls twice and keeps the higher face. */
   pBias(): number {
-    return Math.min(0.5, 0.04 * this.state.tokenUps.bias) + this.themeBonus('ghost');
+    return Math.min(0.5, 0.04 * this.state.tokenUps.bias);
   }
 
   pLucky(): number {
-    return Math.min(0.5, 0.02 * this.up('lucky') + 0.01 * this.state.helpers.charmer) + this.themeBonus('bone');
+    return Math.min(0.5, 0.02 * this.up('lucky'));
   }
 
   manualBonus(): number {
@@ -238,7 +244,7 @@ export class Game {
   }
 
   comboBoost(): number {
-    return 1 + 0.2 * this.state.helpers.spotter + 0.1 * this.state.tokenUps.eyes + this.themeBonus('ember');
+    return 1 + 0.1 * this.state.tokenUps.eyes;
   }
 
   /** Seconds per table roll, set by the hand die. */
@@ -250,7 +256,7 @@ export class Game {
   }
 
   offlineCapHours(): number {
-    return BAL.offlineCapHours + 2 * this.state.helpers.banker + 4 * this.state.perks.coals + this.themeBonus('frost');
+    return BAL.offlineCapHours + 2 * this.state.helpers.banker + 4 * this.state.perks.coals;
   }
 
   /** Expected face after the low-face reroll and the keep-the-higher bias. */
@@ -260,8 +266,11 @@ export class Game {
     const avg = averageFace(tier);
     const pLow = this.pLow();
     const below = faces.filter((f) => f < avg).length / n;
-    // Distribution after the low-face reroll.
-    const p = faces.map((f) => (f < avg ? (1 - pLow) / n : 1 / n) + (pLow * below) / n);
+    // Distribution after the low-face reroll. Coins lean towards heads when Pip is hired.
+    const h = this.pHeads();
+    const p = tier === 0
+      ? [(1 - h) * (1 - pLow * h), h + (1 - h) * pLow * h]
+      : faces.map((f) => (f < avg ? (1 - pLow) / n : 1 / n) + (pLow * below) / n);
     const e1 = faces.reduce((a, f, i) => a + f * p[i], 0);
     const pBias = this.pBias();
     if (pBias === 0) return e1;
@@ -308,8 +317,9 @@ export class Game {
 
   /** Expected Pips per second from the Roller (used for the HUD and offline progress). */
   incomePerSecond(): number {
-    if (!this.state.helpers.roller) return 0;
-    return ((this.expectedHand() + this.expectedPile() + this.expectedMystery()) * this.state.comboAvg) / this.rollTime();
+    const interest = this.billIncome();
+    if (!this.state.helpers.roller) return interest;
+    return interest + ((this.expectedHand() + this.expectedPile() + this.expectedMystery()) * this.state.comboAvg) / this.rollTime();
   }
 
   // ---------- mystery dice ----------
@@ -430,11 +440,12 @@ export class Game {
   private drawFace(tier: number): number {
     const faces = DICE[tier].faces;
     const avg = averageFace(tier);
-    let face = faces[Math.floor(this.rng() * faces.length)];
+    const draw = () => (tier === 0 ? (this.rng() >= 1 - this.pHeads() ? 1 : 0) : faces[Math.floor(this.rng() * faces.length)]);
+    let face = draw();
     this.lastCharm = null;
     if (face < avg && this.rng() < this.pLow()) {
       this.lastCharm = face;
-      face = faces[Math.floor(this.rng() * faces.length)];
+      face = draw();
     }
     return face;
   }
@@ -500,10 +511,13 @@ export class Game {
       mystery.push(r);
     }
     const total = sum * combo.mult;
-    const comboTokens = combo.tokens * (1 + 0.25 * s.helpers.spotter) * (1 + this.themeBonus('candy'));
-    // Tokens come from a separate token coin that flips with the table (from the d4 on): heads pays double, tails nothing.
-    const tokenHeads = s.handTier > 0 ? this.rng() < 0.5 : null;
-    const tokens = tokenHeads === null ? 0 : tokenHeads ? comboTokens * 2 : 0;
+    const comboTokens = combo.tokens * (1 + 0.25 * s.helpers.spotter);
+    // Tokens come from a separate token coin that flips with the table (from the d4 on). It pays on every flip,
+    // by the face it lands on times the roll's combo bonus, and combos pay their own Tokens on top.
+    const tokenHeads = s.handTier > 0 ? this.rng() < Math.min(0.95, this.pHeads() + (combo.mult > 1 ? BAL.spotterHeads * s.helpers.spotter : 0)) : null;
+    // The face pays, and a combo multiplies it: the coin pays most on the rolls that make combos.
+    const faceTokens = tokenHeads === null ? 0 : (tokenHeads ? BAL.tokenFaceHeads : BAL.tokenFaceTails) * (1 + 0.25 * s.helpers.spotter) * combo.mult;
+    const tokens = tokenHeads === null ? 0 : faceTokens + comboTokens;
     s.tokens += tokens;
     s.comboAvg = s.comboAvg * 0.95 + combo.mult * 0.05;
     s.bestCombo = Math.max(s.bestCombo, combo.mult);
@@ -527,6 +541,11 @@ export class Game {
   tick(dt: number): void {
     if (this.state.goalTarget === 0) this.startGoal();
     this.tableCooldown = Math.max(0, this.tableCooldown - dt);
+    const interest = this.billIncome() * dt;
+    if (interest > 0) {
+      this.earn(interest);
+      this.state.goalFrom += interest;
+    }
     if (this.state.helpers.roller && this.tableCooldown <= 0) this.rollTable(false);
     this.state.lastSeen = Date.now();
   }
@@ -548,7 +567,7 @@ export class Game {
   // ---------- buying dice ----------
 
   private discount(): number {
-    return 0.92 ** this.up('haggle') * (1 - this.themeBonus('brass'));
+    return 0.92 ** this.up('haggle');
   }
 
   diePrice(tier: number): number {
@@ -589,9 +608,46 @@ export class Game {
     }
   }
 
-  /** What a coin of this denomination costs: a Copper coin's price times 3 for every step up (they are worth about 3 times more). Coin stage only. */
+  /** What a coin of this denomination costs: a Goblin groat's price times 3 for every step up (they are worth about 3 times more). Coin stage only. */
   coinPrice(grade: number): number {
-    return Math.max(1, Math.ceil(this.diePrice(0) * 3 ** grade));
+    // The first few coins are cheaper and the discount fades out, so the opening is short.
+    const ramp = Math.min(this.state.bought[0], BAL.openingCoins) / BAL.openingCoins;
+    const opening = BAL.openingPriceShare + (1 - BAL.openingPriceShare) * ramp;
+    return Math.max(1, Math.ceil(this.diePrice(0) * 3 ** grade * opening - 1e-9));
+  }
+
+  // ---------- bills ----------
+
+  /** Bills grow in price with the size of your hand die, so they stay worth buying all game. */
+  private billScale(): number {
+    return DICE[this.state.handTier].tierMult;
+  }
+
+  /** The Bank is Marlo's job: it opens when he is hired. */
+  bankOpen(): boolean {
+    return this.state.helpers.banker > 0;
+  }
+
+  billPrice(value: number): number {
+    const i = BILLS.indexOf(value as (typeof BILLS)[number]);
+    const owned = this.state.bills[String(value)] ?? 0;
+    return Math.max(1, Math.ceil(value * BAL.billPricePerDollar * BAL.billBulkDiscount[i] * BAL.billPriceGrowth ** owned * this.billScale() * this.discount()));
+  }
+
+  buyBill(value: number): boolean {
+    if (!this.bankOpen() || !BILLS.includes(value as (typeof BILLS)[number]) || !this.spend(this.billPrice(value))) return false;
+    this.state.bills[String(value)] = (this.state.bills[String(value)] ?? 0) + 1;
+    return true;
+  }
+
+  /** Dollars held in bills. */
+  billTotal(): number {
+    return BILLS.reduce((n, b) => n + b * (this.state.bills[String(b)] ?? 0), 0);
+  }
+
+  /** Interest per second. It grows with your payout upgrades and the size of your hand die. */
+  billIncome(): number {
+    return this.billTotal() * BAL.billRate * this.billScale() * this.globalMult() * (1 + BAL.bankerInterest * this.state.helpers.banker);
   }
 
   /** Buys a coin of any denomination for the pile while a coin is your hand die. */
@@ -612,7 +668,7 @@ export class Game {
       this.state.bought[tier]++;
       this.state.shopHeat += 1 / this.shopShare(tier);
     }
-    // A bought coin is small change (Copper); dice arrive Rough.
+    // A bought coin is small change (Goblin groat); dice arrive Rough.
     this.gainDie(tier, 0);
     return true;
   }
@@ -632,6 +688,8 @@ export class Game {
   /** The Smith sometimes gives one input die back. */
   private smithRefund(tier: number, grade: number): void {
     if (this.rng() < this.refundChance()) this.state.pile[tier][grade]++;
+    // Old Marrow's merges pay a little too.
+    if (this.state.helpers.smith > 0) this.earn(this.rollValue() * BAL.smithMergeBonus * this.state.helpers.smith);
   }
 
   canMergeGrade(tier: number, grade: number): boolean {
@@ -722,7 +780,7 @@ export class Game {
 
   upgradeCost(id: UpgradeId): number {
     const d = UPGRADES.find((u) => u.id === id)!;
-    return Math.ceil(d.base * d.growth ** this.state.upgrades[id] * (1 - this.themeBonus('obsidian')));
+    return Math.ceil(d.base * d.growth ** this.state.upgrades[id]);
   }
 
   buyUpgrade(id: UpgradeId): boolean {
@@ -734,7 +792,7 @@ export class Game {
 
   helperCost(id: HelperId): number {
     const d = HELPERS.find((h) => h.id === id)!;
-    return Math.ceil(d.hire * d.growth ** this.state.helpers[id] * (1 - this.themeBonus('obsidian')));
+    return Math.ceil(d.hire * d.growth ** this.state.helpers[id]);
   }
 
   helperVisible(id: HelperId): boolean {

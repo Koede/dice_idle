@@ -26,7 +26,7 @@ function range(from: number, to: number): number[] {
   return Array.from({ length: to - from + 1 }, (_, i) => from + i);
 }
 
-/** The grade a fresh hand coin starts at: Gold, heads pays 1. */
+/** The grade a fresh hand coin starts at: the Dwarf nugget, heads pays 1. */
 export const COIN_START_GRADE = 2;
 
 /** The whole ladder, coin to d100. */
@@ -42,18 +42,18 @@ export const DICE: DieDef[] = [
     priceGrowth: 1.08,
     mergeNeed: 2,
     // Bought coins are small change. Merge them up into higher denominations.
-    // Small change runs Copper 0.1, Silver 0.3 up to Gold (1); your first coin is Gold, and every merge pays out more.
-    // Platinum and Crown coins are steps above it,
-    // and two Crowns are worth about as much as a d4.
+    // Fantasy coins: Goblin groat 0.1, Pixie penny 0.3 up to the Dwarf nugget (1); your first coin is the Dwarf nugget,
+    // and every merge pays out more. The Wizard moon and the Dragon scale are steps above it,
+    // and two Dragon scales are worth about as much as a d4.
     grades: [
-      { name: 'Copper', mult: 0.1 },
-      { name: 'Silver', mult: 0.3 },
-      { name: 'Gold', mult: 1 },
-      { name: 'Platinum', mult: 3 },
-      { name: 'Crown', mult: 9 },
+      { name: 'Goblin groat', mult: 0.1 },
+      { name: 'Pixie penny', mult: 0.3 },
+      { name: 'Dwarf nugget', mult: 1 },
+      { name: 'Wizard moon', mult: 3 },
+      { name: 'Dragon scale', mult: 9 },
     ],
   },
-  { id: 'd4', name: 'd4', faces: [1, 2, 3, 4], tierMult: 6, rollTime: 1.2, handPrice: 1100, basePrice: 1000, priceGrowth: 1.27, mergeNeed: 2 },
+  { id: 'd4', name: 'd4', faces: [1, 2, 3, 4], tierMult: 6, rollTime: 1.2, handPrice: 1500, basePrice: 1000, priceGrowth: 1.27, mergeNeed: 2 },
   { id: 'd6', name: 'd6', faces: [1, 2, 3, 4, 5, 6], tierMult: 116, rollTime: 1.5, handPrice: 1e6, basePrice: 7e4, priceGrowth: 1.3, mergeNeed: 2 },
   { id: 'd8', name: 'd8', faces: range(1, 8), tierMult: 2500, rollTime: 1.8, handPrice: 1.5e8, basePrice: 6.7e7, priceGrowth: 1.34, mergeNeed: 3 },
   // The d10 is numbered 0 to 9, like a percentile die.
@@ -97,7 +97,29 @@ export const GRADES: GradeDef[] = [
   { name: 'Flawless', mult: 9 },
 ];
 
+/** Dollar bills. They are not rolled: they pay interest every second, even while you are away. */
+export const BILLS = [1, 5, 10, 20, 50, 100] as const;
+
 export const BAL = {
+  /** Helper quirks, per level. Pip: chance coins land heads. Marlo: bill interest. Tobble: token coin heads chance on a combo. Old Marrow: share of a table roll paid per merge. */
+  pipHeads: 0.03,
+  /** Pip: all payouts, per level after the first. */
+  pipPayout: 0.3,
+  bankerInterest: 0.25,
+  spotterHeads: 0.1,
+  smithMergeBonus: 0.02,
+  /** What the token coin pays on every flip, by the face it lands on. The number is printed on the face. */
+  tokenFaceHeads: 2,
+  tokenFaceTails: 1,
+  /** Bill price per dollar for the first bill of a kind; bigger bills are a little cheaper per dollar. */
+  billPricePerDollar: 100,
+  billPriceGrowth: 1.1,
+  billBulkDiscount: [1, 0.96, 0.92, 0.88, 0.84, 0.8],
+  /** Pips per second paid per dollar held, before the hand die's size and payout upgrades scale it. */
+  billRate: 0.05,
+  /** The first coins bought cost this share of the shop price (the first Goblin groat is 10 instead of 15), rising back to the full price by the coin after `openingCoins`. */
+  openingPriceShare: 2 / 3,
+  openingCoins: 6,
   /** A goal pays this share of the Pips earned while you worked on it, between the two limits below (seconds of income). */
   goalShare: 0.05,
   goalMinSeconds: 2,
@@ -125,7 +147,7 @@ export const BAL = {
   /** The Smith's chance, per level, that a merge hands one die back. */
   smithRefund: 0.05,
   /** The table must reach this die (the d8) in a run before a Recast is possible. */
-  recastTier: 3,
+  recastTier: 7,
 };
 
 /** Pip upgrades. Cost = base x growth^level. */
@@ -170,31 +192,31 @@ export interface HelperDef {
 export const HELPERS: HelperDef[] = [
   {
     id: 'roller', name: 'Pip', role: 'Roller', flavor: 'Insists heads is luckier. Never stops rolling.',
-    text: 'Rolls the table for you. Each level after the first: all payouts +20%',
+    text: 'Rolls the table for you. Each level after the first: all payouts +30%. Insists heads is luckier: +3% chance every coin and the token coin land heads',
     hire: 600, growth: 4, max: 10, unlockTier: 0,
     look: { skin: '#f1c9a5', outfit: '#c8553d', hat: '#3b2a20', accent: '#f6e7c8', prop: 'dice' },
   },
   {
     id: 'banker', name: 'Marlo', role: 'Banker', flavor: 'Counts every pip twice, just to be sure.',
-    text: 'All payouts +15% and +2 hours of offline earnings per level',
+    text: 'Opens the Bank, where you buy dollar bills. +2 hours of offline earnings per level. Counts twice: bills pay +25% interest per level',
     hire: 8000, growth: 6, max: 10, unlockTier: 2,
     look: { skin: '#c68b62', outfit: '#2f5d50', hat: '#1d1d1d', accent: '#e2b23c', prop: 'bag' },
   },
   {
     id: 'charmer', name: 'Wren', role: 'Luck-charmer', flavor: 'Hums to the dice. They seem to like it.',
-    text: 'Per level: 4% chance to reroll a low face, +1% lucky chance',
+    text: 'Per level: 4% chance to reroll a face below average',
     hire: 40e3, growth: 5, max: 15, unlockTier: 2,
     look: { skin: '#f3d6c1', outfit: '#6b4a9a', hat: '#d9a441', accent: '#8fd18a', prop: 'clover' },
   },
   {
     id: 'spotter', name: 'Tobble', role: 'Combo-spotter', flavor: 'Sees patterns in everything, even the soup.',
-    text: 'Combo bonuses +20% and Tokens +25% per level',
+    text: 'Tokens +25% per level. Sees patterns: when a roll makes a combo, the token coin is +10% likelier to land heads',
     hire: 400e3, growth: 6, max: 10, unlockTier: 3,
     look: { skin: '#e0b48f', outfit: '#3d6fa0', hat: '#8a5a33', accent: '#f0e0a0', prop: 'glass' },
   },
   {
     id: 'smith', name: 'Old Marrow', role: 'Smith', flavor: 'Only trusts bone dice. Merges anything.',
-    text: 'Unlocks auto-merge. Per level: 5% chance a merge refunds one die',
+    text: 'Unlocks auto-merge. Per level: 5% chance a merge refunds one die. Every merge also pays 2% of a table roll',
     hire: 20e6, growth: 6, max: 10, unlockTier: 4,
     look: { skin: '#d9a07a', outfit: '#5a4a3a', hat: '#b9b9b9', accent: '#e07a3a', prop: 'hammer' },
   },
@@ -218,17 +240,20 @@ export const PERKS: { id: PerkId; name: string; text: string; base: number; grow
   { id: 'nimble', name: 'Nimble fingers', text: 'The table rolls 8% faster (rolls never get quicker than half the die\'s base time)', base: 4, growth: 2.5, max: 5 },
 ];
 
-/** Every Ember ever earned adds this much to all payouts, even after it is spent. */
-export const EMBER_BONUS = 0.02;
 
 /** Grades for a die type in the pile: its own list if it has one, else the shared grades. */
 export function gradesFor(tier: number): GradeDef[] {
   return DICE[tier].grades ?? GRADES;
 }
 
-/** Grade multiplier. Grade -1 means full value (Rough, or Gold for coins). */
+/** Grade multiplier. Grade -1 means full value (Rough, or the Dwarf nugget for coins). */
 export function gradeMult(tier: number, grade: number): number {
   return grade < 0 ? 1 : gradesFor(tier)[grade].mult;
+}
+
+/** The one name for a die in a given grade: a coin is named for its grade, every other die as grade plus type. */
+export function dieLabel(tier: number, grade: number): string {
+  return tier === 0 ? `${gradeName(0, grade)} coin` : `${gradeName(tier, grade)} ${DICE[tier].name}`;
 }
 
 export function gradeName(tier: number, grade: number): string {

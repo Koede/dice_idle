@@ -342,6 +342,7 @@ function handleAction(act: string, arg: string, el?: Element): void {
   switch (act) {
     case 'buy': ok = game.buyDie(Number(arg)); break;
     case 'coin': ok = game.buyCoin(Number(arg)); break;
+    case 'bill': ok = game.buyBill(Number(arg)); break;
     case 'upgrade': ok = game.buyUpgrade(arg as UpgradeId); break;
     case 'helper': ok = game.hireHelper(arg as HelperId); break;
     case 'token': ok = game.buyTokenUpgrade(arg as TokenUpgradeId); break;

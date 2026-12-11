@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { BAL, COIN_START_GRADE, DICE, GRADES, HELPERS, shareOf, tierOf } from '../src/core/data';
+import { BAL, BILLS, COIN_START_GRADE, DICE, GRADES, HELPERS, shareOf, tierOf } from '../src/core/data';
 import { COMBO_CAP, scoreCombos } from '../src/core/combos';
 import { Game, newState, topGrade } from '../src/core/game';
 import { formatNumber } from '../src/core/format';
 import { dieLabel, goalAt } from '../src/core/goals';
 import { exportSave, importSave, normalize } from '../src/core/save';
-import { BAGS, BAG_RULES, MYSTERY, RARITIES, chaseChance, themePoints } from '../src/core/bags';
+import { BAGS, BAG_RULES, MYSTERY, RARITIES, THEMES, chaseChance, themePoints } from '../src/core/bags';
 
 /** The combo multiplier for a raw bonus, after the soft cap. */
 const softCap = (raw: number) => 1 + COMBO_CAP * (1 - Math.exp(-raw / COMBO_CAP));
@@ -69,8 +69,23 @@ describe('buying', () => {
     expect(g.state.pile[1][0]).toBe(1);
   });
 
+  it('the first few coins are cheaper, and the discount fades out', () => {
+    const g = new Game(newState(), high);
+    expect(g.coinPrice(0)).toBe(10); // 15 at full price
+    g.state.pips = 1e6;
+    let last = g.coinPrice(0);
+    for (let i = 0; i < BAL.openingCoins; i++) {
+      expect(g.buyCoin(0)).toBe(true);
+      expect(g.coinPrice(0)).toBeGreaterThanOrEqual(last);
+      last = g.coinPrice(0);
+    }
+    // After the opening coins the price is the plain shop price.
+    expect(g.coinPrice(0)).toBe(Math.ceil(g.diePrice(0)));
+  });
+
   it('raises the price with each purchase and refuses when too poor', () => {
     const g = new Game(newState(), high);
+    g.state.bought[0] = BAL.openingCoins; // past the cheap opening coins
     g.state.pips = 150;
     const first = g.coinPrice(COIN_START_GRADE); // a Gold coin is worth 10 Copper, priced at 9 times a Copper (15 Pips)
     expect(first).toBe(135);
@@ -147,14 +162,14 @@ describe('merging', () => {
     expect(g.mergeHand()).toBe(false);
   });
 
-  it('the main coin climbs to Platinum and Crown, then becomes a d4', () => {
+  it('the main coin climbs to Wizard moon and Dragon scale, then becomes a d4', () => {
     const g = new Game(newState(), high);
     expect(g.state.handGrade).toBe(COIN_START_GRADE);
     g.state.pile[0] = [0, 0, 1, 1, 1];
     expect(g.mergeHand()).toBe(true);
-    expect(dieLabel(g.state.handTier, g.state.handGrade)).toBe('Platinum coin');
+    expect(dieLabel(g.state.handTier, g.state.handGrade)).toBe('Wizard moon coin');
     expect(g.mergeHand()).toBe(true);
-    expect(dieLabel(g.state.handTier, g.state.handGrade)).toBe('Crown coin');
+    expect(dieLabel(g.state.handTier, g.state.handGrade)).toBe('Dragon scale coin');
     expect(g.mergeHand()).toBe(true);
     expect(g.state.handTier).toBe(1);
     expect(g.state.handGrade).toBe(0);
@@ -177,7 +192,7 @@ describe('offline progress', () => {
     const g = new Game(newState(now), high);
     g.state.helpers.roller = 1;
     const perSec = g.incomePerSecond();
-    expect(perSec).toBeCloseTo(0.5);
+    expect(perSec).toBeCloseTo(0.5 + BAL.pipHeads, 3); // heads pays 1 and Pip leans the coin towards heads
     const hour = g.applyOffline(now + 3600_000)!;
     expect(hour.earned).toBeCloseTo(perSec * 3600);
     expect(hour.capped).toBe(false);
@@ -305,10 +320,10 @@ describe('helpers', () => {
 });
 
 describe('recast', () => {
-  it('needs a d8, gives Embers, and keeps perks', () => {
+  it('needs a d20, gives Embers, and keeps perks', () => {
     const g = new Game(newState(), high);
     expect(g.canRecast()).toBe(false);
-    g.state.handTier = 3;
+    g.state.handTier = BAL.recastTier;
     g.state.runPips = 1e9;
     g.state.perks.friends = 1;
     expect(g.embersPreview()).toBe(1 + 5);
@@ -316,7 +331,8 @@ describe('recast', () => {
     expect(g.state.handTier).toBe(0);
     expect(g.state.embers).toBe(6);
     expect(g.state.helpers.roller).toBe(1);
-    expect(g.globalMult()).toBeCloseTo(1 + 6 * 0.02);
+    // Embers are spent on perks, so they add nothing to payouts by themselves.
+    expect(g.globalMult()).toBeCloseTo(1);
   });
 });
 
@@ -344,7 +360,7 @@ describe('saves and formatting', () => {
     // The goal carries on from the die in hand.
     const before = goalAt(s.goal - 1);
     expect(before).toEqual({ kind: 'hand', tier: s.handTier, grade: 1 });
-    expect(s.version).toBe(5);
+    expect(s.version).toBe(6);
   });
 
   it('round-trips through export and import', () => {
@@ -404,7 +420,7 @@ describe('mystery bags', () => {
       expect(BAGS[1].odds[r]).toBeGreaterThan(BAGS[0].odds[r]);
       expect(BAGS[2].odds[r]).toBeGreaterThan(BAGS[1].odds[r]);
     }
-    expect(MYSTERY.length).toBe(60);
+    expect(MYSTERY.length).toBe(15);
   });
 
   it('a bag costs Tokens, gives a die, and the next one of its kind is dearer', () => {
@@ -414,9 +430,9 @@ describe('mystery bags', () => {
     const got = g.openBag('pouch')!;
     expect(got).toHaveLength(1);
     expect(got[0]).toMatchObject({ outcome: 'new', chase: false, stars: 0 });
-    expect(got[0].def.id).toBe('wood-d6');
+    expect(got[0].def.id).toBe('moss-d6');
     expect(g.state.tokens).toBe(1e9 - price);
-    expect(g.state.mystery['wood-d6']).toEqual({ stars: 0, chase: false });
+    expect(g.state.mystery['moss-d6']).toEqual({ stars: 0, chase: false });
     expect(g.bagCost('pouch')).toBe(Math.ceil(300 * 1.15));
     expect(g.bagCost('bag')).toBe(5000);
   });
@@ -475,49 +491,42 @@ describe('mystery bags', () => {
     expect(chaseChance(BAGS[0], g.state.bags.sinceChase)).toBeCloseTo(0.011);
     const r = g.openBag('pouch')![0];
     expect(r).toMatchObject({ chase: true, outcome: 'chase' });
-    expect(g.state.mystery['wood-d6'].chase).toBe(true);
+    expect(g.state.mystery['moss-d6'].chase).toBe(true);
     expect(g.state.bags.sinceChase).toBe(0);
   });
 
   it('a theme grows stronger with more of its dice, with steps at 2, 4 and 5', () => {
     const owned: Record<string, { stars: number; chase: boolean }> = {};
-    const ids = MYSTERY.filter((m) => m.theme === 'wood').map((m) => m.id);
+    const ids = MYSTERY.filter((m) => m.theme === 'moss').map((m) => m.id);
     const points = ids.map((id) => {
       owned[id] = { stars: 0, chase: false };
-      return themePoints(owned, 'wood');
+      return themePoints(owned, 'moss');
     });
     expect(points).toEqual([1, 3, 4, 7, 11]);
     owned[ids[0]].chase = true;
-    expect(themePoints(owned, 'wood')).toBe(12);
-    expect(themePoints(owned, 'bone')).toBe(0);
-    // Wood: all dice pay 1% more per point.
-    const g = atD6(seq(0.5));
-    const plain = g.globalMult();
-    g.state.mystery = owned;
-    g.refreshSynergy();
-    expect(g.globalMult()).toBeCloseTo(plain * 1.12);
+    expect(themePoints(owned, 'moss')).toBe(12);
+    expect(themePoints(owned, 'star')).toBe(0);
   });
 
-  it('each theme feeds its own bonus', () => {
+  it('there are three themes, each with a number that nothing else in the game changes', () => {
+    expect(THEMES.map((t) => t.id)).toEqual(['moss', 'cheese', 'star']);
     const g = atD6(seq(0.5));
-    const base = { lucky: g.pLucky(), low: g.pLow(), bias: g.pBias(), price: g.diePrice(2) };
+    const base = { lucky: g.luckyMult(), bag: g.bagCost('pouch'), pay: g.globalMult(), unit: 0 };
     for (const m of MYSTERY) g.state.mystery[m.id] = { stars: 0, chase: false };
     g.refreshSynergy();
-    expect(g.pLucky()).toBeCloseTo(base.lucky + 11 * 0.0025);
-    expect(g.pLow()).toBeCloseTo(base.low + 11 * 0.0075);
-    expect(g.pBias()).toBeCloseTo(base.bias + 11 * 0.005);
-    expect(g.diePrice(2)).toBe(Math.ceil(base.price * (1 - 11 * 0.005)));
-    expect(g.themeBonus('candy')).toBeCloseTo(0.22);
+    expect(g.luckyMult()).toBeCloseTo(base.lucky + 11 * 0.05);
+    expect(g.bagCost('pouch')).toBe(Math.ceil(BAGS[0].base * (1 - 11 * 0.01)));
+    expect(g.globalMult()).toBeCloseTo(base.pay); // themes never touch the all-payout number
   });
 
   it('a mystery die pays a share of what the hand die pays, more with stars and as a chaser', () => {
     const g = atD6(seq(0.5));
-    g.state.mystery['bone-d12'] = { stars: 0, chase: false };
+    g.state.mystery['star-d12'] = { stars: 0, chase: false };
     g.refreshSynergy();
     // Bone adds a little luck to both, so compare like with like.
     const share = () => g.expectedMystery() / g.expectedHand();
     expect(share()).toBeCloseTo(RARITIES[2].share, 6);
-    g.state.mystery['bone-d12'] = { stars: 5, chase: true };
+    g.state.mystery['star-d12'] = { stars: 5, chase: true };
     g.refreshSynergy();
     expect(share()).toBeCloseTo(RARITIES[2].share * 2 * 2, 6);
     // It follows the hand die up the ladder.
@@ -541,21 +550,15 @@ describe('mystery bags', () => {
     expect(e.total).toBeCloseTo(paid * e.combo.mult);
   });
 
-  it('the newer themes each change their own number', () => {
+  it('Moss makes mystery dice pay more', () => {
     const g = atD6(seq(0.5));
-    g.state.mystery['wood-d6'] = { stars: 0, chase: false };
-    const wood = g.ownedMystery()[0];
-    const before = { lucky: g.luckyMult(), bag: g.bagCost('pouch'), up: g.upgradeCost('mult'), hire: g.helperCost('roller'), combo: g.comboBoost(), off: g.offlineCapHours(), unit: g.mysteryUnit(wood.def, wood.own) };
-    for (const m of MYSTERY) if (['obsidian', 'ember', 'frost', 'moss', 'cheese', 'star'].includes(m.theme)) g.state.mystery[m.id] = { stars: 0, chase: false };
+    g.state.mystery['moss-d6'] = { stars: 0, chase: false };
     g.refreshSynergy();
-    // A full set is 5 dice + 3 set points = 8... plus the steps at 2 and 4: 5 + 1 + 2 + 3 = 11 points.
-    expect(g.luckyMult()).toBeCloseTo(before.lucky + 11 * 0.05);
-    expect(g.bagCost('pouch')).toBe(Math.ceil(BAGS[0].base * (1 - 0.11)));
-    expect(g.upgradeCost('mult')).toBeLessThan(before.up);
-    expect(g.helperCost('roller')).toBeLessThan(before.hire);
-    expect(g.comboBoost()).toBeCloseTo(before.combo + 11 * 0.015);
-    expect(g.offlineCapHours()).toBeCloseTo(before.off + 11 / 6);
-    expect(g.mysteryUnit(wood.def, wood.own)).toBeCloseTo(before.unit * (1 + 11 * 0.03));
+    const first = g.ownedMystery()[0];
+    const before = g.mysteryUnit(first.def, first.own);
+    for (const m of MYSTERY) g.state.mystery[m.id] = { stars: 0, chase: false };
+    g.refreshSynergy();
+    expect(g.mysteryUnit(first.def, first.own)).toBeCloseTo((before / 1.03) * (1 + 11 * 0.03));
   });
 
   it('a goal pays a small share of what you earned on it, between a floor and a cap of seconds of income', () => {
@@ -587,7 +590,7 @@ describe('mystery bags', () => {
     g.openBag('pouch');
     g.state.handTier = BAL.recastTier;
     g.state.runPips = 1e12;
-    expect(g.state.mystery['wood-d6']).toEqual({ stars: 1, chase: false });
+    expect(g.state.mystery['moss-d6']).toEqual({ stars: 1, chase: false });
     const back = importSave(exportSave(g.state))!;
     expect(back.mystery).toEqual(g.state.mystery);
     expect(back.bags).toEqual(g.state.bags);
@@ -596,10 +599,113 @@ describe('mystery bags', () => {
     expect(g.state.mystery).toEqual({});
     expect(g.state.bags.bought.pouch).toBe(0);
     expect(g.bagCost('pouch')).toBe(BAGS[0].base);
-    expect(g.themeBonus('wood')).toBe(0);
+    expect(g.themeBonus('moss')).toBe(0);
     expect(g.bagsUnlocked()).toBe(false);
     // Junk in a save is dropped.
-    const odd = normalize({ ...g.state, mystery: { 'wood-d6': { stars: 99, chase: 1 }, nonsense: { stars: 1 } } });
-    expect(odd.mystery).toEqual({ 'wood-d6': { stars: 5, chase: false } });
+    const odd = normalize({ ...g.state, mystery: { 'moss-d6': { stars: 99, chase: 1 }, nonsense: { stars: 1 } } });
+    expect(odd.mystery).toEqual({ 'moss-d6': { stars: 5, chase: false } });
+  });
+});
+
+describe('bills and the token coin', () => {
+  it('a Recast spends the bills', () => {
+    const g = new Game(newState(), high);
+    g.state.bills['5'] = 2;
+    g.state.handTier = BAL.recastTier;
+    g.state.runPips = 1e12;
+    expect(g.recast()).toBeGreaterThan(0);
+    expect(g.state.bills['5']).toBe(0);
+  });
+
+  it('the token coin pays by the face it lands on, on every flip, with combos on top', () => {
+    const heads = new Game(newState(), () => 0.01);
+    heads.state.handTier = 1;
+    const a = heads.rollTable(false)!;
+    expect(a.tokenHeads).toBe(true);
+    expect(a.tokens).toBeGreaterThanOrEqual(BAL.tokenFaceHeads);
+    const tails = new Game(newState(), () => 0.99);
+    tails.state.handTier = 1;
+    const b = tails.rollTable(false)!;
+    expect(b.tokenHeads).toBe(false);
+    expect(b.tokens).toBeGreaterThanOrEqual(BAL.tokenFaceTails);
+    expect(tails.state.tokens).toBe(b.tokens);
+    // The coin stage has no token coin.
+    const coin = new Game(newState(), () => 0.01).rollTable(false)!;
+    expect(coin.tokenHeads).toBeNull();
+    expect(coin.tokens).toBe(0);
+  });
+
+  it('bills pay interest every second, including offline', () => {
+    const now = 1_000_000_000;
+    const g = new Game(newState(now), high);
+    g.state.pips = 1e6;
+    const price = g.billPrice(10);
+    expect(g.buyBill(10)).toBe(false); // the Bank opens when Marlo is hired
+    g.state.helpers.banker = 1;
+    expect(g.buyBill(10)).toBe(true);
+    expect(g.state.pips).toBe(1e6 - price);
+    expect(g.billTotal()).toBe(10);
+    const perSec = g.billIncome();
+    expect(perSec).toBeCloseTo(10 * BAL.billRate * (1 + BAL.bankerInterest));
+    expect(g.incomePerSecond()).toBeCloseTo(perSec);
+    const before = g.state.pips;
+    g.tick(2);
+    expect(g.state.pips).toBeCloseTo(before + perSec * 2);
+    g.state.lastSeen = now;
+    const away = g.applyOffline(now + 3600_000)!;
+    expect(away.earned).toBeCloseTo(perSec * 3600);
+    expect(g.buyBill(7)).toBe(false);
+  });
+
+  it('bigger bills cost less per dollar, and prices follow the hand die', () => {
+    const g = new Game(newState(), high);
+    expect(g.billPrice(100) / 100).toBeLessThan(g.billPrice(1));
+    const coinPrice = g.billPrice(1);
+    g.state.handTier = 1;
+    expect(g.billPrice(1)).toBeGreaterThan(coinPrice);
+    expect(BILLS.length).toBe(BAL.billBulkDiscount.length);
+  });
+
+  it('round-trips the bills through a save', () => {
+    const g = new Game(newState(), high);
+    g.state.bills['20'] = 3;
+    const copy = importSave(exportSave(g.state))!;
+    expect(copy.bills['20']).toBe(3);
+  });
+});
+
+describe('helper quirks', () => {
+  it('Pip leans coins towards heads, and the expected value follows', () => {
+    const g = new Game(newState(), high);
+    expect(g.pHeads()).toBeCloseTo(0.5);
+    const before = g.expectedDie(0, COIN_START_GRADE);
+    g.state.helpers.roller = 5;
+    expect(g.pHeads()).toBeCloseTo(0.5 + 5 * BAL.pipHeads);
+    expect(g.expectedDie(0, COIN_START_GRADE)).toBeGreaterThan(before * 1.2);
+    // Counted by sampling: the real flips agree with the expected value.
+    let seed = 1;
+    const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const s = new Game(newState(), rng);
+    s.state.helpers.roller = 10;
+    let heads = 0;
+    const n = 4000;
+    for (let i = 0; i < n; i++) { s.tableCooldown = 0; if (s.rollTable(false)!.hand.face === 1) heads++; }
+    expect(heads / n).toBeGreaterThan(0.74);
+    expect(heads / n).toBeLessThan(0.86);
+  });
+
+  it('Marlo adds interest to bills, and Old Marrow pays for merges', () => {
+    const g = new Game(newState(), high);
+    g.state.bills['10'] = 1;
+    const plain = g.billIncome();
+    g.state.helpers.banker = 4;
+    expect(g.billIncome()).toBeCloseTo(plain * (1 + 4 * BAL.bankerInterest), 5);
+    const m = new Game(newState(), () => 0.99);
+    m.state.handTier = 4;
+    m.state.pile[1][0] = 4;
+    m.state.helpers.smith = 5;
+    const before = m.state.pips;
+    expect(m.mergeGrade(1, 0)).toBe(true);
+    expect(m.state.pips).toBeGreaterThan(before);
   });
 });
