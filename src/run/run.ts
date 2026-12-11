@@ -1,24 +1,16 @@
-// The run: Antes of Small Purse, Big Purse and Boss, the bag, the table, scoring and the shop.
+// The run: Antes of Small, Big and Boss tables, the bag, the hand, the row, throws and the shop.
 // Pure logic with a seeded random source. The 3D table and the HTML read this and call its actions.
 
 import {
-  BOSSES, CHARMS, COINS, DEEDS, HANDS, LADDER, POUCHES, RELICS, RULES, STARTS, THEME, TOKEN_COIN,
-  bossDef, charmDef, facesOf, handDef, relicDef,
-  type BossId, type Charm, type DeedId, type HandId, type Item, type PouchId, type RelicId, type StartId,
+  BOSSES, CHARMS, COINS, DEEDS, LADDER, POUCHES, RELICS, RULES, STARTS,
+  bossDef, charmDef, relicDef,
+  type BossId, type Charm, type DeedId, type Item, type PouchId, type RelicId, type StartId,
 } from './data';
-import { findHand, type HandFound } from './hands';
+import { resolveRow, rowOdds, throwRow, type Landing, type Marks, type Odds, type RowCtx, type RowSpec, type ThrowResult } from './row';
 import { makeRng, pick, randInt, shuffle, weighted, type Rng } from './rng';
 import type { ThemeId } from '../core/bags';
 
-export type Phase = 'blind' | 'round' | 'cashout' | 'shop' | 'pouch' | 'lost' | 'won';
-
-export interface TableDie {
-  item: Item;
-  /** Die: the face on top. Coin: 1 heads, 0 tails. */
-  face: number;
-  /** Wren rerolled this die: the face it first rolled. */
-  charmed?: number;
-}
+export type Phase = 'blind' | 'table' | 'cashout' | 'shop' | 'pouch' | 'lost' | 'won';
 
 export type Offer = { kind: 'relic'; id: RelicId } | { kind: 'item'; item: Item } | { kind: 'charm'; charm: Charm };
 export interface StallSlot {
@@ -29,21 +21,46 @@ export interface StallSlot {
 
 export interface Cashout {
   reward: number;
-  scoresLeft: number;
+  throwsLeft: number;
   interest: number;
   bonus: number;
   total: number;
 }
 
+export interface Call {
+  stake: number;
+  /** The longest chain must be at least this long: 3, 4 or 5. */
+  need: number;
+}
+
+export interface CallResult extends Call {
+  won: boolean;
+  /** Money back on top of what was already paid (0 on a loss, unless the Two-Dollar Bill saves it). */
+  paid: number;
+  saved?: boolean;
+}
+
+export interface ThrowOutcome {
+  result: ThrowResult;
+  call: CallResult | null;
+  /** Uids of the dice in each slot and the coins on each gap, as they were thrown. */
+  slots: (number | null)[];
+  gaps: number[][];
+  /** Pieces drawn into the hand after the throw. */
+  drawn: number[];
+  /** Credit a Bust knocked off the table. */
+  lost: number;
+}
+
 export interface RunState {
-  version: 1;
+  version: 2;
   seed: number;
   rng: number;
   start: StartId;
   /** Relics and starting bags the player has unlocked (the shop only offers these). */
   unlocked: string[];
   ante: number;
-  /** 0 Small Purse, 1 Big Purse, 2 Boss. */
+  /** 0 Small, 1 Big, 2 Boss. */
   round: number;
   boss: BossId;
   bossesSeen: BossId[];
@@ -51,20 +68,31 @@ export interface RunState {
   endless: boolean;
   money: number;
   bag: Item[];
-  /** Uids still to draw this round, top last. */
+  /** Uids still to draw this table, top last. Not reshuffled until the next table. */
   draw: number[];
-  discard: number[];
-  table: TableDie[];
-  scoresLeft: number;
-  swapsLeft: number;
+  hand: number[];
+  /** Uids thrown this table. */
+  spent: number[];
+  /** Uid of the die in each slot. */
+  row: (number | null)[];
+  /** Uids of the coins on each gap. */
+  gaps: number[][];
+  marks: Marks;
+  throwsLeft: number;
   roundScore: number;
   target: number;
-  usedHands: HandId[];
+  call: Call | null;
+  /** A Call was already made this table. */
+  callMade: boolean;
+  /** Money staked on Calls this Ante. */
+  callStaked: number;
+  twobillUsed: boolean;
+  /** The last throw, for the table to show. */
+  last: ThrowOutcome | null;
   relics: RelicId[];
-  /** Counters some relics keep (the Sand Glass's Mult). */
-  relicState: Partial<Record<RelicId, number>>;
   charms: Charm[];
-  levels: Record<HandId, number>;
+  /** Extra Mult for chains of each length (Ledger pages). */
+  chainLevels: Record<number, number>;
   deeds: DeedId[];
   /** The deed on offer this Ante (bought or not). */
   deedOffer: DeedId | null;
@@ -75,47 +103,22 @@ export interface RunState {
   pouch: { id: PouchId; choices: Offer[] } | null;
   cashout: Cashout | null;
   nextUid: number;
-  stats: { scored: number; best: number; bestHand: HandId | null };
+  stats: { throws: number; best: number; busts: number; longest: number; calls: number; callsWon: number };
   /** Embers were already paid out for this run. */
   rewarded: boolean;
 }
 
-export interface Step {
-  kind: 'hand' | 'die' | 'coin' | 'relic';
-  /** Table index of the die or coin this step is about. */
-  index?: number;
-  relic?: RelicId;
-  chips?: number;
-  mult?: number;
-  xmult?: number;
-  cash?: number;
-  text: string;
-}
-
-export interface ScoreResult {
-  hand: (HandFound & { name: string; level: number }) | null;
-  chips: number;
-  mult: number;
-  total: number;
-  cash: number;
-  steps: Step[];
-  /** Why this hand scores nothing (a boss rule). */
-  blocked?: string;
-}
-
-const levelsAtStart = () => Object.fromEntries(HANDS.map((h) => [h.id, 1])) as Record<HandId, number>;
-
 export function newRun(seed = Math.floor(Math.random() * 2 ** 31), start: StartId = 'plain', unlocked: string[] = []): RunState {
   const def = STARTS.find((s) => s.id === start) ?? STARTS[0];
   const s: RunState = {
-    version: 1, seed, rng: seed >>> 0, start: def.id, unlocked: [...unlocked],
-    ante: 1, round: 0, boss: 'pickpocket', bossesSeen: [], phase: 'blind', endless: false,
+    version: 2, seed, rng: seed >>> 0, start: def.id, unlocked: [...unlocked],
+    ante: 1, round: 0, boss: 'gap', bossesSeen: [], phase: 'blind', endless: false,
     money: RULES.startMoney + (def.money ?? 0),
-    bag: [], draw: [], discard: [], table: [],
-    scoresLeft: 0, swapsLeft: 0, roundScore: 0, target: 0, usedHands: [],
-    relics: [...(def.relics ?? [])], relicState: {}, charms: [], levels: levelsAtStart(), deeds: [],
+    bag: [], draw: [], hand: [], spent: [], row: [], gaps: [], marks: {},
+    throwsLeft: 0, roundScore: 0, target: 0, call: null, callMade: false, callStaked: 0, twobillUsed: false, last: null,
+    relics: [...(def.relics ?? [])], charms: [], chainLevels: {}, deeds: [...(def.deeds ?? [])],
     deedOffer: null, deedBought: false, stall: [], pouches: [], rerolls: 0, pouch: null, cashout: null,
-    nextUid: 1, stats: { scored: 0, best: 0, bestHand: null }, rewarded: false,
+    nextUid: 1, stats: { throws: 0, best: 0, busts: 0, longest: 0, calls: 0, callsWon: 0 }, rewarded: false,
   };
   for (const [id, n] of def.dice) for (let i = 0; i < n; i++) s.bag.push({ uid: s.nextUid++, kind: 'die', size: LADDER.indexOf(id) });
   for (const [denom, n] of def.coins) for (let i = 0; i < n; i++) s.bag.push({ uid: s.nextUid++, kind: 'coin', size: denom });
@@ -140,38 +143,57 @@ export class Run {
     return this.state.relics.includes(id);
   }
 
+  hasDeed(id: DeedId): boolean {
+    return this.state.deeds.includes(id);
+  }
+
+  private deedCount(id: DeedId): number {
+    return this.state.deeds.filter((d) => d === id).length;
+  }
+
   isBoss(): boolean {
     return this.state.round === 2;
   }
 
-  /** The boss rule in force right now (only during the boss round). */
+  /** The boss rule in force right now (only at the boss table). */
   bossRule(): BossId | null {
     return this.isBoss() ? this.state.boss : null;
   }
 
   // ---------- sizes and targets ----------
 
-  tableSize(): number {
-    const s = this.state;
-    return RULES.tableSize + (this.has('cup') ? 1 : 0) + s.deeds.filter((d) => d === 'table').length - (this.bossRule() === 'manacle' ? 1 : 0);
+  rowSlots(): number {
+    return RULES.rowSlots + this.deedCount('row');
   }
 
-  scoresPerRound(): number {
-    const start = STARTS.find((x) => x.id === this.state.start);
-    return RULES.scores + (start?.scores ?? 0) + this.state.deeds.filter((d) => d === 'score').length;
+  /** Slot index that is a hole (the Gap boss), or -1. */
+  hole(): number {
+    return this.bossRule() === 'gap' ? Math.floor(this.rowSlots() / 2) : -1;
   }
 
-  swapsPerRound(): number {
-    if (this.bossRule() === 'stickler') return 0;
-    return RULES.swaps + this.state.deeds.filter((d) => d === 'swap').length;
+  handSize(): number {
+    return RULES.hand + (this.has('cup') ? 1 : 0) + this.deedCount('pockets');
+  }
+
+  throwsPerTable(): number {
+    return RULES.throws + this.deedCount('throw');
   }
 
   relicSlots(): number {
-    return RULES.relicSlots + this.state.deeds.filter((d) => d === 'chair').length;
+    return RULES.relicSlots + this.deedCount('chair');
   }
 
   charmSlots(): number {
-    return RULES.charmSlots + this.state.deeds.filter((d) => d === 'pockets').length;
+    return RULES.charmSlots;
+  }
+
+  /** Coins stop counting toward pieces, and stack, with the Coin sack. */
+  sack(): boolean {
+    return this.hasDeed('sack');
+  }
+
+  stackCap(): number {
+    return this.sack() ? RULES.stackCap : 1;
   }
 
   anteBase(ante = this.state.ante): number {
@@ -189,8 +211,8 @@ export class Run {
 
   rollBoss(): BossId {
     const s = this.state;
-    // The Hoard's huge target waits until the second Ante.
-    const fits = (id: BossId) => !(id === 'hoard' && s.ante < 2);
+    // The Hoard and the Miser wait until the second Ante.
+    const fits = (id: BossId) => !((id === 'hoard' || id === 'miser') && s.ante < 2);
     let pool = BOSSES.map((b) => b.id).filter((id) => !s.bossesSeen.includes(id) && fits(id));
     if (pool.length === 0) {
       s.bossesSeen = [];
@@ -202,213 +224,299 @@ export class Run {
     return id;
   }
 
-  // ---------- the round ----------
+  // ---------- the table ----------
 
-  /** Starts the round shown on the blind screen. */
+  item(uid: number): Item | undefined {
+    return this.state.bag.find((i) => i.uid === uid);
+  }
+
+  /** Starts the table shown on the blind screen. */
   playRound(): boolean {
     const s = this.state;
     if (s.phase !== 'blind') return false;
-    s.phase = 'round';
+    s.phase = 'table';
     s.target = this.targetFor(s.round);
     s.roundScore = 0;
-    s.usedHands = [];
-    s.scoresLeft = this.scoresPerRound();
-    s.swapsLeft = this.swapsPerRound();
-    s.table = [];
-    s.discard = [];
+    s.throwsLeft = this.throwsPerTable();
+    s.spent = [];
+    s.hand = [];
+    s.row = new Array(this.rowSlots()).fill(null);
+    s.gaps = Array.from({ length: this.rowSlots() - 1 }, () => []);
+    s.call = null;
+    s.callMade = false;
+    s.twobillUsed = false;
+    s.last = null;
     s.draw = shuffle(this.rng, s.bag.map((i) => i.uid));
+    s.marks = this.rollMarks();
     this.refill();
     this.sync();
     return true;
   }
 
-  private item(uid: number): Item | undefined {
-    return this.state.bag.find((i) => i.uid === uid);
-  }
-
-  /** Rolls one die or flips one coin as it comes out of the bag. */
-  rollItem(item: Item): TableDie {
-    if (item.kind === 'coin') {
-      const p = this.bossRule() === 'mint' ? 0 : this.has('pip') ? RULES.pipHeads : 0.5;
-      return { item, face: this.rng.next() < p ? 1 : 0 };
+  private rollMarks(): Marks {
+    const slots = this.rowSlots();
+    const hole = this.hole();
+    const m: Marks = {};
+    const c = RULES.markChance;
+    if (this.rng.next() < c.gold) {
+      const opts = Array.from({ length: slots }, (_, i) => i).filter((i) => i !== hole);
+      m.gold = pick(this.rng, opts);
     }
-    const faces = facesOf(item.size);
-    const usable = item.loaded ? faces.slice(1) : faces;
-    const face = pick(this.rng, usable);
-    if (this.has('wren') && face === faces[0]) return { item, face: pick(this.rng, usable), charmed: face };
-    return { item, face };
+    const gaps = Array.from({ length: slots - 1 }, (_, i) => i).filter((g) => g !== hole && g + 1 !== hole);
+    if (this.rng.next() < c.lantern && gaps.length) m.lantern = pick(this.rng, gaps);
+    const rest = gaps.filter((g) => g !== m.lantern);
+    if (this.rng.next() < c.thorn && rest.length) m.thorn = pick(this.rng, rest);
+    return m;
   }
 
-  /** Draws from the bag until the table is full. The discard is shuffled back in when the bag runs dry. */
-  private refill(): TableDie[] {
+  /** Draws into the hand until it is full or the bag is empty for this table. */
+  private refill(): number[] {
     const s = this.state;
-    const fresh: TableDie[] = [];
-    while (s.table.length < this.tableSize()) {
-      if (s.draw.length === 0) {
-        if (s.discard.length === 0) break;
-        s.draw = shuffle(this.rng, s.discard);
-        s.discard = [];
-      }
-      const it = this.item(s.draw.pop()!);
-      if (!it) continue;
-      const d = this.rollItem(it);
-      s.table.push(d);
-      fresh.push(d);
+    const drawn: number[] = [];
+    while (this.piecesHeld() < this.handSize() && s.draw.length) {
+      const uid = s.draw.pop()!;
+      if (!this.item(uid)) continue;
+      s.hand.push(uid);
+      drawn.push(uid);
     }
-    this.sync();
-    return fresh;
+    return drawn;
   }
 
-  private validSelection(sel: number[]): boolean {
+  /** Pieces in the hand plus pieces placed on the row (placed pieces still come out of the hand). */
+  piecesHeld(): number {
     const s = this.state;
-    return sel.length >= 1 && sel.length <= RULES.maxSelect && new Set(sel).size === sel.length && sel.every((i) => Number.isInteger(i) && i >= 0 && i < s.table.length);
+    return s.hand.length + s.row.filter((x) => x !== null).length + s.gaps.reduce((a, g) => a + g.length, 0);
+  }
+
+  diceOnRow(): number {
+    return this.state.row.filter((x) => x !== null).length;
+  }
+
+  coinsOnRow(): number {
+    return this.state.gaps.reduce((a, g) => a + g.length, 0);
+  }
+
+  /** Pieces that count toward the limit for one throw. */
+  piecesUsed(): number {
+    return this.diceOnRow() + (this.sack() ? 0 : this.coinsOnRow());
+  }
+
+  piecesLimit(): number {
+    return RULES.pieces;
+  }
+
+  /** Can this gap take a coin: both slots filled, room in the stack. */
+  gapOpen(g: number): boolean {
+    const s = this.state;
+    return g >= 0 && g < s.gaps.length && s.row[g] !== null && s.row[g + 1] !== null && s.gaps[g].length < this.stackCap();
   }
 
   /**
-   * What a selection would score. With `rng` null it is a preview: chance effects (Star dice) are left out.
-   * Steps are in the order the table shows them: hand, dice left to right, coins, then crew and relics left to right.
+   * Puts a piece from the hand on the row. A die goes to the given slot or the first free one;
+   * a coin goes to the given gap or the open gap least likely to link on its own.
    */
-  evaluate(selected: number[], rng: Rng | null = null): ScoreResult {
+  place(uid: number, at?: number): boolean {
     const s = this.state;
-    const sel = [...selected].sort((a, b) => a - b);
-    const steps: Step[] = [];
-    const diceIdx = sel.filter((i) => s.table[i].item.kind === 'die');
-    const coinIdx = sel.filter((i) => s.table[i].item.kind === 'coin');
-    const found = findHand(diceIdx.map((i) => ({ size: s.table[i].item.size, face: s.table[i].face })));
-    if (!found) return { hand: null, chips: 0, mult: 0, total: 0, cash: 0, steps };
-    const scoring = found.scoring.map((k) => diceIdx[k]);
-    const def = handDef(found.id);
-    const level = s.levels[found.id];
-    const hand = { ...found, scoring, name: def.name, level };
-    if (this.bossRule() === 'eye' && s.usedHands.includes(found.id)) {
-      return { hand, chips: 0, mult: 0, total: 0, cash: 0, steps, blocked: `${bossDef('eye').name}: ${def.name} was already Scored this round` };
+    const it = this.item(uid);
+    if (s.phase !== 'table' || !it || !s.hand.includes(uid)) return false;
+    if (it.kind === 'die') {
+      if (this.diceOnRow() >= this.piecesLimit() || this.piecesUsed() >= this.piecesLimit()) return false;
+      const slot = at ?? s.row.findIndex((x, i) => x === null && i !== this.hole());
+      if (slot < 0 || slot >= s.row.length || slot === this.hole() || s.row[slot] !== null) return false;
+      s.row[slot] = uid;
+    } else {
+      if (!this.sack() && this.piecesUsed() >= this.piecesLimit()) return false;
+      const g = at ?? this.bestGapForCoin();
+      if (g < 0 || !this.gapOpen(g)) return false;
+      s.gaps[g].push(uid);
     }
-    let chips = def.chips + def.levelChips * (level - 1);
-    let mult = def.mult + def.levelMult * (level - 1);
-    let cash = 0;
-    steps.push({ kind: 'hand', chips, mult, text: `${def.name}${level > 1 ? ` Lv ${level}` : ''}` });
-
-    for (const i of scoring) {
-      const d = s.table[i];
-      const top = facesOf(d.item.size).at(-1)!;
-      const dwarfed = this.bossRule() === 'dwarf' && d.item.size <= 1;
-      const add = dwarfed ? 0 : d.face + (d.item.gild ?? 0);
-      chips += add;
-      steps.push({ kind: 'die', index: i, chips: add, text: dwarfed ? 'No Chips' : `+${add}` });
-      if (d.item.theme === 'moss') {
-        chips += THEME.mossChips;
-        steps.push({ kind: 'die', index: i, chips: THEME.mossChips, text: `Moss +${THEME.mossChips}` });
-      }
-      if (d.item.theme === 'cheese') {
-        cash += THEME.cheeseCash;
-        steps.push({ kind: 'die', index: i, cash: THEME.cheeseCash, text: `+$${THEME.cheeseCash}` });
-      }
-      if (d.item.theme === 'star' && rng && rng.next() < THEME.starChance) {
-        mult *= THEME.starX;
-        steps.push({ kind: 'die', index: i, xmult: THEME.starX, text: `Star x${THEME.starX}` });
-      }
-      for (const r of s.relics) {
-        if (r === 'scholar' && d.face === top) {
-          chips += RULES.scholarChips;
-          steps.push({ kind: 'relic', relic: r, index: i, chips: RULES.scholarChips, text: `+${RULES.scholarChips}` });
-        }
-        if (r === 'snake' && d.face === 1) {
-          mult += RULES.snakeMult;
-          steps.push({ kind: 'relic', relic: r, index: i, mult: RULES.snakeMult, text: `+${RULES.snakeMult} Mult` });
-        }
-      }
-    }
-
-    for (const i of coinIdx) {
-      const c = s.table[i];
-      const heads = c.face === 1;
-      const add = c.item.token ? (heads ? TOKEN_COIN.heads : TOKEN_COIN.tails) : heads ? COINS[c.item.size].mult : 0;
-      if (add) {
-        mult += add;
-        steps.push({ kind: 'coin', index: i, mult: add, text: `+${add} Mult` });
-      }
-      if (heads && this.has('thimble')) {
-        mult *= RULES.thimbleX;
-        steps.push({ kind: 'relic', relic: 'thimble', index: i, xmult: RULES.thimbleX, text: `x${RULES.thimbleX}` });
-      }
-      if (!heads && this.has('tipjar')) {
-        cash += 1;
-        steps.push({ kind: 'relic', relic: 'tipjar', index: i, cash: 1, text: '+$1' });
-      }
-    }
-
-    for (const r of s.relics) {
-      if (r === 'tobble' && hand.pairs > 0) {
-        const add = RULES.tobblePerPair * hand.pairs;
-        mult += add;
-        steps.push({ kind: 'relic', relic: r, mult: add, text: `+${add} Mult` });
-      }
-      if (r === 'wallet') {
-        const add = Math.floor(s.money / RULES.walletStep);
-        if (add > 0) {
-          mult += add;
-          steps.push({ kind: 'relic', relic: r, mult: add, text: `+${add} Mult` });
-        }
-      }
-      if (r === 'hourglass' && (s.relicState.hourglass ?? 0) > 0) {
-        const add = s.relicState.hourglass!;
-        mult += add;
-        steps.push({ kind: 'relic', relic: r, mult: add, text: `+${add} Mult` });
-      }
-      if (r === 'crown' && scoring.length === 5) {
-        mult *= RULES.crownX;
-        steps.push({ kind: 'relic', relic: r, xmult: RULES.crownX, text: `x${RULES.crownX}` });
-      }
-      if (r === 'straw' && (found.id === 'straight' || found.id === 'longStraight')) {
-        mult *= RULES.strawX;
-        steps.push({ kind: 'relic', relic: r, xmult: RULES.strawX, text: `x${RULES.strawX}` });
-      }
-    }
-    mult = Math.round(mult * 100) / 100;
-    return { hand, chips, mult, total: Math.floor(chips * mult), cash, steps };
+    s.hand = s.hand.filter((x) => x !== uid);
+    return true;
   }
 
-  /** Scores the selected table dice. Returns the result, or null if it is not allowed. */
-  score(selected: number[]): (ScoreResult & { drawn: TableDie[] }) | null {
+  /** The open gap where a coin helps most: fewest coins, then the least likely to link by itself. */
+  bestGapForCoin(): number {
     const s = this.state;
-    if (s.phase !== 'round' || s.scoresLeft <= 0 || !this.validSelection(selected)) return null;
-    const r = this.evaluate(selected, this.rng);
-    s.scoresLeft--;
-    s.roundScore += r.total;
-    s.money += r.cash;
-    if (this.bossRule() === 'pickpocket') s.money = Math.max(0, s.money - 1);
-    if (r.hand) {
-      if (this.bossRule() === 'arm') s.levels[r.hand.id] = Math.max(1, s.levels[r.hand.id] - 1);
-      s.usedHands.push(r.hand.id);
+    let best = -1;
+    let bestScore = Infinity;
+    for (let g = 0; g < s.gaps.length; g++) {
+      if (!this.gapOpen(g) || s.marks.lantern === g || s.marks.thorn === g) continue;
+      const a = this.item(s.row[g]!)!;
+      const b = this.item(s.row[g + 1]!)!;
+      const score = s.gaps[g].length * 10 - Math.abs(a.size - b.size) - (a.size + b.size) / 10;
+      if (score < bestScore) {
+        bestScore = score;
+        best = g;
+      }
     }
-    s.stats.scored++;
-    if (r.total > s.stats.best) {
-      s.stats.best = r.total;
-      s.stats.bestHand = r.hand?.id ?? null;
+    if (best < 0) best = s.gaps.findIndex((_, g) => this.gapOpen(g));
+    return best;
+  }
+
+  /** Takes a piece off the row back into the hand. Coins left without two neighbors come back too. */
+  unplace(uid: number): boolean {
+    const s = this.state;
+    if (s.phase !== 'table') return false;
+    const slot = s.row.indexOf(uid);
+    if (slot >= 0) {
+      s.row[slot] = null;
+      s.hand.push(uid);
+      for (const g of [slot - 1, slot]) {
+        if (g >= 0 && g < s.gaps.length && s.gaps[g].length) {
+          s.hand.push(...s.gaps[g]);
+          s.gaps[g] = [];
+        }
+      }
+      return true;
     }
-    this.removeFromTable(selected);
-    let drawn: TableDie[] = [];
+    const g = s.gaps.findIndex((x) => x.includes(uid));
+    if (g < 0) return false;
+    s.gaps[g] = s.gaps[g].filter((x) => x !== uid);
+    s.hand.push(uid);
+    return true;
+  }
+
+  /** Swaps the dice in two slots (coins stay on their gaps). */
+  moveDie(from: number, to: number): boolean {
+    const s = this.state;
+    if (s.phase !== 'table' || from === to || to === this.hole() || from < 0 || to < 0 || from >= s.row.length || to >= s.row.length) return false;
+    if (s.row[from] === null) return false;
+    [s.row[from], s.row[to]] = [s.row[to], s.row[from]];
+    // Coins need both neighbors.
+    s.gaps.forEach((g, i) => {
+      if (g.length && (s.row[i] === null || s.row[i + 1] === null)) {
+        s.hand.push(...g);
+        s.gaps[i] = [];
+      }
+    });
+    return true;
+  }
+
+  /** Clears the row back into the hand. */
+  clearRow(): void {
+    const s = this.state;
+    if (s.phase !== 'table') return;
+    for (const g of s.gaps) s.hand.push(...g);
+    for (const d of s.row) if (d !== null) s.hand.push(d);
+    s.row = s.row.map(() => null);
+    s.gaps = s.gaps.map(() => []);
+  }
+
+  spec(): RowSpec {
+    const s = this.state;
+    return {
+      slots: s.row.map((u) => (u === null ? null : this.item(u) ?? null)),
+      gaps: s.gaps.map((g) => g.map((u) => this.item(u)!).filter(Boolean)),
+    };
+  }
+
+  ctx(): RowCtx {
+    const s = this.state;
+    return { relics: s.relics, boss: this.bossRule(), marks: s.marks, money: s.money, chainLevels: s.chainLevels, hole: this.hole() };
+  }
+
+  /** Credit still needed to clear the table. */
+  need(): number {
+    return Math.max(0, this.state.target - this.state.roundScore);
+  }
+
+  /** Odds for the row as it stands. Uses its own random source, so it never changes what the throw will do. */
+  odds(n = 300, seed = 12345): Odds {
+    return rowOdds(this.spec(), this.ctx(), makeRng(seed), n, this.need());
+  }
+
+  /** Can the row be thrown right now. */
+  canThrow(): boolean {
+    const s = this.state;
+    return s.phase === 'table' && s.throwsLeft > 0 && this.diceOnRow() > 0 && this.piecesUsed() <= this.piecesLimit();
+  }
+
+  // ---------- Calls ----------
+
+  /** Most you can stake on a Call right now. */
+  callRoom(): number {
+    const s = this.state;
+    return Math.max(0, Math.min(s.money, RULES.callLimit - s.callStaked));
+  }
+
+  callPays(need: number): number {
+    return (RULES.callPays[need] ?? 0) + (this.has('marlo') ? 1 : 0);
+  }
+
+  /** Bets on the next throw's longest chain. The stake is paid now. */
+  makeCall(stake: number, need: number): boolean {
+    const s = this.state;
+    if (s.phase !== 'table' || s.callMade || s.call || !RULES.callPays[need] || !Number.isInteger(stake) || stake < 1 || stake > this.callRoom()) return false;
+    s.money -= stake;
+    s.callStaked += stake;
+    s.call = { stake, need };
+    return true;
+  }
+
+  /** Takes back a Call before the throw. */
+  cancelCall(): boolean {
+    const s = this.state;
+    if (s.phase !== 'table' || !s.call) return false;
+    s.money += s.call.stake;
+    s.callStaked -= s.call.stake;
+    s.call = null;
+    return true;
+  }
+
+  // ---------- the throw ----------
+
+  /** Throws the row: fate decides. Tests can pass the landing to skip the dice. */
+  throwRow(forced?: Landing): ThrowOutcome | null {
+    const s = this.state;
+    if (!this.canThrow()) return null;
+    const spec = this.spec();
+    const ctx = this.ctx();
+    const result = resolveRow(spec, forced ?? throwRow(spec, ctx, this.rng), ctx);
+    s.throwsLeft--;
+    const lost = result.bust ? Math.floor(s.roundScore * RULES.bustLoss) : 0;
+    s.roundScore += result.total - lost;
+    s.money += result.cash;
+    s.stats.throws++;
+    if (result.bust) s.stats.busts++;
+    s.stats.best = Math.max(s.stats.best, result.total);
+    s.stats.longest = Math.max(s.stats.longest, result.longest);
+
+    let call: CallResult | null = null;
+    if (s.call) {
+      const won = result.longest >= s.call.need;
+      s.stats.calls++;
+      if (won) {
+        s.stats.callsWon++;
+        const paid = s.call.stake * (1 + this.callPays(s.call.need));
+        s.money += paid;
+        call = { ...s.call, won, paid };
+      } else if (this.has('twobill') && !s.twobillUsed) {
+        s.twobillUsed = true;
+        s.money += s.call.stake;
+        call = { ...s.call, won, paid: s.call.stake, saved: true };
+      } else call = { ...s.call, won, paid: 0 };
+      s.call = null;
+      s.callMade = true;
+    }
+
+    const slots = [...s.row];
+    const gaps = s.gaps.map((g) => [...g]);
+    for (const d of slots) if (d !== null) s.spent.push(d);
+    for (const g of gaps) s.spent.push(...g);
+    s.row = s.row.map(() => null);
+    s.gaps = s.gaps.map(() => []);
+
+    let drawn: number[] = [];
     if (s.roundScore >= s.target) this.winRound();
-    else if (s.scoresLeft <= 0) this.loseRun();
-    else drawn = this.refill();
+    else {
+      drawn = this.refill();
+      const diceLeft = s.hand.some((u) => this.item(u)?.kind === 'die');
+      if (s.throwsLeft <= 0 || !diceLeft) s.phase = 'lost';
+    }
+    const out: ThrowOutcome = { result, call, slots, gaps, drawn, lost };
+    s.last = out;
     this.sync();
-    return { ...r, drawn };
-  }
-
-  /** Sends the selected dice to the discard and draws fresh ones. */
-  swap(selected: number[]): TableDie[] | null {
-    const s = this.state;
-    if (s.phase !== 'round' || s.swapsLeft <= 0 || !this.validSelection(selected)) return null;
-    s.swapsLeft--;
-    this.removeFromTable(selected);
-    return this.refill();
-  }
-
-  private removeFromTable(selected: number[]): void {
-    const s = this.state;
-    const gone = new Set(selected);
-    s.discard.push(...s.table.filter((_, i) => gone.has(i)).map((d) => d.item.uid));
-    s.table = s.table.filter((_, i) => !gone.has(i));
+    return out;
   }
 
   interest(money = this.state.money): number {
@@ -419,17 +527,11 @@ export class Run {
   private winRound(): void {
     const s = this.state;
     const reward = RULES.reward[s.round];
-    const left = s.scoresLeft * RULES.perScoreLeft;
+    const left = s.throwsLeft * RULES.perThrowLeft;
     const interest = this.interest();
     const bonus = this.bossRule() === 'hoard' ? RULES.hoardBonus : 0;
-    s.cashout = { reward, scoresLeft: left, interest, bonus, total: reward + left + interest + bonus };
+    s.cashout = { reward, throwsLeft: left, interest, bonus, total: reward + left + interest + bonus };
     s.phase = 'cashout';
-    s.table = [];
-    if (this.has('hourglass')) s.relicState.hourglass = (s.relicState.hourglass ?? 0) + RULES.hourglassMult;
-  }
-
-  private loseRun(): void {
-    this.state.phase = 'lost';
   }
 
   /** Antes fully cleared this run. */
@@ -439,12 +541,16 @@ export class Run {
     return s.ante - 1;
   }
 
-  /** Takes the round's pay and opens the shop (or ends the run on the last boss). */
+  /** Takes the table's pay and opens the shop (or ends the run on the last boss). */
   collect(): boolean {
     const s = this.state;
     if (s.phase !== 'cashout' || !s.cashout) return false;
     s.money += s.cashout.total;
     s.cashout = null;
+    s.hand = [];
+    s.draw = [];
+    s.spent = [];
+    s.last = null;
     if (s.round === 2 && s.ante === RULES.antes && !s.endless) {
       s.phase = 'won';
       return true;
@@ -465,7 +571,7 @@ export class Run {
   // ---------- the shop ----------
 
   private price(base: number): number {
-    return Math.max(1, Math.round(base * (this.state.deeds.includes('haggle') ? RULES.hagglePrice : 1)));
+    return Math.max(1, Math.round(base * (this.hasDeed('haggle') ? RULES.hagglePrice : 1)));
   }
 
   offerPrice(o: Offer): number {
@@ -495,13 +601,13 @@ export class Run {
       return { uid: 0, kind: 'die', size: 1 + randInt(this.rng, 2), theme };
     }
     // Bigger dice are rarer.
-    const size = Math.min(top, Math.floor(this.rng.next() ** 1.4 * (top + 1)));
+    const size = Math.min(top, Math.floor(this.rng.next() ** 1.3 * (top + 1)));
     return { uid: 0, kind: 'die', size };
   }
 
   private randomCharm(): Charm {
     const id = this.rng.next() < RULES.ledgerChance ? 'ledger' : pick(this.rng, CHARMS.filter((c) => c.id !== 'ledger')).id;
-    return id === 'ledger' ? { id, hand: pick(this.rng, HANDS).id } : { id };
+    return id === 'ledger' ? { id, len: 1 + randInt(this.rng, 5) } : { id };
   }
 
   private randomOffer(taken: RelicId[]): Offer {
@@ -529,7 +635,7 @@ export class Run {
     s.phase = 'shop';
     s.rerolls = 0;
     if (!s.deedOffer) {
-      const pool = DEEDS.map((d) => d.id).filter((id) => !s.deeds.includes(id) || id === 'table' || id === 'score' || id === 'swap');
+      const pool = DEEDS.filter((d) => d.repeat || !s.deeds.includes(d.id)).map((d) => d.id);
       s.deedOffer = pick(this.rng, pool);
       s.deedBought = false;
     }
@@ -615,9 +721,13 @@ export class Run {
     return true;
   }
 
+  deedCost(): number {
+    return this.price(RULES.deedCost);
+  }
+
   buyDeed(): boolean {
     const s = this.state;
-    const cost = this.price(RULES.deedCost);
+    const cost = this.deedCost();
     if (s.phase !== 'shop' || !s.deedOffer || s.deedBought || s.money < cost) return false;
     s.money -= cost;
     s.deeds.push(s.deedOffer);
@@ -625,12 +735,8 @@ export class Run {
     return true;
   }
 
-  deedCost(): number {
-    return this.price(RULES.deedCost);
-  }
-
   sellValue(id: RelicId): number {
-    return Math.floor(relicDef(id).price / 2) + (this.has('marlo') ? RULES.marloSellBonus : 0);
+    return Math.floor(relicDef(id).price / 2);
   }
 
   sellRelic(i: number): boolean {
@@ -639,20 +745,19 @@ export class Run {
     if (!id || (s.phase !== 'shop' && s.phase !== 'blind')) return false;
     s.money += this.sellValue(id);
     s.relics.splice(i, 1);
-    delete s.relicState[id];
     return true;
   }
 
   sellCharm(i: number): boolean {
     const s = this.state;
     const c = s.charms[i];
-    if (!c) return false;
+    if (!c || (s.phase !== 'shop' && s.phase !== 'blind')) return false;
     s.money += Math.max(1, Math.floor(charmDef(c.id).price / 2));
     s.charms.splice(i, 1);
     return true;
   }
 
-  /** Moves a relic to a new place in the row (they fire left to right). */
+  /** Moves a relic to a new seat. */
   moveRelic(from: number, to: number): boolean {
     const r = this.state.relics;
     if (from < 0 || from >= r.length || to < 0 || to >= r.length) return false;
@@ -697,7 +802,12 @@ export class Run {
     return out;
   }
 
-  /** Uses a charm. Charms that work on one die or coin need its uid; a Ledger page names its own hand. */
+  /** Smallest bag allowed (Melt cannot go below it). */
+  minBag(): number {
+    return RULES.pieces + 2;
+  }
+
+  /** Uses a charm. Charms that work on one die or coin need its uid; a Ledger page names its own chain length. */
   useCharm(i: number, target?: number): boolean {
     const s = this.state;
     const c = s.charms[i];
@@ -711,23 +821,26 @@ export class Run {
         if (it!.loaded) return false;
         it!.loaded = true;
         break;
+      case 'shave':
+        if (it!.size === 0 && (it!.shaved ?? 0) >= 1) return false;
+        if ((it!.shaved ?? 0) >= 3) return false;
+        it!.shaved = (it!.shaved ?? 0) + 1;
+        break;
       case 'gild':
         it!.gild = (it!.gild ?? 0) + RULES.gildChips;
         break;
       case 'melt':
-        if (s.bag.length <= RULES.maxSelect) return false;
+        if (s.bag.filter((x) => x.kind === 'die').length <= this.minBag() && it!.kind === 'die') return false;
         s.bag = s.bag.filter((x) => x.uid !== target);
         break;
       case 'duplicate':
         s.bag.push({ ...it!, uid: s.nextUid++ });
         break;
-      case 'recast':
-        if (it!.size >= this.maxSize(it!)) return false;
-        it!.size++;
+      case 'ledger': {
+        const len = c.len ?? 2;
+        s.chainLevels[len] = (s.chainLevels[len] ?? 0) + 1;
         break;
-      case 'ledger':
-        s.levels[c.hand ?? 'pair']++;
-        break;
+      }
     }
     s.charms.splice(i, 1);
     return true;
@@ -735,7 +848,7 @@ export class Run {
 
   // ---------- moving on ----------
 
-  /** Leaves the shop for the next round's blind screen. */
+  /** Leaves the shop for the next table's blind screen. */
   leaveShop(): boolean {
     const s = this.state;
     if (s.phase !== 'shop') return false;
@@ -744,6 +857,7 @@ export class Run {
       s.round = 0;
       s.ante++;
       s.deedOffer = null;
+      s.callStaked = 0;
       s.boss = this.rollBoss();
     }
     s.target = this.targetFor(s.round);
@@ -755,4 +869,4 @@ export class Run {
   }
 }
 
-export const roundName = (round: number) => ['Small Purse', 'Big Purse', 'Boss'][round];
+export const roundName = (round: number) => ['Small table', 'Big table', 'Boss table'][round];

@@ -3,7 +3,7 @@
 import { newMeta, type Meta } from './meta';
 import type { RunState } from './run';
 
-const KEY = 'idle-die-run-v1';
+const KEY = 'idle-die-run-v2';
 
 export interface RunSave {
   meta: Meta;
@@ -31,7 +31,7 @@ export function parseRunSave(text: string | null): RunSave {
         : newMeta();
     const r = raw.run;
     // A run from another version is dropped rather than half-loaded.
-    const run = r && r.version === 1 && Array.isArray(r.bag) && Array.isArray(r.table) ? { ...r, relicState: r.relicState ?? {} } : null;
+    const run = r && r.version === 2 && Array.isArray(r.bag) && Array.isArray(r.hand) && Array.isArray(r.row) ? r : null;
     return { meta, run };
   } catch {
     return fresh;
