@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BAL, DICE, HELPERS, gradeName, gradesFor } from '../core/data';
+import { BAL, DICE, HELPERS, dieLabel, gradesFor } from '../core/data';
 import type { DieResult, Game, RollEvent } from '../core/game';
 import { formatNumber } from '../core/format';
 import { THEMES } from '../core/bags';
@@ -323,7 +323,7 @@ export class TableScene {
       d.mesh.visible = false;
       return { ghost, target: d };
     });
-    const name = (d: DieVisual) => (d.tier === 0 ? `${gradeName(0, d.grade)} coin` : `${gradeName(d.tier, d.grade)} ${DICE[d.tier].name}`);
+    const name = (d: DieVisual) => dieLabel(d.tier, d.grade);
     const label = produced.length ? produced.map(name).join(', ') : 'Merged';
     smith.hop = this.clock.getElapsedTime();
     smith.lean = smith.hop;
@@ -706,13 +706,14 @@ export class TableScene {
     if (speak && r.charmed !== undefined && r.face > r.charmed) this.note('charm', d.labelPosition(), `${r.charmed} → ${r.face}`, false, 0.9);
   }
 
-  /** Marlo gathers the takings: coins hop from the dice into his bag. */
+  /** Marlo gathers the Bank's interest for one roll: coins hop from the dice into his bag. */
   private marloCollects(e: RollEvent): void {
     const marlo = this.helperSprites.get('banker');
-    if (!marlo) return;
+    // Marlo gathers the interest of the Bank: nothing to collect until you hold a bill.
+    if (!marlo || this.game.billTotal() === 0) return;
     const bag = this.helperHand('banker');
     const sources = [this.hand, ...this.pile.slice(0, 4)].filter((d): d is DieVisual => !!d);
-    const share = e.total * (1 - 1 / (1 + 0.15 * this.game.state.helpers.banker));
+    const share = this.game.billIncome() * this.game.rollTime();
     sources.forEach((d, i) => {
       const last = i === sources.length - 1;
       const end = () => {

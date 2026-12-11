@@ -103,6 +103,8 @@ export const BILLS = [1, 5, 10, 20, 50, 100] as const;
 export const BAL = {
   /** Helper quirks, per level. Pip: chance coins land heads. Marlo: bill interest. Tobble: token coin heads chance on a combo. Old Marrow: share of a table roll paid per merge. */
   pipHeads: 0.03,
+  /** Pip: all payouts, per level after the first. */
+  pipPayout: 0.3,
   bankerInterest: 0.25,
   spotterHeads: 0.1,
   smithMergeBonus: 0.02,
@@ -145,7 +147,7 @@ export const BAL = {
   /** The Smith's chance, per level, that a merge hands one die back. */
   smithRefund: 0.05,
   /** The table must reach this die (the d8) in a run before a Recast is possible. */
-  recastTier: 3,
+  recastTier: 7,
 };
 
 /** Pip upgrades. Cost = base x growth^level. */
@@ -190,25 +192,25 @@ export interface HelperDef {
 export const HELPERS: HelperDef[] = [
   {
     id: 'roller', name: 'Pip', role: 'Roller', flavor: 'Insists heads is luckier. Never stops rolling.',
-    text: 'Rolls the table for you. Each level after the first: all payouts +20%. Insists heads is luckier: +3% chance every coin and the token coin land heads',
+    text: 'Rolls the table for you. Each level after the first: all payouts +30%. Insists heads is luckier: +3% chance every coin and the token coin land heads',
     hire: 600, growth: 4, max: 10, unlockTier: 0,
     look: { skin: '#f1c9a5', outfit: '#c8553d', hat: '#3b2a20', accent: '#f6e7c8', prop: 'dice' },
   },
   {
     id: 'banker', name: 'Marlo', role: 'Banker', flavor: 'Counts every pip twice, just to be sure.',
-    text: 'All payouts +15% and +2 hours of offline earnings per level. Counts twice: bills pay +25% interest',
+    text: 'Opens the Bank, where you buy dollar bills. +2 hours of offline earnings per level. Counts twice: bills pay +25% interest per level',
     hire: 8000, growth: 6, max: 10, unlockTier: 2,
     look: { skin: '#c68b62', outfit: '#2f5d50', hat: '#1d1d1d', accent: '#e2b23c', prop: 'bag' },
   },
   {
     id: 'charmer', name: 'Wren', role: 'Luck-charmer', flavor: 'Hums to the dice. They seem to like it.',
-    text: 'Per level: 4% chance to reroll a low face, +1% lucky chance',
+    text: 'Per level: 4% chance to reroll a face below average',
     hire: 40e3, growth: 5, max: 15, unlockTier: 2,
     look: { skin: '#f3d6c1', outfit: '#6b4a9a', hat: '#d9a441', accent: '#8fd18a', prop: 'clover' },
   },
   {
     id: 'spotter', name: 'Tobble', role: 'Combo-spotter', flavor: 'Sees patterns in everything, even the soup.',
-    text: 'Combo bonuses +20% and Tokens +25% per level. Sees patterns: when a roll makes a combo, the token coin is +10% likelier to land heads',
+    text: 'Tokens +25% per level. Sees patterns: when a roll makes a combo, the token coin is +10% likelier to land heads',
     hire: 400e3, growth: 6, max: 10, unlockTier: 3,
     look: { skin: '#e0b48f', outfit: '#3d6fa0', hat: '#8a5a33', accent: '#f0e0a0', prop: 'glass' },
   },
@@ -238,8 +240,6 @@ export const PERKS: { id: PerkId; name: string; text: string; base: number; grow
   { id: 'nimble', name: 'Nimble fingers', text: 'The table rolls 8% faster (rolls never get quicker than half the die\'s base time)', base: 4, growth: 2.5, max: 5 },
 ];
 
-/** Every Ember ever earned adds this much to all payouts, even after it is spent. */
-export const EMBER_BONUS = 0.02;
 
 /** Grades for a die type in the pile: its own list if it has one, else the shared grades. */
 export function gradesFor(tier: number): GradeDef[] {
@@ -249,6 +249,11 @@ export function gradesFor(tier: number): GradeDef[] {
 /** Grade multiplier. Grade -1 means full value (Rough, or the Dwarf nugget for coins). */
 export function gradeMult(tier: number, grade: number): number {
   return grade < 0 ? 1 : gradesFor(tier)[grade].mult;
+}
+
+/** The one name for a die in a given grade: a coin is named for its grade, every other die as grade plus type. */
+export function dieLabel(tier: number, grade: number): string {
+  return tier === 0 ? `${gradeName(0, grade)} coin` : `${gradeName(tier, grade)} ${DICE[tier].name}`;
 }
 
 export function gradeName(tier: number, grade: number): string {

@@ -267,10 +267,10 @@ Forest asked for helpers to be **other characters who help you, drawn as 2D spri
 
 | Helper | Role | Arrives at | Hire | Each level |
 | --- | --- | --- | --- | --- |
-| Pip | Roller | 50 Pips earned | 600 | Rolls the table for you; each level after the first: all payouts +20%. Quirk: +3% chance every coin and the token coin land heads (up to 80%) |
-| Marlo | Banker | d6 | 8,000 | All payouts +15%, offline cap +2 hours. Quirk: bills pay +25% interest |
-| Wren | Luck-charmer | d6 | 40,000 | 4% chance to reroll a face below average, +1% lucky chance |
-| Tobble | Combo-spotter | d8 | 400,000 | Combo bonuses +20%, Tokens +25%. Quirk: when a roll makes a combo, the token coin is +10% likelier to land heads |
+| Pip | Roller | 50 Pips earned | 600 | Rolls the table for you; each level after the first: all payouts +30%. Quirk: +3% chance every coin and the token coin land heads (up to 80%) |
+| Marlo | Banker | d6 | 8,000 | Opens the Bank (dollar bills); offline cap +2 hours. Quirk: bills pay +25% interest a level |
+| Wren | Luck-charmer | d6 | 40,000 | 4% chance to reroll a face below average |
+| Tobble | Combo-spotter | d8 | 400,000 | Tokens +25%. Quirk: when a roll makes a combo, the token coin is +10% likelier to land heads |
 | Old Marrow | Smith | d10 | 20M | Unlocks auto-merge; 5% chance a merge refunds a die. Quirk: every merge also pays 2% of a table roll |
 
 Training costs grow 4× to 6× per level. The Carver (face editing) and the Greeter (visitors) come with their systems in stage 2.
@@ -282,7 +282,7 @@ Forest asked that every helper **visibly does their job at the table**, the way 
 | Helper | What you see | When |
 | --- | --- | --- |
 | Pip | Leans in, hops and flicks a few glints onto the felt. With table physics on, the dice fly out from Pip's side of the table. | Every roll Pip makes for you |
-| Marlo | Gold coins hop from your hand die and the top pile dice into Marlo's bag. Above his head: the share of the roll his +15% per level added (at most every 2.5 seconds, always on your own rolls). | Every roll, once the dice land |
+| Marlo | Gold coins hop from your hand die and the top pile dice into Marlo's bag. Above his head: the Bank's interest for that roll, shown only while you hold a bill (at most every 2.5 seconds, always on your own rolls). | Every roll, once the dice land |
 | Wren | Green sparkles drift from Wren to a die that rolled low. Without physics, the die first lands on the low face, then tumbles again onto the new one. A note shows the change, such as "2 → 5" (only when it went up). Up to 4 dice per roll. | Whenever her reroll charm triggers |
 | Tobble | A glint flies from Tobble to each matching set; every die in a set gets a glowing ring in that set's color (pairs, triples, straights). Token discs then fly from those dice to Tobble, with "+N Tokens" above him. | Every roll with a combo |
 | Old Marrow | The dice being merged slide across the table to his workspot, swirl together and fuse with a flash of forge light, a chime and the new die's name. The new die then flies back to its place in the pile or to your hand. | Every auto-merge |
@@ -420,10 +420,10 @@ Forest asked for "mystery dice bags that have various mystery themed dice with r
 - **Rarities.** Common, Uncommon, Rare, Epic, Legendary. Per die: pouch 70 / 22 / 6.5 / 1.3 / 0.2%, Velvet bag 50 / 30 / 15 / 4.2 / 0.8%, satchel 30 / 35 / 24 / 9 / 2%.
 - **Chasers.** Any die can come as a chaser, a shimmering version that pays double and counts double for its theme: 1%, 2% and 4% per die for the three bags.
 - **Streaks.** After 12 dice in a row below Rare the next is Rare or better. Every die without a chaser adds 0.1% to the chaser chance until one drops.
-- **The dice.** 60 mystery dice: twelve themes with five dice each, one per rarity; bigger shapes are rarer (d6, d8, d12, d20, d30). Materials: Wood, Bone, Crystal, Brass, Obsidian. Elements: Ember, Frost, Moss. Whimsical: Ghost, Candy, Cheese, Star. The first six came with the bags; Forest then asked for "more mystery dice type" and the other six followed the same day. The best 30 sit in a ring near the rim of the table in their theme's look and roll with everything else, in both table modes; any more still roll and pay, off to the side, to keep the table readable and the frame rate up.
+- **The dice.** 15 mystery dice: three themes with five dice each, one per rarity; bigger shapes are rarer (d6, d8, d12, d20, d30). The themes are Moss, Cheese and Star. [Audit fix, Forest said do all: there had been twelve themes, but eight of them repeated a number that something else in the game already owned (Wood all payouts, Bone lucky chance, Crystal rerolls, Brass dice cost, Obsidian upgrade cost, Ember combos, Frost offline time, Ghost double rolls) and Candy repeated Tokens, so they were cut. Mystery dice of the cut themes are dropped from old saves.] The best 30 sit in a ring near the rim of the table in their theme's look and roll with everything else, in both table modes; any more still roll and pay, off to the side, to keep the table readable and the frame rate up.
 - **What they pay.** Each mystery die pays a share of what the hand die pays: 0.5%, 1%, 2.5%, 6% and 15% by rarity. It follows the hand die up the ladder, so it never goes out of date.
 - **Duplicates.** A duplicate adds a star (up to 5, +20% each). A chaser of a die you own turns yours into a chaser. At full stars a duplicate is traded back for Tokens: 5%, 10%, 20%, 35% or 50% of the bag's price per die by rarity, 1.5 times for a chaser, so a trade-back is always less than the die cost. (The first version gave up to 4 times the price, which could pay out 25 minutes of Token income at once.)
-- **Set synergy.** This is the theme design of section 10 in its first form: a theme gets 1 point per die owned and 1 more per chaser (count scaling), with steps at 2, 4 and all 5 dice (set thresholds). Each point gives the theme's effect once: Wood all dice pay +1%; Bone +0.25% lucky chance; Crystal +0.75% chance to reroll a low face; Brass dice cost 0.5% less; Obsidian upgrades and helpers cost 0.75% less; Ember combo bonuses +1.5%; Frost +10 minutes of offline earnings; Moss mystery dice pay +3%; Ghost +0.5% chance to roll twice and keep the higher; Candy +2% Tokens; Cheese bags cost 1% less; Star lucky rolls pay 0.05 times more. Cross-theme combos are left for stage 2.
+- **Set synergy.** This is the theme design of section 10 in its first form: a theme gets 1 point per die owned and 1 more per chaser (count scaling), with steps at 2, 4 and all 5 dice (set thresholds). Each point gives the theme's effect once: Moss mystery dice pay +3%; Cheese bags cost 1% less; Star lucky rolls pay 0.05 times more. Cross-theme combos are left for stage 2.
 - **Not in combos.** Mystery dice score on their own. In a first version they counted in combos, and thirty extra dice maxed out every combo and tripled Token income, which undid the pacing.
 - **Recast.** [Decided by Forest] Mystery dice are part of the run's dice pool, so a Recast clears them, and bag prices and streaks start again.
 - **The reveal.** The bag shakes and bursts, then deals its dice one card at a time, with a bigger cheer the rarer the die: a chime for a Common, an arpeggio and confetti for a Rare or Epic, a fanfare and a rainbow headline for a Legendary or a chaser. A click deals the rest at once.
@@ -522,7 +522,7 @@ Each die type has a limited number of special face slots, raised by Carver upgra
 
 Forest asked for a **dollar bill system** and themed coins. The coins went through world currencies, a separate Coin case and kingdom currency, and ended as **the main coin ladder itself being fantasy coins** (section 8). There is no separate Coin case.
 
-- **Bank.** Dollar bills ($1, $5, $10, $20, $50, $100) are bought with Pips and are **not rolled**. Each dollar held pays **0.05 Pips a second**, scaled by the hand die's size and by payout upgrades, and it keeps paying offline. Price per bill is 100 per dollar, 1.1× per bill of that kind, scaled by the hand die's size so bills stay worth buying all game; bigger bills are up to 20% cheaper per dollar. A Recast spends them. They are not drawn on the table yet.
+- **Bank.** The Bank is **Marlo's job**: it opens when Marlo the Banker is hired (d6), so it no longer overlaps what he does. Dollar bills ($1, $5, $10, $20, $50, $100) are bought with Pips and are **not rolled**. Each dollar held pays **0.05 Pips a second**, scaled by the hand die's size and by payout upgrades, and it keeps paying offline. Price per bill is 100 per dollar, 1.1× per bill of that kind, scaled by the hand die's size so bills stay worth buying all game; bigger bills are up to 20% cheaper per dollar. A Recast spends them. They are not drawn on the table yet.
 
 ### Proposed currencies
 
@@ -642,9 +642,9 @@ Tokens come from the token coin, which pays on every flip by the face it lands o
 
 ### Recast as built [M1]
 
-- Unlocks once the hand die reaches a **d8** in the current run.
-- **Embers gained** = floor((Pips earned this run / 1e9)^0.4) + 5 × (tiers above d6 reached). The button shows the number live.
-- Every Ember ever earned adds **+2% to all payouts**, even after it is spent.
+- Unlocks once the hand die reaches a **d20** in the current run [Audit fix: it was the d8, about minute 5, which cut the first run short].
+- **Embers gained** = floor((Pips earned this run / 1e9)^0.4) + 5 × (tiers from the d20 up that you reached). The button shows the number live.
+- Embers have one use: perks. The old passive +2% to all payouts per Ember ever earned was removed, because it paid twice for the same Ember (Kindling already multiplies every die).
 - **Resets:** Pips, Tokens, dice, upgrades, helpers and Token upgrades. **Keeps:** Embers, perks, settings, lifetime stats.
 
 | Ember perk | Effect | First cost | Growth | Max |
@@ -1015,7 +1015,8 @@ Every answer from the planning session on 2026-12-08, in order.
 | 52 | What do visitors offer? | A mix of trades, quests and gifts |
 | 53 | Fail states? | Never lose anything |
 | 54 | Speed controls or time-skips? | Neither |
-| 79 | Token coin | Forest: Tokens come from a separate coin flip with a coin that looks like an arcade token. Built: a brass arcade token flips beside the dice every roll once a d4 is in hand. Forest then asked that it pay on every flip, by the face it lands on: the number printed on the face (heads 2, tails 1), with combos paying their Tokens on top. This raises Token income by 1.5 a roll; the two numbers are `BAL.tokenFaceHeads` and `BAL.tokenFaceTails` |
+| 79 | Token coin | Forest: Tokens come from a separate coin flip with a coin that looks like an arcade token. Built: a brass arcade token flips beside the dice every roll once a d4 is in hand. Forest then asked that it pay on every flip, by the face it lands on: the number printed on the face (heads 2, tails 1), with combos paying their Tokens on top. After the audit the face number is multiplied by the roll's combo bonus, so combos still drive Token income. This raises Token income by 1.5 a roll or more; the two numbers are `BAL.tokenFaceHeads` and `BAL.tokenFaceTails` |
+| 83 | Audit fixes | Forest said do all of a code audit's fixes: three mystery themes instead of twelve (the other nine repeated numbers owned elsewhere); the token coin kept but its face pay is multiplied by the combo bonus; Recast moved from the d8 to the d20 and the passive Ember bonus removed (one multiplier channel); the Bank opens with Marlo; one owner per stat (Marlo no longer pays all payouts, Pip +30% a level instead of +20%, Wren no lucky chance, Tobble no combo bonus); one `dieLabel` for die names |
 | 82 | Helper quirks | Forest asked to rethink locked-in features and chose helper quirks first. Pip leans every coin and the token coin towards heads (+3% a level), Marlo's bills pay +25% interest a level, Tobble makes the token coin +10% likelier to land heads on a combo, Old Marrow's merges pay 2% of a table roll a level. Wren has no quirk yet. Numbers: `BAL.pipHeads`, `bankerInterest`, `spotterHeads`, `smithMergeBonus` |
 | 81 | Fantasy main coins | Forest: "replace with fantasy coins only". The five main coins are now the Goblin groat, Pixie penny, Dwarf nugget, Wizard moon and Dragon scale (same values, merges and prices as before); the separate Coin case was removed. Saves from the Coin case build lose any case coins |
 | 80 | Opening pace | Forest got the d6 in under 10 minutes and said so; d4 and d6 prices raised: d4 about 4 to 9 minutes (the coin stage), d6 about 8 to 12, d8 11 to 15, d10 23 to 36. Forest later asked to shorten only the opening: the first coins bought are cheaper (first Goblin groat 10 instead of 15) and the discount fades out over the first 6 coins, so the whole coin stage stays as long |
