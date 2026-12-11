@@ -220,7 +220,7 @@ function showOffline(): void {
   showModal(
     `<h3>While you were away</h3>
      <p>Your helpers kept rolling for ${formatDuration(report.seconds)}${report.capped ? ' (the most they can cover)' : ''}.</p>
-     <p style="font-size:24px">+${fmt(report.earned)} Pips</p>
+     <p style="font-size:24px">+${fmt(report.earned)} Credit</p>
      <div class="buttons"><button data-modal="ok">Lovely</button></div>`,
   );
 }
@@ -387,7 +387,7 @@ function handleAction(act: string, arg: string, el?: Element): void {
       const gain = game.embersPreview();
       showModal(
         `<h3>Recast?</h3>
-         <p>Your dice (mystery dice too), Pips, Tokens, upgrades and helpers melt down, and you start again from the coin.</p>
+         <p>Your dice (mystery dice too), Credit, Tokens, upgrades and helpers melt down, and you start again from the coin.</p>
          <p style="font-size:22px;color:#ff9a5a">+${fmt(gain)} Embers</p>
          <p>Embers buy permanent perks, and every Ember ever earned adds 2% to all payouts.</p>
          <div class="buttons"><button data-modal="recast">Recast</button><button data-modal="cancel">Not yet</button></div>`,
@@ -493,7 +493,7 @@ const sheet = $('sheet');
 const dock = $('dock');
 const hud = $('hud');
 // Buttons act on press rather than on release: the sheet redraws often (prices light up as
-// Pips come in), and a redraw between the two would eat the click.
+// Credit come in), and a redraw between the two would eat the click.
 let lastPress = 0;
 const press = (ev: Event) => {
   lastPress = performance.now();
@@ -516,7 +516,7 @@ window.addEventListener('keydown', (ev) => {
   if (ev.code === 'Escape' && openTab && modal.hidden) toggleTab('close');
 });
 
-// ---------- the Pips counter ----------
+// ---------- the Credit counter ----------
 
 let shownPips = game.state.pips;
 function updatePips(dt: number): void {

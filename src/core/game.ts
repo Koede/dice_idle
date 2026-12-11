@@ -41,9 +41,9 @@ import {
 export interface GameState {
   version: number;
   pips: number;
-  /** Pips earned over all time (drives unlock hints). */
+  /** Credit earned over all time (drives unlock hints). */
   totalPips: number;
-  /** Pips earned this run (drives the Recast preview). */
+  /** Credit earned this run (drives the Recast preview). */
   runPips: number;
   tokens: number;
   embers: number;
@@ -70,7 +70,7 @@ export interface GameState {
   goalTarget: number;
   /** For goals reached by a single roll (a good combo). */
   goalHit: boolean;
-  /** Pips earned this run when the current goal started, not counting offline time (sets its reward). */
+  /** Credit earned this run when the current goal started, not counting offline time (sets its reward). */
   goalFrom: number;
   /** The biggest single table roll this run. */
   bestRoll: number;
@@ -319,7 +319,7 @@ export class Game {
     return ev;
   }
 
-  /** Expected Pips per second from the Roller (used for the HUD and offline progress). */
+  /** Expected Credit per second from the Roller (used for the HUD and offline progress). */
   incomePerSecond(): number {
     const interest = this.billIncome();
     if (!this.state.helpers.roller) return interest;
@@ -911,7 +911,7 @@ export class Game {
     let tokens = 0;
     switch (def.kind) {
       case 'earn':
-        text = `Earn ${fmt(s.goalTarget - s.goalStart)} Pips`;
+        text = `Earn ${fmt(s.goalTarget - s.goalStart)} Credit`;
         progress = part(s.runPips);
         break;
       case 'pile':
@@ -948,7 +948,7 @@ export class Game {
   }
 
   /**
-   * A goal's Pips: a fifth of what you earned while you worked on it (offline time left out), at least a few
+   * A goal's Credit: a fifth of what you earned while you worked on it (offline time left out), at least a few
    * seconds' worth and at most two minutes' worth of what the table makes now, so a reward never outruns the time it took.
    */
   goalPips(): number {

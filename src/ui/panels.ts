@@ -75,7 +75,7 @@ export function dieGlyph(tier: number, grade = 0, size = 34): string {
 }
 
 type Cur = 'pip' | 'tok' | 'emb';
-const CUR_NAME: Record<Cur, string> = { pip: 'Pips', tok: 'Tokens', emb: 'Embers' };
+const CUR_NAME: Record<Cur, string> = { pip: 'Credit', tok: 'Tokens', emb: 'Embers' };
 
 interface ItemOpts {
   act: string;
@@ -190,7 +190,7 @@ function shopHtml(game: Game, fmt: (n: number) => string): string {
       if (game.billPrice(b) > Math.max(s.pips, 1) * 6 && have === 0) continue;
       html += item({ act: 'bill', arg: b, title: `${b}-mark note`, badge: have ? `×${have}` : '', cost: game.billPrice(b), have: s.pips, fmt, cls: 'slim' });
     }
-    html += caption(`Notes aren't rolled. They pay ${fmt(game.billIncome())} Pips a second, even while you're away.`);
+    html += caption(`Notes aren't rolled. They pay ${fmt(game.billIncome())} Credit a second, even while you're away.`);
   }
   return html;
 }
