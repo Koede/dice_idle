@@ -1,4 +1,4 @@
-import { COIN_START_GRADE, DICE, HELPERS, gradeName, type HelperId } from './data';
+import { COIN_START_GRADE, DICE, HELPERS, dieLabel, type HelperId } from './data';
 
 // Goals: there is always one next thing to aim for, with a small reward when you reach it.
 // They follow the run from the first coin flip to a Flawless d100, then keep going.
@@ -43,6 +43,4 @@ export function tidy(n: number): number {
   return 10 * p;
 }
 
-export function dieLabel(tier: number, grade: number): string {
-  return tier === 0 ? `${gradeName(0, grade)} coin` : `${gradeName(tier, grade)} ${DICE[tier].name}`;
-}
+export { dieLabel };

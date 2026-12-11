@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { BAL } from '../core/data';
 
 // The token coin: a chunky brass arcade token with a ridged edge. It flips on its own beside the dice
-// each roll. Heads (a star) pays Tokens, tails (a stamped T) pays none.
+// each roll and pays Tokens on every flip, by the face it lands on: the number printed on the face.
 
 function face(kind: 'heads' | 'tails'): THREE.CanvasTexture {
   const size = 256;
@@ -37,13 +38,18 @@ function face(kind: 'heads' | 'tails'): THREE.CanvasTexture {
     }
     g.closePath();
     g.fill();
+    // The number it pays, cut out of the star.
+    g.fillStyle = '#f6dd8e';
+    g.font = 'bold 66px Georgia, serif';
+    g.fillText(String(BAL.tokenFaceHeads), mid, mid + 12);
+    g.fillStyle = '#6b4a0c';
     g.font = 'bold 22px Georgia, serif';
-    g.fillText('TOKEN', mid, 38);
+    g.fillText('TOKENS', mid, 38);
   } else {
     g.font = 'bold 120px Georgia, serif';
-    g.fillText('T', mid, mid + 4);
+    g.fillText(String(BAL.tokenFaceTails), mid, mid + 4);
     g.font = 'bold 20px Georgia, serif';
-    g.fillText('GOOD FOR ONE PLAY', mid, 222);
+    g.fillText(BAL.tokenFaceTails === 1 ? 'TOKEN' : 'TOKENS', mid, 222);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

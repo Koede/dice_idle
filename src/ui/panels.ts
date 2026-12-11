@@ -1,4 +1,4 @@
-import { BAL, COIN_START_GRADE, DICE, HELPERS, PERKS, TOKEN_UPGRADES, UPGRADES, gradeName, gradesFor } from '../core/data';
+import { BAL, BILLS, COIN_START_GRADE, DICE, HELPERS, PERKS, TOKEN_UPGRADES, UPGRADES, dieLabel, gradeName, gradesFor } from '../core/data';
 import { formatNumber } from '../core/format';
 import { topGrade, type Game } from '../core/game';
 import { portraitUrl } from '../render/portraits';
@@ -18,8 +18,7 @@ function buyButton(act: string, arg: number | string, label: string, cost: numbe
   return `<button class="wide" data-act="${act}" data-arg="${arg}" ${disabled}><span>${label}</span><span class="cost">${fmt(cost)}${unit}</span></button>`;
 }
 
-const dieName = (tier: number, grade: number) =>
-  tier === 0 ? `${gradeName(0, grade)} coin` : `${gradeName(tier, grade)} ${DICE[tier].name}`;
+const dieName = dieLabel;
 
 export function renderTopbar(game: Game): string {
   const s = game.state;
@@ -68,6 +67,17 @@ export function renderLeft(game: Game): string {
     if (pileOpen) html += `<p class="note">Every die you own rolls with the one in your hand. A new hand die sends your old one to the pile. The shop gets dearer as you buy, and settles again when a new type of die reaches your hand. A small die costs its fair share of a big one, so merging up never loses value.</p>`;
   }
 
+  // ----- Bank -----
+  if (game.bankOpen() || game.billTotal() > 0) {
+    html += `<h2>Marlo's Bank</h2>`;
+    for (const b of BILLS) {
+      const have = s.bills[String(b)] ?? 0;
+      if (game.billPrice(b) > Math.max(s.pips, 1) * 6 && have === 0) continue;
+      html += buyButton('bill', b, `$${b} bill <span class="count">× ${have}</span>`, game.billPrice(b), s.pips, fmt);
+    }
+    html += `<p class="note">Bills are not rolled. $${game.billTotal()} held pays ${fmt(game.billIncome())} Pips a second in interest, even while you are away. A Recast spends them.</p>`;
+  }
+
   // ----- Upgrades -----
   const ups: string[] = [];
   if (s.totalPips >= 5) {
@@ -83,7 +93,7 @@ export function renderLeft(game: Game): string {
 
   // ----- Token shop -----
   if (s.tokens > 0 || Object.values(s.tokenUps).some((v) => v > 0)) {
-    html += `<h2>Token shop</h2><p class="note">Combos earn Tokens. Average combo bonus lately: ×${s.comboAvg.toFixed(2)}.</p>`;
+    html += `<h2>Token shop</h2><p class="note">The token coin pays Tokens on every flip, by the face it lands on (${BAL.tokenFaceHeads} on heads, ${BAL.tokenFaceTails} on tails), and combos pay more on top. Average combo bonus lately: ×${s.comboAvg.toFixed(2)}.</p>`;
     for (const u of TOKEN_UPGRADES) {
       const lvl = s.tokenUps[u.id];
       const label = `${u.name} <span class="count">lvl ${lvl}</span><br><small>${u.text}</small>`;
@@ -167,7 +177,7 @@ function recastHtml(game: Game, fmt: (n: number) => string): string {
   if (game.canRecast() || s.totalEmbers > 0) {
     const preview = game.embersPreview();
     html += `<h2>Recast</h2><div class="recast">
-      <p class="note">Melt everything down and start again from the coin. You keep Embers and their perks. Every Ember you ever earn also adds ${Math.round(2)}% to all payouts.</p>
+      <p class="note">Melt everything down and start again from the coin. You keep Embers and their perks. Embers are spent on perks, so they pay once.</p>
       ${
         game.canRecast()
           ? `<button class="wide" data-act="recast"><span>Recast now</span><span class="cost">+${fmt(preview)} Embers</span></button>`
@@ -221,18 +231,18 @@ export function hintText(game: Game): string {
   if (s.handTier === 0) {
     if (s.rolls < 3) return 'Click the table to flip your coin. Heads pays 1, tails pays 0.';
     if (s.pips >= game.diePrice(1)) return 'You can afford a d4. Look in the shop.';
-    if (game.pileCount() === 0 && s.pips >= game.diePrice(0)) return 'You can buy copper coins. They all flip together.';
+    if (game.pileCount() === 0 && s.pips >= game.diePrice(0)) return 'You can buy Goblin groats. They all flip together.';
     if (game.canMergeHand()) return 'A pile coin can merge into your own coin. Look under Merging.';
     if (game.canMergeGrade(0, 0)) {
       return s.handGrade <= COIN_START_GRADE
-        ? '2 Copper make a Silver, 2 Silver make a Gold. A Gold coin turns your own coin into Platinum.'
-        : 'Keep merging: a Platinum coin turns yours into a Crown, and a Crown coin turns it into a d4.';
+        ? '2 Goblin groats make a Pixie penny, 2 Pixie pennies make a Dwarf nugget. A Dwarf nugget turns your own coin into a Wizard moon.'
+        : 'Keep merging: a Wizard moon turns yours into a Dragon scale, and a Dragon scale turns it into a d4.';
     }
     return '';
   }
   if (!s.helpers.roller) return 'Hire Pip the Roller to roll the table for you.';
   if (game.canMergeHand()) return 'Your hand die can merge with a pile die. Look under Merging.';
-  if (s.handTier >= 1 && s.tokens === 0 && s.rolls < 200) return 'Matching faces make combos. Combos pay more and earn Tokens.';
+  if (s.handTier >= 1 && s.bestCombo <= 1 && s.rolls < 200) return 'Matching faces make combos. Combos pay more and earn extra Tokens.';
   if (game.canRecast() && s.recasts === 0) return 'You can Recast now. It starts over with permanent Embers.';
   return '';
 }

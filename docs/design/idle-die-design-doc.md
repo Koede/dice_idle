@@ -160,7 +160,7 @@ Bigger dice roll more slowly, so speed upgrades matter more on them. Slow, heavy
 
 ### Quality grades [Decided: grades per die, Proposed numbers]
 
-Coins are the exception: their grades are denominations (Copper 0.1, Silver 0.3, Gold 1, Platinum 3, Crown 9), described in section 8.
+Coins are the exception: their grades are denominations (Goblin groat 0.1, Pixie penny 0.3, Dwarf nugget 1, Wizard moon 3, Dragon scale 9), described in section 8.
 
 Forest chose **quality grades per die** as the way to add more tiers to the climb. Every die type exists in **three grades**:
 
@@ -170,7 +170,7 @@ Forest chose **quality grades per die** as the way to add more tiers to the clim
 | 2 | **Polished** | 3 | Merge **2 Rough** dice of the same type |
 | 3 | **Flawless** | 9 | Merge **2 Polished** dice of the same type |
 
-So the climb has **36 steps** (the coin in your hand as Gold, Platinum and Crown, then 11 die types × 3 grades) instead of 12, and each step is a small, frequent reward. Merging the highest grade into the next die type works like this:
+So the climb has **36 steps** (the coin in your hand as Dwarf nugget, Wizard moon and Dragon scale, then 11 die types × 3 grades) instead of 12, and each step is a small, frequent reward. Merging the highest grade into the next die type works like this:
 
 - Merging **Flawless** dice of one type (the number needed is in section 9) produces **one Rough die of the next type**.
 - Grades and die types use the same merge interaction, so the player learns one mechanic.
@@ -267,11 +267,11 @@ Forest asked for helpers to be **other characters who help you, drawn as 2D spri
 
 | Helper | Role | Arrives at | Hire | Each level |
 | --- | --- | --- | --- | --- |
-| Pip | Roller | 50 Pips earned | 600 | Rolls the table for you; each level after the first: all payouts +20% |
-| Marlo | Banker | d6 | 8,000 | All payouts +15%, offline cap +2 hours |
-| Wren | Luck-charmer | d6 | 40,000 | 4% chance to reroll a face below average, +1% lucky chance |
-| Tobble | Combo-spotter | d8 | 400,000 | Combo bonuses +20%, Tokens +25% |
-| Old Marrow | Smith | d10 | 20M | Unlocks auto-merge; 5% chance a merge refunds a die |
+| Pip | Roller | 50 Pips earned | 600 | Rolls the table for you; each level after the first: all payouts +30%. Quirk: +3% chance every coin and the token coin land heads (up to 80%) |
+| Marlo | Banker | d6 | 8,000 | Opens the Bank (dollar bills); offline cap +2 hours. Quirk: bills pay +25% interest a level |
+| Wren | Luck-charmer | d6 | 40,000 | 4% chance to reroll a face below average |
+| Tobble | Combo-spotter | d8 | 400,000 | Tokens +25%. Quirk: when a roll makes a combo, the token coin is +10% likelier to land heads |
+| Old Marrow | Smith | d10 | 20M | Unlocks auto-merge; 5% chance a merge refunds a die. Quirk: every merge also pays 2% of a table roll |
 
 Training costs grow 4× to 6× per level. The Carver (face editing) and the Greeter (visitors) come with their systems in stage 2.
 
@@ -282,7 +282,7 @@ Forest asked that every helper **visibly does their job at the table**, the way 
 | Helper | What you see | When |
 | --- | --- | --- |
 | Pip | Leans in, hops and flicks a few glints onto the felt. With table physics on, the dice fly out from Pip's side of the table. | Every roll Pip makes for you |
-| Marlo | Gold coins hop from your hand die and the top pile dice into Marlo's bag. Above his head: the share of the roll his +15% per level added (at most every 2.5 seconds, always on your own rolls). | Every roll, once the dice land |
+| Marlo | Gold coins hop from your hand die and the top pile dice into Marlo's bag. Above his head: the Bank's interest for that roll, shown only while you hold a bill (at most every 2.5 seconds, always on your own rolls). | Every roll, once the dice land |
 | Wren | Green sparkles drift from Wren to a die that rolled low. Without physics, the die first lands on the low face, then tumbles again onto the new one. A note shows the change, such as "2 → 5" (only when it went up). Up to 4 dice per roll. | Whenever her reroll charm triggers |
 | Tobble | A glint flies from Tobble to each matching set; every die in a set gets a glowing ring in that set's color (pairs, triples, straights). Token discs then fly from those dice to Tobble, with "+N Tokens" above him. | Every roll with a combo |
 | Old Marrow | The dice being merged slide across the table to his workspot, swirl together and fuse with a flash of forge light, a chime and the new die's name. The new die then flies back to its place in the pile or to your hand. | Every auto-merge |
@@ -298,7 +298,7 @@ Forest asked that every helper **visibly does their job at the table**, the way 
 - **Stepping up**: buying a die of the next type puts it in your hand, and your old hand die joins the pile at its grade (a coin joins at its denomination).
 - **[Decided] The hand die has grades and merges with pile dice.** The hand die can be Rough, Polished or Flawless like any die. Merging one pile die of the same type and grade into it raises its grade (the hand counts as one of the pair). When it is Flawless, merging in (merge need − 1) Flawless pile dice of its type turns it into a Rough die of the **next type**, so the hand die can climb the ladder by merging as well as by buying.
 - **[Decided]** The pile opens right at the start: you can **buy more coins before the d4**. Extra coins flip together with the one in your hand, and they merge up through the coin denominations.
-- **[Decided] Coin denominations.** Bought coins are **small change**: a Copper coin's heads pays **0.1** (tails 0), before upgrades. 2 **Copper** (0.1) make 1 **Silver** (0.3), 2 Silver make 1 **Gold** (1, the coin you start with), 2 Gold make 1 **Platinum** (3) and 2 Platinum make 1 **Crown** (9). Every merge pays out more than went in (about 1.5 times). The coin in your hand climbs Gold, Platinum, Crown by merging, and 2 Crowns make a d4 (32 Copper in all). **[Decided by Forest, 2026-12-09, after trying finer coins]** Finer denominations (0.05, 0.25, 0.5, 0.75) were built and removed within the hour: Forest wanted the numbers to merge cleanly (0.1, 0.3, 1) and the coin stage to feel like accruing coins for a bit. In the coin stage every denomination can be bought straight from the shop (a coin costs a Copper's price times 3 for each step up) and coins leave the shop once a d4 is in your hand: otherwise a d4 holder could buy so many cheap coins per flip that merging raced ahead. The card Forest picked named a Bronze coin; the ladder uses Copper, Silver, Gold, Platinum, Crown.
+- **[Decided] Coin denominations.** Bought coins are **small change**: a Goblin groat's heads pays **0.1** (tails 0), before upgrades. The coins are fantasy coins [Decided by Forest, 2026-12-09: "replace with fantasy coins only"]: 2 **Goblin groats** (0.1) make 1 **Pixie penny** (0.3), 2 Pixie pennies make 1 **Dwarf nugget** (1, the coin you start with), 2 Dwarf nuggets make 1 **Wizard moon** (3) and 2 Wizard moons make 1 **Dragon scale** (9). Each has its own colour and emblem (skull, star, hammer, moon, sword) over its value; the Elven leaf and Phoenix ember were drawn up but are not used. Every merge pays out more than went in (about 1.5 times). The coin in your hand climbs Dwarf nugget, Wizard moon, Dragon scale by merging, and 2 Dragon scales make a d4 (32 Goblin groats in all). **[Decided by Forest, 2026-12-09, after trying finer coins]** Finer denominations (0.05, 0.25, 0.5, 0.75) were built and removed within the hour: Forest wanted the numbers to merge cleanly (0.1, 0.3, 1) and the coin stage to feel like accruing coins for a bit. In the coin stage every denomination can be bought straight from the shop (a coin costs a Goblin groat's price times 3 for each step up) and coins leave the shop once a d4 is in your hand: otherwise a d4 holder could buy so many cheap coins per flip that merging raced ahead. The card Forest picked named a Bronze coin; the ladder uses Copper, Silver, Gold, Platinum, Crown.
 - **[Decided] One size.** All dice, hand and pile, are drawn the same size (Forest: "make side die same size as others").
 - There are no slots and no loadouts. You shape the pile by **buying** and **merging** only (Q36, Q37).
 
@@ -322,7 +322,7 @@ Forest asked that every helper **visibly does their job at the table**, the way 
 
 | Merge | Dice needed | Value in | Value out | Ratio | Direct buy price vs. merge |
 | --- | --- | --- | --- | --- | --- |
-| Coin → d4 | 2 Crown coins (= 32 Copper) | 9.0 | 15.0 | 1.67× | far below the merge cost (the d4 is the first purchase) |
+| Coin → d4 | 2 Dragon scales (= 32 Goblin groats) | 9.0 | 15.0 | 1.67× | far below the merge cost (the d4 is the first purchase) |
 | d4 → d6 | 2 Flawless d4 (= 8 Rough) | 270 | 406 | 1.50× | far above the merge cost |
 | d6 → d8 | 2 Flawless d6 (= 8 Rough) | 7,308 | 11,250 | 1.54× | far above the merge cost |
 | d8 → d10 | 3 Flawless d8 (= 12 Rough) | 303,750 | 495,000 | 1.63× | 2× the cost of climbing by merging |
@@ -420,10 +420,10 @@ Forest asked for "mystery dice bags that have various mystery themed dice with r
 - **Rarities.** Common, Uncommon, Rare, Epic, Legendary. Per die: pouch 70 / 22 / 6.5 / 1.3 / 0.2%, Velvet bag 50 / 30 / 15 / 4.2 / 0.8%, satchel 30 / 35 / 24 / 9 / 2%.
 - **Chasers.** Any die can come as a chaser, a shimmering version that pays double and counts double for its theme: 1%, 2% and 4% per die for the three bags.
 - **Streaks.** After 12 dice in a row below Rare the next is Rare or better. Every die without a chaser adds 0.1% to the chaser chance until one drops.
-- **The dice.** 60 mystery dice: twelve themes with five dice each, one per rarity; bigger shapes are rarer (d6, d8, d12, d20, d30). Materials: Wood, Bone, Crystal, Brass, Obsidian. Elements: Ember, Frost, Moss. Whimsical: Ghost, Candy, Cheese, Star. The first six came with the bags; Forest then asked for "more mystery dice type" and the other six followed the same day. The best 30 sit in a ring near the rim of the table in their theme's look and roll with everything else, in both table modes; any more still roll and pay, off to the side, to keep the table readable and the frame rate up.
+- **The dice.** 15 mystery dice: three themes with five dice each, one per rarity; bigger shapes are rarer (d6, d8, d12, d20, d30). The themes are Moss, Cheese and Star. [Audit fix, Forest said do all: there had been twelve themes, but eight of them repeated a number that something else in the game already owned (Wood all payouts, Bone lucky chance, Crystal rerolls, Brass dice cost, Obsidian upgrade cost, Ember combos, Frost offline time, Ghost double rolls) and Candy repeated Tokens, so they were cut. Mystery dice of the cut themes are dropped from old saves.] The best 30 sit in a ring near the rim of the table in their theme's look and roll with everything else, in both table modes; any more still roll and pay, off to the side, to keep the table readable and the frame rate up.
 - **What they pay.** Each mystery die pays a share of what the hand die pays: 0.5%, 1%, 2.5%, 6% and 15% by rarity. It follows the hand die up the ladder, so it never goes out of date.
 - **Duplicates.** A duplicate adds a star (up to 5, +20% each). A chaser of a die you own turns yours into a chaser. At full stars a duplicate is traded back for Tokens: 5%, 10%, 20%, 35% or 50% of the bag's price per die by rarity, 1.5 times for a chaser, so a trade-back is always less than the die cost. (The first version gave up to 4 times the price, which could pay out 25 minutes of Token income at once.)
-- **Set synergy.** This is the theme design of section 10 in its first form: a theme gets 1 point per die owned and 1 more per chaser (count scaling), with steps at 2, 4 and all 5 dice (set thresholds). Each point gives the theme's effect once: Wood all dice pay +1%; Bone +0.25% lucky chance; Crystal +0.75% chance to reroll a low face; Brass dice cost 0.5% less; Obsidian upgrades and helpers cost 0.75% less; Ember combo bonuses +1.5%; Frost +10 minutes of offline earnings; Moss mystery dice pay +3%; Ghost +0.5% chance to roll twice and keep the higher; Candy +2% Tokens; Cheese bags cost 1% less; Star lucky rolls pay 0.05 times more. Cross-theme combos are left for stage 2.
+- **Set synergy.** This is the theme design of section 10 in its first form: a theme gets 1 point per die owned and 1 more per chaser (count scaling), with steps at 2, 4 and all 5 dice (set thresholds). Each point gives the theme's effect once: Moss mystery dice pay +3%; Cheese bags cost 1% less; Star lucky rolls pay 0.05 times more. Cross-theme combos are left for stage 2.
 - **Not in combos.** Mystery dice score on their own. In a first version they counted in combos, and thirty extra dice maxed out every combo and tripled Token income, which undid the pacing.
 - **Recast.** [Decided by Forest] Mystery dice are part of the run's dice pool, so a Recast clears them, and bag prices and streaks start again.
 - **The reveal.** The bag shakes and bursts, then deals its dice one card at a time, with a bigger cheer the rarer the die: a chime for a Common, an arpeggio and confetti for a Rare or Epic, a fanfare and a rainbow headline for a Legendary or a chaser. A click deals the rest at once.
@@ -518,6 +518,12 @@ Each die type has a limited number of special face slots, raised by Carver upgra
 
 **[Decided]** There are **several currencies, unlocked over time**, each tied to a system (Q16).
 
+### Bank [Decided by Forest, 2026-12-09; details Proposed]
+
+Forest asked for a **dollar bill system** and themed coins. The coins went through world currencies, a separate Coin case and kingdom currency, and ended as **the main coin ladder itself being fantasy coins** (section 8). There is no separate Coin case.
+
+- **Bank.** The Bank is **Marlo's job**: it opens when Marlo the Banker is hired (d6), so it no longer overlaps what he does. Dollar bills ($1, $5, $10, $20, $50, $100) are bought with Pips and are **not rolled**. Each dollar held pays **0.05 Pips a second**, scaled by the hand die's size and by payout upgrades, and it keeps paying offline. Price per bill is 100 per dollar, 1.1× per bill of that kind, scaled by the hand die's size so bills stay worth buying all game; bigger bills are up to 20% cheaper per dollar. A Recast spends them. They are not drawn on the table yet.
+
 ### Proposed currencies
 
 | Currency | Earned from | Spent on | Unlocks |
@@ -553,8 +559,8 @@ All names are **[Proposed]** and easy to rename.
 
 | Die | Hand price (buy it into your hand) | Shelf price while it is your hand die | Shop growth per die's worth bought |
 | --- | --- | --- | --- |
-| Coin (Copper) | n/a | 2 | 1.32× |
-| d4 | 1,100 | 1,000 | 1.27× |
+| Coin (Goblin groat) | n/a | 2 | 1.32× |
+| d4 | 1,500 | 1,000 | 1.27× |
 | d6 | 1 million | 70,000 | 1.3× |
 | d8 | 150 million | 67 million | 1.34× |
 | d10 | 9.5 billion | 110 billion | 1.39× |
@@ -596,7 +602,7 @@ The prices were tuned three times on 2026-12-09: for the 12-die ladder, again fr
 
 ### Token shop [Built in M1]
 
-Tokens come from combos (section 12).
+Tokens come from the token coin, which pays on every flip by the face it lands on (heads 2, tails 1), and from combos (section 12).
 
 | Upgrade | Effect | First cost | Growth | Max |
 | --- | --- | --- | --- | --- |
@@ -636,9 +642,9 @@ Tokens come from combos (section 12).
 
 ### Recast as built [M1]
 
-- Unlocks once the hand die reaches a **d8** in the current run.
-- **Embers gained** = floor((Pips earned this run / 1e9)^0.4) + 5 × (tiers above d6 reached). The button shows the number live.
-- Every Ember ever earned adds **+2% to all payouts**, even after it is spent.
+- Unlocks once the hand die reaches a **d20** in the current run [Audit fix: it was the d8, about minute 5, which cut the first run short].
+- **Embers gained** = floor((Pips earned this run / 1e9)^0.4) + 5 × (tiers from the d20 up that you reached). The button shows the number live.
+- Embers have one use: perks. The old passive +2% to all payouts per Ember ever earned was removed, because it paid twice for the same Ember (Kindling already multiplies every die).
 - **Resets:** Pips, Tokens, dice, upgrades, helpers and Token upgrades. **Keeps:** Embers, perks, settings, lifetime stats.
 
 | Ember perk | Effect | First cost | Growth | Max |
@@ -746,7 +752,7 @@ Forest asked for a cozy dice shop, a better table, better helpers, nicer dice an
 - **The shop.** The table stands in a small wood-panelled shop: a plank floor with a red rug, shelves along the back wall with jars of dice, books, display dice and coin stacks, a window onto a night sky, a shop sign, two candles, the flicker of a hearth off to the left and dust drifting in the lamp light.
 - **The table.** A wooden rim with a polished bumper, a brass inlay, and green felt with a stitched border and a pip emblem. It stands at waist height on a pedestal.
 - **Helpers.** Drawn from the waist up with arms reaching to the table edge, their prop held in both hands, soft shading and eye glints. They stand just behind the rim, so the table hides their legs and they read as people gathered around it.
-- **Dice.** Every die from the d8 up is a faceted solid with its number on each face, drawn in one go from one sheet of numbers per type; the d16, d24, d30 and d60 have their own shapes and colours (section 5). In table physics the d30 and d60 roll as balls and rock onto a face at the end, like the d100. The d6 is a rounded cube with carved pips. The d4 is read at the top corner, like a real one: each face shows every corner's value next to that corner. Grades differ in finish: Rough is matte, Polished has a lacquer coat, Flawless gleams and glows a little. Coins are metal: copper, silver, gold, pale platinum and a purple Crown.
+- **Dice.** Every die from the d8 up is a faceted solid with its number on each face, drawn in one go from one sheet of numbers per type; the d16, d24, d30 and d60 have their own shapes and colours (section 5). In table physics the d30 and d60 roll as balls and rock onto a face at the end, like the d100. The d6 is a rounded cube with carved pips. The d4 is read at the top corner, like a real one: each face shows every corner's value next to that corner. Grades differ in finish: Rough is matte, Polished has a lacquer coat, Flawless gleams and glows a little. Coins are metal and look like real coins, with 96 milled ridges cut into the rim: the five fantasy coins: a green Goblin groat (skull), a pink Pixie penny (star), a bronze Dwarf nugget (hammer), a blue Wizard moon (moon) and a red Dragon scale (sword), each with a raised rim, a ring of beads, an embossed emblem with its value under it on heads (tails shows 0) and a milled edge. The token coin is a brass arcade token with its payout, 2 or 1, printed on each face.
 - **Rendering.** Glossy things reflect a soft room, bright things (sparkles, flames, gold) bloom, and the corners of the picture darken a little. Settings has a **Glow effects** switch. If the table runs under 24 frames a second for 8 seconds, the game switches the glow off once by itself and says so; it never overrides a choice the player made with the switch.
 
 **Cost.** [Measured in a software renderer, which has no graphics card, so only the ratios mean anything.] With 15 dice the new look takes about 3 times the old frame time with the glow on and about 2 times with it off; table physics adds nothing to drawing. The scene is small in absolute terms: about 20,000 triangles and 140 draw calls with 15 dice, 250 with 41. Every d4 and d6 is drawn in one go (one sheet of faces each), and the shelf props are baked into three meshes. Frame rate on a real device is still to be measured by Forest.
@@ -1009,10 +1015,13 @@ Every answer from the planning session on 2026-12-08, in order.
 | 52 | What do visitors offer? | A mix of trades, quests and gifts |
 | 53 | Fail states? | Never lose anything |
 | 54 | Speed controls or time-skips? | Neither |
-| 79 | Token coin | Forest: Tokens come from a separate coin flip with a coin that looks like an arcade token. Built: a brass arcade token flips beside the dice every roll once a d4 is in hand; heads pays the combo's Tokens twice over, tails pays none (same average as before) |
-| 80 | Opening pace | Forest got the d6 in under 10 minutes and said so; d4 and d6 prices raised: d4 about 3 to 7 minutes (the coin stage, shortened a little when Forest asked for a moderately long single-coin stage: d4 hand price 1,500 to 1,100), d6 about 8 to 12 before that change, d8 11 to 15, d10 23 to 36 |
-| 78 | Coin denominations | Forest tried 0.05 to 1 in six steps, then went back to 0.1, 0.3, 1 so numbers merge cleanly (Platinum 3 and Crown 9 stay); coins can be bought in every size in the coin stage and leave the shop at the d4; goals pay nothing in the coin stage |
-| 55 | Coin values (after playing M0) | Coin is 0/1; bought coins are small change (Copper 0.1, Silver 0.3, Gold 1) |
+| 79 | Token coin | Forest: Tokens come from a separate coin flip with a coin that looks like an arcade token. Built: a brass arcade token flips beside the dice every roll once a d4 is in hand. Forest then asked that it pay on every flip, by the face it lands on: the number printed on the face (heads 2, tails 1), with combos paying their Tokens on top. After the audit the face number is multiplied by the roll's combo bonus, so combos still drive Token income. This raises Token income by 1.5 a roll or more; the two numbers are `BAL.tokenFaceHeads` and `BAL.tokenFaceTails` |
+| 83 | Audit fixes | Forest said do all of a code audit's fixes: three mystery themes instead of twelve (the other nine repeated numbers owned elsewhere); the token coin kept but its face pay is multiplied by the combo bonus; Recast moved from the d8 to the d20 and the passive Ember bonus removed (one multiplier channel); the Bank opens with Marlo; one owner per stat (Marlo no longer pays all payouts, Pip +30% a level instead of +20%, Wren no lucky chance, Tobble no combo bonus); one `dieLabel` for die names |
+| 82 | Helper quirks | Forest asked to rethink locked-in features and chose helper quirks first. Pip leans every coin and the token coin towards heads (+3% a level), Marlo's bills pay +25% interest a level, Tobble makes the token coin +10% likelier to land heads on a combo, Old Marrow's merges pay 2% of a table roll a level. Wren has no quirk yet. Numbers: `BAL.pipHeads`, `bankerInterest`, `spotterHeads`, `smithMergeBonus` |
+| 81 | Fantasy main coins | Forest: "replace with fantasy coins only". The five main coins are now the Goblin groat, Pixie penny, Dwarf nugget, Wizard moon and Dragon scale (same values, merges and prices as before); the separate Coin case was removed. Saves from the Coin case build lose any case coins |
+| 80 | Opening pace | Forest got the d6 in under 10 minutes and said so; d4 and d6 prices raised: d4 about 4 to 9 minutes (the coin stage), d6 about 8 to 12, d8 11 to 15, d10 23 to 36. Forest later asked to shorten only the opening: the first coins bought are cheaper (first Goblin groat 10 instead of 15) and the discount fades out over the first 6 coins, so the whole coin stage stays as long |
+| 78 | Coin denominations | Forest tried 0.05 to 1 in six steps, then went back to 0.1, 0.3, 1 so numbers merge cleanly (the 3 and 9 coins stay; they became the Wizard moon and Dragon scale when the coins turned fantasy); coins can be bought in every size in the coin stage and leave the shop at the d4; goals pay nothing in the coin stage |
+| 55 | Coin values (after playing M0) | Coin is 0/1; bought coins are small change (Goblin groat 0.1, Pixie penny 0.3, Dwarf nugget 1) |
 | 56 | Pacing (after playing M0) | Too fast at first, then a much slower curve was "impossible"; went back and re-tuned in between |
 | 57 | Table physics | Dice should really roll and knock into each other, as a toggle |
 | 58 | The rest of the ladder | Add every die up to the d100 |

@@ -48,9 +48,11 @@ const colorOf = (tier: number) => DIE_LOOK[DICE[tier].id].color;
 const inkOf = (tier: number) => DIE_LOOK[DICE[tier].id].ink;
 /** Every die on the table is drawn at this size, hand die included. */
 export const DIE_SCALE = 0.8;
-/** Coin denominations: Copper, Silver, Gold, Platinum, Crown. Grade -1 is Gold. */
-const COIN_COLORS = ['#b8733a', '#cfd4d8', '#e2b23c', '#e9f1f7', '#7a4fc0'];
-const COIN_INK = ['#3d1d08', '#2f3438', '#5b3b06', '#33485a', '#ffe08a'];
+/** Fantasy coins: Goblin groat, Pixie penny, Dwarf nugget, Wizard moon, Dragon scale. Grade -1 is the Dwarf nugget. */
+const COIN_COLORS = ['#7fa650', '#e7a8d8', '#b88a4a', '#9fb6ff', '#d9503a'];
+const COIN_INK = ['#1f2e12', '#5a1f4b', '#3a2509', '#1c2a6b', '#ffe0b0'];
+/** What is stamped on the heads side: an emblem with the value under it. */
+const COIN_GLYPH = ['\u2620', '\u2726', '\u2692', '\u263E', '\u2694'];
 const COIN_HEADS = ['.1', '.3', '1', '3', '9'];
 
 /** d6 side order is +x, -x, +y, -y, +z, -z. Opposite faces add up to 7. */
@@ -428,10 +430,33 @@ function d6Geometry(): THREE.BufferGeometry {
   return g;
 }
 
+/** A coin with a milled edge: 96 ridges cut into the rim, so they show against the light as it spins. */
+function milledCoinGeometry(): THREE.BufferGeometry {
+  const segments = 192;
+  const radius = 0.5;
+  const depth = 0.02;
+  const cyl = new THREE.CylinderGeometry(radius, radius, 0.12, segments);
+  const pos = cyl.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    // Only the outer ring of the sides and of both faces gets the ridges; the middle of a face stays flat.
+    if (Math.hypot(x, z) < radius - 0.001) continue;
+    const step = Math.round(((Math.atan2(x, z) + Math.PI) / (Math.PI * 2)) * segments);
+    const r = radius - (step % 2 === 0 ? 0 : depth);
+    const a = Math.atan2(x, z);
+    pos.setXYZ(i, Math.sin(a) * r, pos.getY(i), Math.cos(a) * r);
+  }
+  // Flat shading, so each ridge flank catches the light on its own.
+  const flat = cyl.toNonIndexed();
+  flat.computeVertexNormals();
+  return flat;
+}
+
 function geometryFor(tier: number): THREE.BufferGeometry {
   let g = geometryCache.get(tier);
   if (g) return g;
-  if (tier === 0) g = new THREE.CylinderGeometry(0.5, 0.5, 0.12, 32);
+  if (tier === 0) g = milledCoinGeometry();
   else if (tier === 1) g = d4Geometry();
   else if (tier === 2) g = d6Geometry();
   else if (isPoly(tier)) g = polyShape(tier).geometry;
@@ -484,6 +509,201 @@ function skinned(tier: number, skin: DieSkin): THREE.MeshPhysicalMaterial {
   });
 }
 
+const tone = (color: string, amount: number) => new THREE.Color(color).offsetHSL(0, 0, amount).getStyle();
+
+/** Fits a coin's label inside the field. */
+function fitLabel(ctx: CanvasRenderingContext2D, label: string, widest: number, start: number): number {
+  let size = start;
+  ctx.font = `bold ${size}px Georgia, serif`;
+  while (ctx.measureText(label).width > widest && size > 28) {
+    size -= 6;
+    ctx.font = `bold ${size}px Georgia, serif`;
+  }
+  return size;
+}
+
+/**
+ * One face of a real-looking coin: a raised rim, a ring of beads, a recessed field and an embossed
+ * label. The picture is paired with a bump map, so the relief catches the light as the coin tumbles.
+ */
+function coinFace(label: string, color: string, ink: string, sub = ''): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
+  const key = `coinface|${label}|${sub}|${color}|${ink}`;
+  const cached = coinFaceCache.get(key);
+  if (cached) return cached;
+  const S = 256;
+  const C = S / 2;
+  const make = () => {
+    const c = document.createElement('canvas');
+    c.width = c.height = S;
+    return c;
+  };
+  const art = make();
+  const a = art.getContext('2d')!;
+  const hi = make();
+  const h = hi.getContext('2d')!;
+
+  // Base metal: lighter in the middle, darker towards the edge.
+  const base = a.createRadialGradient(C - 30, C - 40, 10, C, C, C);
+  base.addColorStop(0, tone(color, 0.12));
+  base.addColorStop(0.7, color);
+  base.addColorStop(1, tone(color, -0.14));
+  a.fillStyle = base;
+  a.fillRect(0, 0, S, S);
+  h.fillStyle = '#808080';
+  h.fillRect(0, 0, S, S);
+
+  // Raised rim with a groove just inside it.
+  a.lineWidth = 16;
+  a.strokeStyle = tone(color, 0.1);
+  a.beginPath();
+  a.arc(C, C, 116, 0, Math.PI * 2);
+  a.stroke();
+  a.lineWidth = 3;
+  a.strokeStyle = tone(color, -0.22);
+  a.beginPath();
+  a.arc(C, C, 106, 0, Math.PI * 2);
+  a.stroke();
+  h.lineWidth = 16;
+  h.strokeStyle = '#ffffff';
+  h.beginPath();
+  h.arc(C, C, 116, 0, Math.PI * 2);
+  h.stroke();
+
+  // Recessed field inside the beads.
+  a.fillStyle = 'rgba(0,0,0,0.07)';
+  a.beginPath();
+  a.arc(C, C, 90, 0, Math.PI * 2);
+  a.fill();
+  h.fillStyle = '#6a6a6a';
+  h.beginPath();
+  h.arc(C, C, 90, 0, Math.PI * 2);
+  h.fill();
+
+  // A ring of beads.
+  for (let i = 0; i < 40; i++) {
+    const ang = (i / 40) * Math.PI * 2;
+    const x = C + Math.cos(ang) * 98;
+    const y = C + Math.sin(ang) * 98;
+    a.fillStyle = tone(color, 0.14);
+    a.beginPath();
+    a.arc(x, y, 3.6, 0, Math.PI * 2);
+    a.fill();
+    h.fillStyle = '#ffffff';
+    h.beginPath();
+    h.arc(x, y, 3.6, 0, Math.PI * 2);
+    h.fill();
+  }
+
+  // Two small laurel sprigs under the label.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 7; i++) {
+      const ang = Math.PI / 2 + side * (0.35 + i * 0.2);
+      const x = C + Math.cos(ang) * 74;
+      const y = C + Math.sin(ang) * 74;
+      for (const ctx of [a, h]) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(ang + (side * Math.PI) / 2 + 0.5 * side);
+        ctx.fillStyle = ctx === a ? tone(color, 0.1) : '#d8d8d8';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 9, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  // The label, embossed: a dark edge below and a light edge above it.
+  a.textAlign = 'center';
+  a.textBaseline = 'middle';
+  h.textAlign = 'center';
+  h.textBaseline = 'middle';
+  const size = fitLabel(a, label, 130, sub ? 92 : 116);
+  const ly = sub ? C - 18 : C - 4;
+  h.font = `bold ${size}px Georgia, serif`;
+  a.fillStyle = 'rgba(0,0,0,0.38)';
+  a.fillText(label, C + 3, ly + 3);
+  a.fillStyle = 'rgba(255,255,255,0.5)';
+  a.fillText(label, C - 2, ly - 2);
+  a.fillStyle = ink;
+  a.fillText(label, C, ly);
+  h.fillStyle = '#ffffff';
+  h.fillText(label, C, ly);
+  if (sub) {
+    // The value, small, under the emblem.
+    a.font = h.font = 'bold 34px Georgia, serif';
+    a.fillStyle = 'rgba(0,0,0,0.38)';
+    a.fillText(sub, C + 2, C + 44 + 2);
+    a.fillStyle = ink;
+    a.fillText(sub, C, C + 44);
+    h.fillStyle = '#ffffff';
+    h.fillText(sub, C, C + 44);
+  }
+
+  // A little wear: faint scratches.
+  a.strokeStyle = 'rgba(255,255,255,0.08)';
+  a.lineWidth = 1;
+  for (let i = 0; i < 14; i++) {
+    a.beginPath();
+    const x = 30 + ((i * 53) % 190);
+    const y = 30 + ((i * 97) % 190);
+    a.moveTo(x, y);
+    a.lineTo(x + 26, y - 14 + (i % 5) * 6);
+    a.stroke();
+  }
+
+  const map = new THREE.CanvasTexture(art);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  const bump = new THREE.CanvasTexture(hi);
+  bump.anisotropy = 4;
+  const out = { map, bump };
+  coinFaceCache.set(key, out);
+  return out;
+}
+const coinFaceCache = new Map<string, { map: THREE.CanvasTexture; bump: THREE.CanvasTexture }>();
+
+/** The edge of a coin is plain metal: its milled ridges are real geometry (see milledCoinGeometry). */
+function coinEdge(color: string): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
+  const key = `coinedge|${color}`;
+  const cached = coinFaceCache.get(key);
+  if (cached) return cached;
+  const c = document.createElement('canvas');
+  c.width = c.height = 8;
+  const x = c.getContext('2d')!;
+  x.fillStyle = tone(color, -0.03);
+  x.fillRect(0, 0, 8, 8);
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const hc = document.createElement('canvas');
+  hc.width = hc.height = 8;
+  const h = hc.getContext('2d')!;
+  h.fillStyle = '#808080';
+  h.fillRect(0, 0, 8, 8);
+  const bump = new THREE.CanvasTexture(hc);
+  const out = { map, bump };
+  coinFaceCache.set(key, out);
+  return out;
+}
+
+/** A coin: milled edge, heads and tails faces. `heads` and `tails` are what is stamped on each side. */
+function coinMaterials(color: string, ink: string, heads: string, tails: string, headsSub = ''): THREE.MeshPhysicalMaterial[] {
+  const make = (tex: { map: THREE.Texture; bump: THREE.Texture }, strength: number) =>
+    new THREE.MeshPhysicalMaterial({
+      color: '#ffffff',
+      map: tex.map,
+      bumpMap: tex.bump,
+      bumpScale: strength,
+      roughness: 0.3,
+      metalness: 0.8,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.3,
+      emissive: new THREE.Color(color),
+      emissiveIntensity: 0.05,
+    });
+  return [make(coinEdge(color), 0), make(coinFace(heads, color, ink, headsSub), 3), make(coinFace(tails, color, ink), 3)];
+}
+
 function materialFor(tier: number, grade: number, skin?: DieSkin): THREE.Material | THREE.Material[] {
   const key = skin ? `${tier}:skin:${skin.id}:${skin.chase}` : `${tier}:${grade}`;
   let m = materialCache.get(key);
@@ -495,7 +715,8 @@ function materialFor(tier: number, grade: number, skin?: DieSkin): THREE.Materia
   }
   if (tier === 0) {
     // Cylinder groups: side, top cap (heads), bottom cap (tails = 0).
-    m = [standard(tier, grade), standard(tier, grade, COIN_HEADS[grade < 0 ? COIN_START_GRADE : grade]), standard(tier, grade, '0')];
+    const g = grade < 0 ? COIN_START_GRADE : grade;
+    m = coinMaterials(COIN_COLORS[g], COIN_INK[g], COIN_GLYPH[g], '0', COIN_HEADS[g]);
   } else if (tier === 1) {
     m = standard(tier, grade, undefined, d4Texture(colorOf(tier), inkOf(tier)));
   } else if (tier === 2) {

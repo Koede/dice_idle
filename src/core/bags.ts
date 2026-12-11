@@ -17,7 +17,7 @@ export const RARITIES = [
   { name: 'Legendary', color: '#f2b53c', share: 0.15, refund: 0.5 },
 ] as const;
 
-export type ThemeId = 'wood' | 'bone' | 'crystal' | 'brass' | 'obsidian' | 'ember' | 'frost' | 'moss' | 'ghost' | 'candy' | 'cheese' | 'star';
+export type ThemeId = 'moss' | 'cheese' | 'star';
 
 export interface ThemeDef {
   id: ThemeId;
@@ -36,54 +36,9 @@ const pct = (x: number, digits = 2) => `${Number((x * 100).toFixed(digits))}%`;
 
 export const THEMES: ThemeDef[] = [
   {
-    id: 'wood', name: 'Wood', style: 'Material', effect: 'All dice pay more', per: 0.01,
-    show: (t) => `All dice pay +${pct(t)}`,
-    look: { color: '#a8703f', ink: '#2e1a0b', roughness: 0.7, metalness: 0, glow: 0, opacity: 1 },
-  },
-  {
-    id: 'bone', name: 'Bone', style: 'Material', effect: 'Lucky ×3 rolls come more often', per: 0.0025,
-    show: (t) => `+${pct(t)} lucky chance`,
-    look: { color: '#efe6cf', ink: '#4a3a28', roughness: 0.5, metalness: 0, glow: 0, opacity: 1 },
-  },
-  {
-    id: 'crystal', name: 'Crystal', style: 'Material', effect: 'Low faces are rolled again more often', per: 0.0075,
-    show: (t) => `+${pct(t)} chance to reroll a low face`,
-    look: { color: '#8fe3ee', ink: '#0d4a57', roughness: 0.08, metalness: 0.1, glow: 0.25, opacity: 0.82 },
-  },
-  {
-    id: 'brass', name: 'Brass', style: 'Material', effect: 'Dice in the shop cost less', per: 0.005,
-    show: (t) => `Dice cost ${pct(t)} less`,
-    look: { color: '#e0b85a', ink: '#3b2a08', roughness: 0.3, metalness: 0.55, glow: 0.12, opacity: 1 },
-  },
-  {
-    id: 'obsidian', name: 'Obsidian', style: 'Material', effect: 'Upgrades and helpers cost less', per: 0.0075,
-    show: (t) => `Upgrades and helpers cost ${pct(t)} less`,
-    look: { color: '#2a2433', ink: '#cdb8ff', roughness: 0.06, metalness: 0.3, glow: 0.06, opacity: 1 },
-  },
-  {
-    id: 'ember', name: 'Ember', style: 'Element', effect: 'Combo bonuses are bigger', per: 0.015,
-    show: (t) => `Combo bonuses +${pct(t, 1)}`,
-    look: { color: '#d9542b', ink: '#ffe7a3', roughness: 0.4, metalness: 0, glow: 0.45, opacity: 1 },
-  },
-  {
-    id: 'frost', name: 'Frost', style: 'Element', effect: 'Offline earnings last longer', per: 1 / 6,
-    show: (t) => `+${Math.round(t * 60)} minutes of offline earnings`,
-    look: { color: '#cdeeff', ink: '#2b6a8f', roughness: 0.12, metalness: 0, glow: 0.18, opacity: 0.75 },
-  },
-  {
     id: 'moss', name: 'Moss', style: 'Element', effect: 'Mystery dice pay more', per: 0.03,
     show: (t) => `Mystery dice pay +${pct(t, 0)}`,
     look: { color: '#6f9a4a', ink: '#f1f5d8', roughness: 0.85, metalness: 0, glow: 0, opacity: 1 },
-  },
-  {
-    id: 'ghost', name: 'Ghost', style: 'Whimsical', effect: 'Dice roll twice and keep the higher more often', per: 0.005,
-    show: (t) => `+${pct(t)} chance to roll twice`,
-    look: { color: '#dfe9ff', ink: '#5b6aa8', roughness: 0.35, metalness: 0, glow: 0.5, opacity: 0.6 },
-  },
-  {
-    id: 'candy', name: 'Candy', style: 'Whimsical', effect: 'Combos give more Tokens', per: 0.02,
-    show: (t) => `+${pct(t, 0)} Tokens`,
-    look: { color: '#ff8fb8', ink: '#ffffff', roughness: 0.18, metalness: 0, glow: 0.08, opacity: 1 },
   },
   {
     id: 'cheese', name: 'Cheese', style: 'Whimsical', effect: 'Mystery bags cost less', per: 0.01,
