@@ -49,11 +49,13 @@ const fxLayer = $('fx');
 const CONFETTI = ['#ffd27a', '#ff9ad5', '#9fe0ff', '#b6f27a', '#ffb070', '#c9a6ff'];
 
 /** Paper bits that pop out of a point on the screen and drift down. */
-function confetti(x: number, y: number, count: number, spread = 1): void {
-  if (fxLayer.childElementCount > 120) return;
-  // Cheers are a light sprinkle, not a storm.
-  count = Math.max(3, Math.round(count * 0.3));
-  spread *= 0.7;
+function confetti(x: number, y: number, count: number, spread = 1, special = false): void {
+  if (fxLayer.childElementCount > (special ? 300 : 120)) return;
+  // Everyday cheers are a light sprinkle. Special dice from the bags get the full storm.
+  if (!special) {
+    count = Math.max(3, Math.round(count * 0.3));
+    spread *= 0.7;
+  }
   for (let i = 0; i < count; i++) {
     const el = document.createElement('div');
     el.className = 'confetti';
@@ -63,7 +65,7 @@ function confetti(x: number, y: number, count: number, spread = 1): void {
     el.style.top = `${y}px`;
     el.style.background = CONFETTI[i % CONFETTI.length];
     el.style.setProperty('--dx', `${Math.cos(a) * v}px`);
-    el.classList.add('small');
+    if (!special) el.classList.add('small');
     el.style.setProperty('--up', `${-Math.abs(Math.sin(a)) * v - 40}px`);
     el.style.setProperty('--dy', `${120 + Math.random() * 160}px`);
     el.style.setProperty('--r', `${Math.random() * 720 - 360}deg`);
@@ -283,16 +285,16 @@ function revealBag(id: BagId, reveals: BagReveal[]): void {
     if (!quiet) {
       if (r.chase) {
         fanfare(0.1);
-        confetti(x, y, 90, 1.5);
+        confetti(x, y, 90, 1.5, true);
       } else if (r.def.rarity >= 4) {
         fanfare(0.09);
-        confetti(x, y, 70, 1.3);
+        confetti(x, y, 70, 1.3, true);
       } else if (r.def.rarity === 3) {
         arpeggio(4, 659, 0.07);
-        confetti(x, y, 36);
+        confetti(x, y, 36, 1, true);
       } else if (r.def.rarity === 2) {
         arpeggio(3, 587, 0.06);
-        confetti(x, y, 14, 0.8);
+        confetti(x, y, 14, 0.8, true);
       } else {
         chime(620 + 120 * r.def.rarity, 0.07);
       }
@@ -307,14 +309,14 @@ function revealBag(id: BagId, reveals: BagReveal[]): void {
       bagLayer.classList.add('open');
       coin(0.08);
       const sack = bagLayer.querySelector('.sack')!.getBoundingClientRect();
-      confetti(sack.left + sack.width / 2, sack.top + sack.height / 2, 18, 0.7);
+      confetti(sack.left + sack.width / 2, sack.top + sack.height / 2, 18, 0.7, true);
     }, 720),
   );
   reveals.forEach((_, i) => bagTimers.push(window.setTimeout(() => show(), 980 + i * 620)));
   bagLayer.onclick = (ev) => {
     if ((ev.target as HTMLElement).closest('button')) {
       bagLayer.hidden = true;
-      scene.celebrate(best >= 3 ? 'tier' : 'goal');
+      scene.celebrate(best >= 3 ? 'special' : 'goal');
       drawUi(true);
       return;
     }
@@ -335,7 +337,7 @@ function manualRoll(): void {
   game.rollTable(true);
 }
 
-// Anything marked noroll (the settings button, the goal) is a control, not the table.
+// Anything marked noroll (the settings button) is a control, not the table.
 stage.addEventListener('click', (ev) => {
   if ((ev.target as HTMLElement).closest('.noroll')) return;
   // A press that closed a sheet makes the table grow under the finger: that click is not a roll.
@@ -510,33 +512,6 @@ window.addEventListener('keydown', (ev) => {
   if (ev.code === 'Escape' && openTab && modal.hidden) toggleTab('close');
 });
 
-// ---------- goals ----------
-
-const goalEl = $('goal');
-function goalHtml(): string {
-  const g = game.goalInfo(fmt);
-  const parts = [g.pips > 0 ? `+${fmt(g.pips)} Pips` : '', g.tokens ? `+${g.tokens} Tokens` : ''].filter(Boolean);
-  const reward = parts.join(' · ');
-  return `<div class="goal noroll ${g.done ? 'done' : ''}">
-    <span class="text">${g.text}</span>
-    ${g.done ? `<button data-goal="claim">Claim ${reward}</button>` : reward ? `<span class="reward">${reward}</span>` : ''}
-    <div class="bar"><div style="width:${Math.round(g.progress * 100)}%"></div></div>
-  </div>`;
-}
-goalEl.addEventListener('pointerdown', (ev) => {
-  const btn = (ev.target as HTMLElement).closest('[data-goal]');
-  if (!btn) return;
-  unlockAudio();
-  const r = btn.getBoundingClientRect();
-  const got = game.claimGoal();
-  if (!got) return;
-  fanfare(0.07);
-  confetti(r.left + r.width / 2, r.top + r.height / 2, 40);
-  if (got.pips > 0) popup(`+${fmt(got.pips)} Pips`, 'goalpop', r.left - stage.getBoundingClientRect().left + r.width / 2, r.top - stage.getBoundingClientRect().top + r.height + 18);
-  bumpPips();
-  drawUi(true);
-});
-
 // ---------- the Pips counter ----------
 
 let shownPips = game.state.pips;
@@ -609,7 +584,6 @@ function drawUi(force = false): void {
     setHtml('sheet-body', current.html);
   } else delete cache['sheet-body'];
   setHtml('hint', hintText(game));
-  setHtml('goal', goalHtml());
 }
 
 // ---------- main loop ----------

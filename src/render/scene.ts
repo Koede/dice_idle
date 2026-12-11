@@ -521,16 +521,19 @@ export class TableScene {
   // ---------- celebrations ----------
 
   /** A burst of glints, rings and a little camera bump for a big moment at the table. */
-  celebrate(kind: 'tier' | 'grade' | 'combo' | 'record' | 'goal'): void {
+  /** 'special' is for rare and chaser dice from the bags: the big show. */
+  celebrate(kind: 'tier' | 'grade' | 'combo' | 'record' | 'goal' | 'special'): void {
     const hand = this.hand;
     const at = hand ? hand.mesh.position.clone().setY(0.6) : new THREE.Vector3(0, 0.6, 0.3);
     const now = this.clock.elapsedTime;
-    const big = kind === 'tier';
+    const big = kind === 'tier' || kind === 'special';
+    const special = kind === 'special';
     const colors = kind === 'combo' ? ['#9fe0ff', '#ff9ad5', '#c9a6ff'] : ['#ffd27a', '#fff1c8', '#ffb070'];
-    const count = big ? 18 : kind === 'grade' || kind === 'combo' ? 8 : 4;
+    const count = special ? 46 : big ? 18 : kind === 'grade' || kind === 'combo' ? 8 : 4;
     for (let i = 0; i < count; i++) this.burst(at, colors[i % colors.length], 1, big ? 2.6 : 1.6, big ? 0.55 : 0.4);
-    this.shockRing(at, colors[0], big ? 5 : 3, big ? 0.8 : 0.5, 0);
-    const strength = big ? 0.06 : 0;
+    this.shockRing(at, colors[0], special ? 7 : big ? 5 : 3, big ? 0.8 : 0.5, 0);
+    if (special) this.shockRing(at, colors[1], 5, 0.8, 0.15);
+    const strength = special ? 0.16 : big ? 0.06 : 0;
     if (strength > 0) this.shake = { start: now, length: big ? 0.45 : 0.3, strength };
     if (big || kind === 'grade') {
       // Everyone at the table hops along.
