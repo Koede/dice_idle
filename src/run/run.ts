@@ -408,6 +408,29 @@ export class Run {
     return true;
   }
 
+  /** Swaps a die from the hand into an occupied slot; the die that was there goes back to the hand. Coins stay put. */
+  swapInDie(uid: number, slot: number): boolean {
+    const s = this.state;
+    const it = this.item(uid);
+    if (s.phase !== 'table' || !it || it.kind !== 'die' || !s.hand.includes(uid)) return false;
+    if (slot < 0 || slot >= s.row.length || slot === this.hole() || s.row[slot] === null) return false;
+    s.hand = s.hand.filter((x) => x !== uid);
+    s.hand.push(s.row[slot]!);
+    s.row[slot] = uid;
+    return true;
+  }
+
+  /** Moves a coin that is already on the row to another gap. */
+  moveCoin(uid: number, to: number): boolean {
+    const s = this.state;
+    if (s.phase !== 'table') return false;
+    const from = s.gaps.findIndex((x) => x.includes(uid));
+    if (from < 0 || from === to || !this.gapOpen(to)) return false;
+    s.gaps[from] = s.gaps[from].filter((x) => x !== uid);
+    s.gaps[to].push(uid);
+    return true;
+  }
+
   /** Clears the row back into the hand. */
   clearRow(): void {
     const s = this.state;
