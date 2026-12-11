@@ -267,11 +267,11 @@ Forest asked for helpers to be **other characters who help you, drawn as 2D spri
 
 | Helper | Role | Arrives at | Hire | Each level |
 | --- | --- | --- | --- | --- |
-| Pip | Roller | 50 Pips earned | 600 | Rolls the table for you; each level after the first: all payouts +20% |
-| Marlo | Banker | d6 | 8,000 | All payouts +15%, offline cap +2 hours |
+| Pip | Roller | 50 Pips earned | 600 | Rolls the table for you; each level after the first: all payouts +20%. Quirk: +3% chance every coin and the token coin land heads (up to 80%) |
+| Marlo | Banker | d6 | 8,000 | All payouts +15%, offline cap +2 hours. Quirk: bills pay +25% interest |
 | Wren | Luck-charmer | d6 | 40,000 | 4% chance to reroll a face below average, +1% lucky chance |
-| Tobble | Combo-spotter | d8 | 400,000 | Combo bonuses +20%, Tokens +25% |
-| Old Marrow | Smith | d10 | 20M | Unlocks auto-merge; 5% chance a merge refunds a die |
+| Tobble | Combo-spotter | d8 | 400,000 | Combo bonuses +20%, Tokens +25%. Quirk: when a roll makes a combo, the token coin is +10% likelier to land heads |
+| Old Marrow | Smith | d10 | 20M | Unlocks auto-merge; 5% chance a merge refunds a die. Quirk: every merge also pays 2% of a table roll |
 
 Training costs grow 4× to 6× per level. The Carver (face editing) and the Greeter (visitors) come with their systems in stage 2.
 
@@ -1016,6 +1016,7 @@ Every answer from the planning session on 2026-12-08, in order.
 | 53 | Fail states? | Never lose anything |
 | 54 | Speed controls or time-skips? | Neither |
 | 79 | Token coin | Forest: Tokens come from a separate coin flip with a coin that looks like an arcade token. Built: a brass arcade token flips beside the dice every roll once a d4 is in hand. Forest then asked that it pay on every flip, by the face it lands on: the number printed on the face (heads 2, tails 1), with combos paying their Tokens on top. This raises Token income by 1.5 a roll; the two numbers are `BAL.tokenFaceHeads` and `BAL.tokenFaceTails` |
+| 82 | Helper quirks | Forest asked to rethink locked-in features and chose helper quirks first. Pip leans every coin and the token coin towards heads (+3% a level), Marlo's bills pay +25% interest a level, Tobble makes the token coin +10% likelier to land heads on a combo, Old Marrow's merges pay 2% of a table roll a level. Wren has no quirk yet. Numbers: `BAL.pipHeads`, `bankerInterest`, `spotterHeads`, `smithMergeBonus` |
 | 81 | Fantasy main coins | Forest: "replace with fantasy coins only". The five main coins are now the Goblin groat, Pixie penny, Dwarf nugget, Wizard moon and Dragon scale (same values, merges and prices as before); the separate Coin case was removed. Saves from the Coin case build lose any case coins |
 | 80 | Opening pace | Forest got the d6 in under 10 minutes and said so; d4 and d6 prices raised: d4 about 4 to 9 minutes (the coin stage), d6 about 8 to 12, d8 11 to 15, d10 23 to 36. Forest later asked to shorten only the opening: the first coins bought are cheaper (first Goblin groat 10 instead of 15) and the discount fades out over the first 6 coins, so the whole coin stage stays as long |
 | 78 | Coin denominations | Forest tried 0.05 to 1 in six steps, then went back to 0.1, 0.3, 1 so numbers merge cleanly (the 3 and 9 coins stay; they became the Wizard moon and Dragon scale when the coins turned fantasy); coins can be bought in every size in the coin stage and leave the shop at the d4; goals pay nothing in the coin stage |
