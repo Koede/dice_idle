@@ -527,11 +527,10 @@ export class TableScene {
     const now = this.clock.elapsedTime;
     const big = kind === 'tier';
     const colors = kind === 'combo' ? ['#9fe0ff', '#ff9ad5', '#c9a6ff'] : ['#ffd27a', '#fff1c8', '#ffb070'];
-    const count = big ? 46 : kind === 'grade' || kind === 'combo' ? 24 : 14;
+    const count = big ? 18 : kind === 'grade' || kind === 'combo' ? 8 : 4;
     for (let i = 0; i < count; i++) this.burst(at, colors[i % colors.length], 1, big ? 2.6 : 1.6, big ? 0.55 : 0.4);
-    this.shockRing(at, colors[0], big ? 7 : 4.5, big ? 0.9 : 0.6, 0);
-    if (big) this.shockRing(at, colors[1], 5, 0.8, 0.15);
-    const strength = big ? 0.16 : kind === 'combo' ? 0.08 : kind === 'grade' ? 0.05 : 0;
+    this.shockRing(at, colors[0], big ? 5 : 3, big ? 0.8 : 0.5, 0);
+    const strength = big ? 0.06 : 0;
     if (strength > 0) this.shake = { start: now, length: big ? 0.45 : 0.3, strength };
     if (big || kind === 'grade') {
       // Everyone at the table hops along.

@@ -50,7 +50,10 @@ const CONFETTI = ['#ffd27a', '#ff9ad5', '#9fe0ff', '#b6f27a', '#ffb070', '#c9a6f
 
 /** Paper bits that pop out of a point on the screen and drift down. */
 function confetti(x: number, y: number, count: number, spread = 1): void {
-  if (fxLayer.childElementCount > 300) return;
+  if (fxLayer.childElementCount > 120) return;
+  // Cheers are a light sprinkle, not a storm.
+  count = Math.max(3, Math.round(count * 0.3));
+  spread *= 0.7;
   for (let i = 0; i < count; i++) {
     const el = document.createElement('div');
     el.className = 'confetti';
@@ -60,6 +63,7 @@ function confetti(x: number, y: number, count: number, spread = 1): void {
     el.style.top = `${y}px`;
     el.style.background = CONFETTI[i % CONFETTI.length];
     el.style.setProperty('--dx', `${Math.cos(a) * v}px`);
+    el.classList.add('small');
     el.style.setProperty('--up', `${-Math.abs(Math.sin(a)) * v - 40}px`);
     el.style.setProperty('--dy', `${120 + Math.random() * 160}px`);
     el.style.setProperty('--r', `${Math.random() * 720 - 360}deg`);
@@ -95,7 +99,7 @@ function showBanner(title: string, sub: string, rank: number, cls = ''): void {
   const now = performance.now();
   if (now < bannerUntil && rank < bannerRank) return;
   bannerRank = rank;
-  bannerUntil = now + 1800;
+  bannerUntil = now + 1500;
   banner.className = '';
   void banner.offsetWidth; // restart the animation
   banner.className = `show ${cls}`;
@@ -161,7 +165,7 @@ scene.onLand = ({ position, payout, big, event }) => {
   // Bigger than usual payouts get bigger numbers.
   avgPayout = avgPayout ? avgPayout * 0.9 + payout * 0.1 : payout;
   const ratio = avgPayout > 0 ? payout / avgPayout : 1;
-  popup(`+${fmt(payout)}`, big ? 'big' : '', p.x, p.y, Math.min(46, 26 + 8 * Math.log2(Math.max(1, ratio))));
+  popup(`+${fmt(payout)}`, big ? 'big' : '', p.x, p.y, Math.min(26, 15 + 3 * Math.log2(Math.max(1, ratio))));
   if (payout > game.state.pips * 0.1) bumpPips();
   const t = performance.now();
   if (event.combo.mult >= 1.8 && t - lastBigCombo > 10_000) {
