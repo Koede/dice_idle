@@ -67,18 +67,30 @@ export function dieIcon(def: MysteryDef, opts: { known?: boolean; chase?: boolea
 
 const stars = (n: number) => `<span class="stars">${'★'.repeat(n)}<span class="off">${'★'.repeat(BAG_RULES.maxStars - n)}</span></span>`;
 
+/** A small sack, coloured by bag. */
+function sackIcon(id: string): string {
+  const fill = id === 'satchel' ? '#2f3a82' : id === 'bag' ? '#7a46a4' : '#b39d72';
+  const tie = id === 'satchel' ? '#ffd27a' : id === 'bag' ? '#e2b23c' : '#6a4a30';
+  return `<svg class="glyph" viewBox="0 0 40 40" width="38" height="38" aria-hidden="true">
+    <path d="M15 6h10l-2.500 5c5 2.500 9 7 9 13.500C31.500 31 26.500 35 20 35S8.500 31 8.500 24.500C8.500 18 12.500 13.500 17.500 11L15 6z" fill="${fill}" stroke="rgba(20,10,5,.6)" stroke-width="2" stroke-linejoin="round"/>
+    <rect x="14" y="9.500" width="12" height="3.500" rx="1.700" fill="${tie}"/><ellipse cx="15" cy="21" rx="4" ry="2.500" fill="#fff" opacity=".22"/></svg>`;
+}
+
 /** The bag shelf in the shop. */
 export function bagShopHtml(game: Game, fmt: (n: number) => string): string {
   if (!game.bagsUnlocked()) return '';
   const s = game.state;
   const owned = Object.keys(s.mystery).length;
-  let html = `<h2>Mystery bags</h2><p class="note">Themed dice in five rarities, and now and then a shimmering chaser. They roll with your pile. Bags cost Tokens.</p>`;
+  let html = '';
   for (const b of BAGS) {
     const cost = game.bagCost(b.id);
-    html += `<button class="wide bagbtn ${b.id}" data-act="bag" data-arg="${b.id}" ${s.tokens < cost ? 'disabled' : ''}>
-      <span>${b.name}<br><small>${b.flavor}</small></span><span class="cost">${fmt(cost)} T</span></button>`;
+    const can = s.tokens >= cost;
+    html += `<button class="item bagbtn ${b.id} ${can ? 'can' : ''}" data-act="bag" data-arg="${b.id}" ${can ? '' : 'disabled'}>
+      <span class="ico">${sackIcon(b.id)}</span><span class="txt"><b>${b.name}</b><small>${b.flavor}</small></span>
+      <span class="price tok"><i class="g tok"></i>${fmt(cost)}</span></button>`;
   }
-  html += `<div class="row"><button class="small" data-act="collection">Collection ${owned}/${MYSTERY.length}</button><button class="small" data-act="odds">Odds</button></div>`;
+  html += `<p class="cap">Themed dice in five rarities, and now and then a shimmering chaser. They roll with your pile.</p>
+    <div class="setrow save"><button data-act="collection">Collection ${owned}/${MYSTERY.length}</button><button data-act="odds">Odds</button></div>`;
   return html;
 }
 

@@ -31,7 +31,7 @@ Not in the prototype yet: themes on pile dice, face editing, visitors and real a
 ```
 src/core/     game logic with no rendering (data.ts holds every balance number)
 src/render/   Three.js scene and dice animation
-src/ui/       HTML side panels
+src/ui/       HTML HUD, icon dock and sheets
 src/audio.ts  placeholder sounds
 tests/        logic tests
 ```
