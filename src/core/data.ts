@@ -101,6 +101,11 @@ export const GRADES: GradeDef[] = [
 export const BILLS = [1, 5, 10, 20, 50, 100] as const;
 
 export const BAL = {
+  /** Helper quirks, per level. Pip: chance coins land heads. Marlo: bill interest. Tobble: token coin heads chance on a combo. Old Marrow: share of a table roll paid per merge. */
+  pipHeads: 0.03,
+  bankerInterest: 0.25,
+  spotterHeads: 0.1,
+  smithMergeBonus: 0.02,
   /** What the token coin pays on every flip, by the face it lands on. The number is printed on the face. */
   tokenFaceHeads: 2,
   tokenFaceTails: 1,
@@ -185,13 +190,13 @@ export interface HelperDef {
 export const HELPERS: HelperDef[] = [
   {
     id: 'roller', name: 'Pip', role: 'Roller', flavor: 'Insists heads is luckier. Never stops rolling.',
-    text: 'Rolls the table for you. Each level after the first: all payouts +20%',
+    text: 'Rolls the table for you. Each level after the first: all payouts +20%. Insists heads is luckier: +3% chance every coin and the token coin land heads',
     hire: 600, growth: 4, max: 10, unlockTier: 0,
     look: { skin: '#f1c9a5', outfit: '#c8553d', hat: '#3b2a20', accent: '#f6e7c8', prop: 'dice' },
   },
   {
     id: 'banker', name: 'Marlo', role: 'Banker', flavor: 'Counts every pip twice, just to be sure.',
-    text: 'All payouts +15% and +2 hours of offline earnings per level',
+    text: 'All payouts +15% and +2 hours of offline earnings per level. Counts twice: bills pay +25% interest',
     hire: 8000, growth: 6, max: 10, unlockTier: 2,
     look: { skin: '#c68b62', outfit: '#2f5d50', hat: '#1d1d1d', accent: '#e2b23c', prop: 'bag' },
   },
@@ -203,13 +208,13 @@ export const HELPERS: HelperDef[] = [
   },
   {
     id: 'spotter', name: 'Tobble', role: 'Combo-spotter', flavor: 'Sees patterns in everything, even the soup.',
-    text: 'Combo bonuses +20% and Tokens +25% per level',
+    text: 'Combo bonuses +20% and Tokens +25% per level. Sees patterns: when a roll makes a combo, the token coin is +10% likelier to land heads',
     hire: 400e3, growth: 6, max: 10, unlockTier: 3,
     look: { skin: '#e0b48f', outfit: '#3d6fa0', hat: '#8a5a33', accent: '#f0e0a0', prop: 'glass' },
   },
   {
     id: 'smith', name: 'Old Marrow', role: 'Smith', flavor: 'Only trusts bone dice. Merges anything.',
-    text: 'Unlocks auto-merge. Per level: 5% chance a merge refunds one die',
+    text: 'Unlocks auto-merge. Per level: 5% chance a merge refunds one die. Every merge also pays 2% of a table roll',
     hire: 20e6, growth: 6, max: 10, unlockTier: 4,
     look: { skin: '#d9a07a', outfit: '#5a4a3a', hat: '#b9b9b9', accent: '#e07a3a', prop: 'hammer' },
   },

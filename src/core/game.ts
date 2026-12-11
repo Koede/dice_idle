@@ -219,6 +219,11 @@ export class Game {
     return gradeMult(tier, grade) * (g >= 1 ? 1 + 0.25 * this.up('polish') : 1);
   }
 
+  /** Chance that a coin lands heads: even, plus Pip's lean. */
+  pHeads(): number {
+    return Math.min(0.8, 0.5 + BAL.pipHeads * this.state.helpers.roller);
+  }
+
   /** Chance that a face below average is rolled again. */
   pLow(): number {
     return Math.min(0.6, 0.04 * this.state.helpers.charmer) + this.themeBonus('crystal');
@@ -265,8 +270,11 @@ export class Game {
     const avg = averageFace(tier);
     const pLow = this.pLow();
     const below = faces.filter((f) => f < avg).length / n;
-    // Distribution after the low-face reroll.
-    const p = faces.map((f) => (f < avg ? (1 - pLow) / n : 1 / n) + (pLow * below) / n);
+    // Distribution after the low-face reroll. Coins lean towards heads when Pip is hired.
+    const h = this.pHeads();
+    const p = tier === 0
+      ? [(1 - h) * (1 - pLow * h), h + (1 - h) * pLow * h]
+      : faces.map((f) => (f < avg ? (1 - pLow) / n : 1 / n) + (pLow * below) / n);
     const e1 = faces.reduce((a, f, i) => a + f * p[i], 0);
     const pBias = this.pBias();
     if (pBias === 0) return e1;
@@ -436,11 +444,12 @@ export class Game {
   private drawFace(tier: number): number {
     const faces = DICE[tier].faces;
     const avg = averageFace(tier);
-    let face = faces[Math.floor(this.rng() * faces.length)];
+    const draw = () => (tier === 0 ? (this.rng() >= 1 - this.pHeads() ? 1 : 0) : faces[Math.floor(this.rng() * faces.length)]);
+    let face = draw();
     this.lastCharm = null;
     if (face < avg && this.rng() < this.pLow()) {
       this.lastCharm = face;
-      face = faces[Math.floor(this.rng() * faces.length)];
+      face = draw();
     }
     return face;
   }
@@ -509,7 +518,7 @@ export class Game {
     const comboTokens = combo.tokens * (1 + 0.25 * s.helpers.spotter) * (1 + this.themeBonus('candy'));
     // Tokens come from a separate token coin that flips with the table (from the d4 on). It pays on every flip,
     // by the face it lands on, and combos pay their Tokens on top.
-    const tokenHeads = s.handTier > 0 ? this.rng() < 0.5 : null;
+    const tokenHeads = s.handTier > 0 ? this.rng() < Math.min(0.95, this.pHeads() + (combo.mult > 1 ? BAL.spotterHeads * s.helpers.spotter : 0)) : null;
     const faceTokens = tokenHeads === null ? 0 : (tokenHeads ? BAL.tokenFaceHeads : BAL.tokenFaceTails) * (1 + 0.25 * s.helpers.spotter) * (1 + this.themeBonus('candy'));
     const tokens = tokenHeads === null ? 0 : faceTokens + comboTokens;
     s.tokens += tokens;
@@ -636,7 +645,7 @@ export class Game {
 
   /** Interest per second. It grows with your payout upgrades and the size of your hand die. */
   billIncome(): number {
-    return this.billTotal() * BAL.billRate * this.billScale() * this.globalMult();
+    return this.billTotal() * BAL.billRate * this.billScale() * this.globalMult() * (1 + BAL.bankerInterest * this.state.helpers.banker);
   }
 
   /** Buys a coin of any denomination for the pile while a coin is your hand die. */
@@ -677,6 +686,8 @@ export class Game {
   /** The Smith sometimes gives one input die back. */
   private smithRefund(tier: number, grade: number): void {
     if (this.rng() < this.refundChance()) this.state.pile[tier][grade]++;
+    // Old Marrow's merges pay a little too.
+    if (this.state.helpers.smith > 0) this.earn(this.rollValue() * BAL.smithMergeBonus * this.state.helpers.smith);
   }
 
   canMergeGrade(tier: number, grade: number): boolean {

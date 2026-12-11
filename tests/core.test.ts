@@ -192,7 +192,7 @@ describe('offline progress', () => {
     const g = new Game(newState(now), high);
     g.state.helpers.roller = 1;
     const perSec = g.incomePerSecond();
-    expect(perSec).toBeCloseTo(0.5);
+    expect(perSec).toBeCloseTo(0.5 + BAL.pipHeads, 3); // heads pays 1 and Pip leans the coin towards heads
     const hour = g.applyOffline(now + 3600_000)!;
     expect(hour.earned).toBeCloseTo(perSec * 3600);
     expect(hour.capped).toBe(false);
@@ -681,5 +681,41 @@ describe('bills and the token coin', () => {
     g.state.bills['20'] = 3;
     const copy = importSave(exportSave(g.state))!;
     expect(copy.bills['20']).toBe(3);
+  });
+});
+
+describe('helper quirks', () => {
+  it('Pip leans coins towards heads, and the expected value follows', () => {
+    const g = new Game(newState(), high);
+    expect(g.pHeads()).toBeCloseTo(0.5);
+    const before = g.expectedDie(0, COIN_START_GRADE);
+    g.state.helpers.roller = 5;
+    expect(g.pHeads()).toBeCloseTo(0.5 + 5 * BAL.pipHeads);
+    expect(g.expectedDie(0, COIN_START_GRADE)).toBeGreaterThan(before * 1.2);
+    // Counted by sampling: the real flips agree with the expected value.
+    let seed = 1;
+    const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const s = new Game(newState(), rng);
+    s.state.helpers.roller = 10;
+    let heads = 0;
+    const n = 4000;
+    for (let i = 0; i < n; i++) { s.tableCooldown = 0; if (s.rollTable(false)!.hand.face === 1) heads++; }
+    expect(heads / n).toBeGreaterThan(0.74);
+    expect(heads / n).toBeLessThan(0.86);
+  });
+
+  it('Marlo adds interest to bills, and Old Marrow pays for merges', () => {
+    const g = new Game(newState(), high);
+    g.state.bills['10'] = 1;
+    const plain = g.billIncome();
+    g.state.helpers.banker = 4;
+    expect(g.billIncome()).toBeCloseTo(plain * (1 + 4 * BAL.bankerInterest) * (1 + 0.15 * 4), 5);
+    const m = new Game(newState(), () => 0.99);
+    m.state.handTier = 4;
+    m.state.pile[1][0] = 4;
+    m.state.helpers.smith = 5;
+    const before = m.state.pips;
+    expect(m.mergeGrade(1, 0)).toBe(true);
+    expect(m.state.pips).toBeGreaterThan(before);
   });
 });
