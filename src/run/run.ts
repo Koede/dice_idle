@@ -189,10 +189,12 @@ export class Run {
 
   rollBoss(): BossId {
     const s = this.state;
-    let pool = BOSSES.map((b) => b.id).filter((id) => !s.bossesSeen.includes(id));
+    // The Hoard's huge target waits until the second Ante.
+    const fits = (id: BossId) => !(id === 'hoard' && s.ante < 2);
+    let pool = BOSSES.map((b) => b.id).filter((id) => !s.bossesSeen.includes(id) && fits(id));
     if (pool.length === 0) {
       s.bossesSeen = [];
-      pool = BOSSES.map((b) => b.id);
+      pool = BOSSES.map((b) => b.id).filter(fits);
     }
     const id = pick(this.rng, pool);
     s.bossesSeen.push(id);

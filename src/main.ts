@@ -424,6 +424,10 @@ function handleAction(act: string, arg: string, el?: Element): void {
       saveGame(game.state);
       break;
     case 'stress': scene.setStressDice(Number(arg)); return;
+    case 'title':
+      saveGame(game.state);
+      location.reload();
+      return;
     case 'export':
       showModal(
         `<h3>Export save</h3><p>Copy this text and keep it somewhere safe.</p>

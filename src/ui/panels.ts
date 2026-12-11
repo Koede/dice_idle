@@ -322,7 +322,7 @@ export function settingsHtml(game: Game, extras: UiExtras): string {
     <div class="setrow"><span>Table physics</span>${toggle('physics', s.settings.physics)}</div>
     <div class="setrow"><span>Glow effects</span>${toggle('glow', s.settings.glow)}</div>
     <div class="setrow"><span>Sound</span>${toggle('mute', !s.settings.muted)}</div>
-    <div class="setrow save"><button data-act="export">Export save</button><button data-act="import">Import save</button><button class="danger" data-act="reset">Reset</button></div>
+    <div class="setrow save"><button data-act="title">Title screen</button><button data-act="export">Export save</button><button data-act="import">Import save</button><button class="danger" data-act="reset">Reset</button></div>
     ${
       DEBUG
         ? `${section('Stress test')}

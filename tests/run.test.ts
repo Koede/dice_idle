@@ -343,6 +343,10 @@ describe('bosses', () => {
     expect(run.state.cashout!.bonus).toBe(RULES.hoardBonus);
   });
 
+  it('The Hoard never shows up in the first Ante', () => {
+    for (let seed = 0; seed < 60; seed++) expect(new Run(newRun(seed)).state.boss).not.toBe('hoard');
+  });
+
   it('boss rules only apply in the boss round', () => {
     const run = new Run(newRun(5));
     run.state.boss = 'manacle';
