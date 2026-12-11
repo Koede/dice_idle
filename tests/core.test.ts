@@ -87,7 +87,7 @@ describe('buying', () => {
     const g = new Game(newState(), high);
     g.state.bought[0] = BAL.openingCoins; // past the cheap opening coins
     g.state.pips = 150;
-    const first = g.coinPrice(COIN_START_GRADE); // a Gold coin is worth 10 Copper, priced at 9 times a Copper (15 Pips)
+    const first = g.coinPrice(COIN_START_GRADE); // a Gold coin is worth 10 Copper, priced at 9 times a Copper (15 Credit)
     expect(first).toBe(135);
     expect(g.buyCoin(COIN_START_GRADE)).toBe(true);
     expect(g.coinPrice(COIN_START_GRADE)).toBeGreaterThan(first);
@@ -233,7 +233,7 @@ describe('goals', () => {
   it('always has a next goal, pays a reward when claimed, and moves on', () => {
     const g = new Game(newState(), high);
     const first = g.goalInfo();
-    expect(first.text).toBe('Earn 10 Pips');
+    expect(first.text).toBe('Earn 10 Credit');
     expect(first.done).toBe(false);
     expect(g.claimGoal()).toBeNull();
     for (let i = 0; i < 100 && !g.goalInfo().done; i++) {

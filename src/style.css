@@ -38,7 +38,7 @@ button:disabled { cursor: default; }
   #app.sheet-open { grid-template-columns: minmax(0, 1fr) 380px; grid-template-areas: 'stage sheet' 'dock sheet'; }
 }
 
-/* ---------- HUD: Pips on the left, other currencies and settings on the right ---------- */
+/* ---------- HUD: Credit on the left, other currencies and settings on the right ---------- */
 #hud { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 10px 12px; pointer-events: none; z-index: 4; }
 .hud-l { display: flex; flex-direction: column; gap: 2px; }
 .hud-r { display: flex; align-items: center; gap: 8px; }
