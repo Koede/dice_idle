@@ -26,7 +26,7 @@ function range(from: number, to: number): number[] {
   return Array.from({ length: to - from + 1 }, (_, i) => from + i);
 }
 
-/** The grade a fresh hand coin starts at: Gold, heads pays 1. */
+/** The grade a fresh hand coin starts at: the Dwarf nugget, heads pays 1. */
 export const COIN_START_GRADE = 2;
 
 /** The whole ladder, coin to d100. */
@@ -42,15 +42,15 @@ export const DICE: DieDef[] = [
     priceGrowth: 1.08,
     mergeNeed: 2,
     // Bought coins are small change. Merge them up into higher denominations.
-    // Small change runs Copper 0.1, Silver 0.3 up to Gold (1); your first coin is Gold, and every merge pays out more.
-    // Platinum and Crown coins are steps above it,
-    // and two Crowns are worth about as much as a d4.
+    // Fantasy coins: Goblin groat 0.1, Pixie penny 0.3 up to the Dwarf nugget (1); your first coin is the Dwarf nugget,
+    // and every merge pays out more. The Wizard moon and the Dragon scale are steps above it,
+    // and two Dragon scales are worth about as much as a d4.
     grades: [
-      { name: 'Copper', mult: 0.1 },
-      { name: 'Silver', mult: 0.3 },
-      { name: 'Gold', mult: 1 },
-      { name: 'Platinum', mult: 3 },
-      { name: 'Crown', mult: 9 },
+      { name: 'Goblin groat', mult: 0.1 },
+      { name: 'Pixie penny', mult: 0.3 },
+      { name: 'Dwarf nugget', mult: 1 },
+      { name: 'Wizard moon', mult: 3 },
+      { name: 'Dragon scale', mult: 9 },
     ],
   },
   { id: 'd4', name: 'd4', faces: [1, 2, 3, 4], tierMult: 6, rollTime: 1.2, handPrice: 1500, basePrice: 1000, priceGrowth: 1.27, mergeNeed: 2 },
@@ -97,45 +97,20 @@ export const GRADES: GradeDef[] = [
   { name: 'Flawless', mult: 9 },
 ];
 
-/** Fantasy coins. They sit in the pile with the other coins and flip with the table. Two of one kind merge into the next kind up (about 1.5 times the value). Heads pays `heads`, tails nothing. */
-export interface ThemedCoinDef {
-  id: string;
-  name: string;
-  /** What shows on the face. */
-  glyph: string;
-  heads: number;
-  /** Face colour and ink. */
-  color: string;
-  ink: string;
-  note: string;
-}
-
-export const THEMED_COINS: ThemedCoinDef[] = [
-  { id: 'goblin', name: 'Goblin groat', glyph: '☠', heads: 0.1, color: '#7fa650', ink: '#1f2e12', note: 'Chewed at the edges. Goblins pay in these and then take them back.' },
-  { id: 'pixie', name: 'Pixie penny', glyph: '✦', heads: 0.3, color: '#e7a8d8', ink: '#5a1f4b', note: 'Light as a petal. It is gone if you blink.' },
-  { id: 'dwarf', name: 'Dwarf nugget', glyph: '⚒', heads: 1, color: '#b88a4a', ink: '#3a2509', note: 'Struck in a mountain forge. Very heavy for its size.' },
-  { id: 'elf', name: 'Elven leaf', glyph: '❦', heads: 3, color: '#9fe0b0', ink: '#14502a', note: 'A coin shaped by a tree, not a mint.' },
-  { id: 'dragon', name: 'Dragon scale', glyph: '⚔', heads: 9, color: '#d9503a', ink: '#ffe0b0', note: 'Still warm. Nobody asks where it came from.' },
-  { id: 'wizard', name: 'Wizard moon', glyph: '☾', heads: 27, color: '#9fb6ff', ink: '#1c2a6b', note: 'Shows a different phase every time you look.' },
-  { id: 'phoenix', name: 'Phoenix ember', glyph: '☀', heads: 81, color: '#ff9a3c', ink: '#5a1c00', note: 'Burns out and comes back as a coin again.' },
-];
-
 /** Dollar bills. They are not rolled: they pay interest every second, even while you are away. */
 export const BILLS = [1, 5, 10, 20, 50, 100] as const;
 
 export const BAL = {
-  /** Each different themed coin in the Coin case adds this much to every payout. */
-  caseBonus: 0.04,
-  /** Themed coin price per point of heads value, at the first coin of a kind. */
-  themedPricePerHead: 150,
-  themedPriceGrowth: 1.15,
+  /** What the token coin pays on every flip, by the face it lands on. The number is printed on the face. */
+  tokenFaceHeads: 2,
+  tokenFaceTails: 1,
   /** Bill price per dollar for the first bill of a kind; bigger bills are a little cheaper per dollar. */
   billPricePerDollar: 100,
   billPriceGrowth: 1.1,
   billBulkDiscount: [1, 0.96, 0.92, 0.88, 0.84, 0.8],
   /** Pips per second paid per dollar held, before the hand die's size and payout upgrades scale it. */
   billRate: 0.05,
-  /** The first coins bought cost this share of the shop price (the first Copper is 10 instead of 15), rising back to the full price by the coin after `openingCoins`. */
+  /** The first coins bought cost this share of the shop price (the first Goblin groat is 10 instead of 15), rising back to the full price by the coin after `openingCoins`. */
   openingPriceShare: 2 / 3,
   openingCoins: 6,
   /** A goal pays this share of the Pips earned while you worked on it, between the two limits below (seconds of income). */
@@ -266,7 +241,7 @@ export function gradesFor(tier: number): GradeDef[] {
   return DICE[tier].grades ?? GRADES;
 }
 
-/** Grade multiplier. Grade -1 means full value (Rough, or Gold for coins). */
+/** Grade multiplier. Grade -1 means full value (Rough, or the Dwarf nugget for coins). */
 export function gradeMult(tier: number, grade: number): number {
   return grade < 0 ? 1 : gradesFor(tier)[grade].mult;
 }

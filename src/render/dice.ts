@@ -42,17 +42,17 @@ export interface DieSkin {
   glow: number;
   opacity: number;
   chase: boolean;
-  /** Themed coins from the Coin case print this on the heads side. */
-  glyph?: string;
 }
 
 const colorOf = (tier: number) => DIE_LOOK[DICE[tier].id].color;
 const inkOf = (tier: number) => DIE_LOOK[DICE[tier].id].ink;
 /** Every die on the table is drawn at this size, hand die included. */
 export const DIE_SCALE = 0.8;
-/** Coin denominations: Copper, Silver, Gold, Platinum, Crown. Grade -1 is Gold. */
-const COIN_COLORS = ['#b8733a', '#cfd4d8', '#e2b23c', '#e9f1f7', '#7a4fc0'];
-const COIN_INK = ['#3d1d08', '#2f3438', '#5b3b06', '#33485a', '#ffe08a'];
+/** Fantasy coins: Goblin groat, Pixie penny, Dwarf nugget, Wizard moon, Dragon scale. Grade -1 is the Dwarf nugget. */
+const COIN_COLORS = ['#7fa650', '#e7a8d8', '#b88a4a', '#9fb6ff', '#d9503a'];
+const COIN_INK = ['#1f2e12', '#5a1f4b', '#3a2509', '#1c2a6b', '#ffe0b0'];
+/** What is stamped on the heads side: an emblem with the value under it. */
+const COIN_GLYPH = ['\u2620', '\u2726', '\u2692', '\u263E', '\u2694'];
 const COIN_HEADS = ['.1', '.3', '1', '3', '9'];
 
 /** d6 side order is +x, -x, +y, -y, +z, -z. Opposite faces add up to 7. */
@@ -526,8 +526,8 @@ function fitLabel(ctx: CanvasRenderingContext2D, label: string, widest: number, 
  * One face of a real-looking coin: a raised rim, a ring of beads, a recessed field and an embossed
  * label. The picture is paired with a bump map, so the relief catches the light as the coin tumbles.
  */
-function coinFace(label: string, color: string, ink: string): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
-  const key = `coinface|${label}|${color}|${ink}`;
+function coinFace(label: string, color: string, ink: string, sub = ''): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
+  const key = `coinface|${label}|${sub}|${color}|${ink}`;
   const cached = coinFaceCache.get(key);
   if (cached) return cached;
   const S = 256;
@@ -618,16 +618,27 @@ function coinFace(label: string, color: string, ink: string): { map: THREE.Canva
   a.textBaseline = 'middle';
   h.textAlign = 'center';
   h.textBaseline = 'middle';
-  const size = fitLabel(a, label, 130, 116);
+  const size = fitLabel(a, label, 130, sub ? 92 : 116);
+  const ly = sub ? C - 18 : C - 4;
   h.font = `bold ${size}px Georgia, serif`;
   a.fillStyle = 'rgba(0,0,0,0.38)';
-  a.fillText(label, C + 3, C - 4 + 3);
+  a.fillText(label, C + 3, ly + 3);
   a.fillStyle = 'rgba(255,255,255,0.5)';
-  a.fillText(label, C - 2, C - 4 - 2);
+  a.fillText(label, C - 2, ly - 2);
   a.fillStyle = ink;
-  a.fillText(label, C, C - 4);
+  a.fillText(label, C, ly);
   h.fillStyle = '#ffffff';
-  h.fillText(label, C, C - 4);
+  h.fillText(label, C, ly);
+  if (sub) {
+    // The value, small, under the emblem.
+    a.font = h.font = 'bold 34px Georgia, serif';
+    a.fillStyle = 'rgba(0,0,0,0.38)';
+    a.fillText(sub, C + 2, C + 44 + 2);
+    a.fillStyle = ink;
+    a.fillText(sub, C, C + 44);
+    h.fillStyle = '#ffffff';
+    h.fillText(sub, C, C + 44);
+  }
 
   // A little wear: faint scratches.
   a.strokeStyle = 'rgba(255,255,255,0.08)';
@@ -676,7 +687,7 @@ function coinEdge(color: string): { map: THREE.CanvasTexture; bump: THREE.Canvas
 }
 
 /** A coin: milled edge, heads and tails faces. `heads` and `tails` are what is stamped on each side. */
-function coinMaterials(color: string, ink: string, heads: string, tails: string): THREE.MeshPhysicalMaterial[] {
+function coinMaterials(color: string, ink: string, heads: string, tails: string, headsSub = ''): THREE.MeshPhysicalMaterial[] {
   const make = (tex: { map: THREE.Texture; bump: THREE.Texture }, strength: number) =>
     new THREE.MeshPhysicalMaterial({
       color: '#ffffff',
@@ -690,23 +701,13 @@ function coinMaterials(color: string, ink: string, heads: string, tails: string)
       emissive: new THREE.Color(color),
       emissiveIntensity: 0.05,
     });
-  return [make(coinEdge(color), 0), make(coinFace(heads, color, ink), 3), make(coinFace(tails, color, ink), 3)];
-}
-
-/** A themed coin: its own colour and stamp on the same real-coin build. */
-function themedCoin(skin: DieSkin): THREE.MeshPhysicalMaterial[] {
-  return coinMaterials(skin.color, skin.ink, skin.glyph ?? '?', '0');
+  return [make(coinEdge(color), 0), make(coinFace(heads, color, ink, headsSub), 3), make(coinFace(tails, color, ink), 3)];
 }
 
 function materialFor(tier: number, grade: number, skin?: DieSkin): THREE.Material | THREE.Material[] {
   const key = skin ? `${tier}:skin:${skin.id}:${skin.chase}` : `${tier}:${grade}`;
   let m = materialCache.get(key);
   if (m) return m;
-  if (skin && tier === 0) {
-    m = themedCoin(skin);
-    materialCache.set(key, m);
-    return m;
-  }
   if (skin && (tier === 2 || isPoly(tier))) {
     m = skinned(tier, skin);
     materialCache.set(key, m);
@@ -715,7 +716,7 @@ function materialFor(tier: number, grade: number, skin?: DieSkin): THREE.Materia
   if (tier === 0) {
     // Cylinder groups: side, top cap (heads), bottom cap (tails = 0).
     const g = grade < 0 ? COIN_START_GRADE : grade;
-    m = coinMaterials(COIN_COLORS[g], COIN_INK[g], COIN_HEADS[g], '0');
+    m = coinMaterials(COIN_COLORS[g], COIN_INK[g], COIN_GLYPH[g], '0', COIN_HEADS[g]);
   } else if (tier === 1) {
     m = standard(tier, grade, undefined, d4Texture(colorOf(tier), inkOf(tier)));
   } else if (tier === 2) {
