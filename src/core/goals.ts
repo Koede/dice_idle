@@ -4,7 +4,7 @@ import { COIN_START_GRADE, DICE, HELPERS, dieLabel, type HelperId } from './data
 // They follow the run from the first coin flip to a Flawless d100, then keep going.
 
 export type GoalDef =
-  | { kind: 'earn' } // earn a few minutes' worth of Pips (target set when the goal starts)
+  | { kind: 'earn' } // earn a few minutes' worth of Credit (target set when the goal starts)
   | { kind: 'pile' } // have a couple more dice in the pile
   | { kind: 'ups' } // buy a few more upgrade levels
   | { kind: 'combo' } // roll a combo at least this good (target set when the goal starts)

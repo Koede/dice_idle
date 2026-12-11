@@ -53,7 +53,13 @@ const COIN_COLORS = ['#7fa650', '#e7a8d8', '#b88a4a', '#9fb6ff', '#d9503a'];
 const COIN_INK = ['#1f2e12', '#5a1f4b', '#3a2509', '#1c2a6b', '#ffe0b0'];
 /** What is stamped on the heads side: an emblem with the value under it. */
 const COIN_GLYPH = ['\u2620', '\u2726', '\u2692', '\u263E', '\u2694'];
-const COIN_HEADS = ['.1', '.3', '1', '3', '9'];
+let COIN_HEADS = ['.1', '.3', '1', '3', '9'];
+
+/** Run mode prints the Mult a heads coin adds instead of the idle payout. Call before making coins. */
+export function setCoinHeadsLabels(labels: string[]): void {
+  COIN_HEADS = [...labels];
+  for (const key of [...materialCache.keys()]) if (key.startsWith('0:')) materialCache.delete(key);
+}
 
 /** d6 side order is +x, -x, +y, -y, +z, -z. Opposite faces add up to 7. */
 const D6_FACES = [1, 6, 2, 5, 3, 4];

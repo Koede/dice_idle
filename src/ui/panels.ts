@@ -75,7 +75,7 @@ export function dieGlyph(tier: number, grade = 0, size = 34): string {
 }
 
 type Cur = 'pip' | 'tok' | 'emb';
-const CUR_NAME: Record<Cur, string> = { pip: 'Pips', tok: 'Tokens', emb: 'Embers' };
+const CUR_NAME: Record<Cur, string> = { pip: 'Credit', tok: 'Tokens', emb: 'Embers' };
 
 interface ItemOpts {
   act: string;
@@ -190,7 +190,7 @@ function shopHtml(game: Game, fmt: (n: number) => string): string {
       if (game.billPrice(b) > Math.max(s.pips, 1) * 6 && have === 0) continue;
       html += item({ act: 'bill', arg: b, title: `${b}-mark note`, badge: have ? `×${have}` : '', cost: game.billPrice(b), have: s.pips, fmt, cls: 'slim' });
     }
-    html += caption(`Notes aren't rolled. They pay ${fmt(game.billIncome())} Pips a second, even while you're away.`);
+    html += caption(`Notes aren't rolled. They pay ${fmt(game.billIncome())} Credit a second, even while you're away.`);
   }
   return html;
 }
@@ -322,7 +322,7 @@ export function settingsHtml(game: Game, extras: UiExtras): string {
     <div class="setrow"><span>Table physics</span>${toggle('physics', s.settings.physics)}</div>
     <div class="setrow"><span>Glow effects</span>${toggle('glow', s.settings.glow)}</div>
     <div class="setrow"><span>Sound</span>${toggle('mute', !s.settings.muted)}</div>
-    <div class="setrow save"><button data-act="export">Export save</button><button data-act="import">Import save</button><button class="danger" data-act="reset">Reset</button></div>
+    <div class="setrow save"><button data-act="title">Title screen</button><button data-act="export">Export save</button><button data-act="import">Import save</button><button class="danger" data-act="reset">Reset</button></div>
     ${
       DEBUG
         ? `${section('Stress test')}
