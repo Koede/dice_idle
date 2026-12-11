@@ -466,7 +466,7 @@ export function startRunMode(): void {
       .join('');
     const combos = COMBOS.map((c) => `<tr><td><b>${c.name}</b><br><small>${c.text}</small></td></tr>`).join('');
     return `<div class="o-panel"><div class="o-head"><h2>Chains and combos</h2>${btn('closeSub', '✕', { cls: 'x' })}</div>
-      <p class="cap">A chain scores its faces and heads coins (<span class="p-chips">Chips</span>) times its <span class="p-mult">Mult</span>. Each empty slot gives every chain +1 Mult.</p>
+      <p class="cap">A chain scores its faces and heads coins (<span class="p-chips">Chips</span>) times its <span class="p-mult">Mult</span>. Each empty slot gives every chain of 2 or more +1 Mult.</p>
       <table class="hands">${rows}</table>
       <h3>Combos</h3>
       <table class="hands">${combos}</table></div>`;
@@ -479,7 +479,7 @@ export function startRunMode(): void {
         <li><b>Throw</b>, and fate decides. Dice next to each other link when their faces land ${RULES.reach} or less apart, or when a coin on their gap lands heads.</li>
         <li>Linked dice make a chain. A chain scores its faces plus heads coins, times its Mult. Longer chains multiply far more. Twins, Stairs, Rainbows, Bridges and Clean sweeps multiply again.</li>
         <li>A 1 is a dud: it scores nothing and breaks both links. <b>Two duds is a Bust</b>: the throw scores nothing and you lose a quarter of this table's Credit.</li>
-        <li>More dice means bigger chains but a bigger chance to Bust. Thrown dice are used up until the next table, and each empty slot gives every chain +1 Mult, so a short row can be the smart play.</li>
+        <li>More dice means bigger chains but a bigger chance to Bust. Thrown dice are used up until the next table, and each empty slot gives every chain of 2 or more +1 Mult, so a short row can be the smart play.</li>
         <li>Make a <b>Call</b> once a table: bet bills that your longest chain will reach 3, 4 or 5.</li>
         <li>Reach the target before your throws run out. Every third table is a Boss with its own rule. Clear ${RULES.antes} Antes to win.</li>
         <li>Tables pay bills, plus $1 interest for every $5 you hold. Spend them on crew, relics, dice, coins, charms and deeds. The Forge merges two matching dice into a bigger one.</li>
@@ -598,6 +598,8 @@ export function startRunMode(): void {
       if (big) scene.shakeCamera(0.18, 0.35);
       arpeggio(big ? 4 : 3, 523, 0.07);
     }
+    const moneyEl = hud.querySelector('.h-money b');
+    if (moneyEl) moneyEl.textContent = `$${s.money}`;
     if (r.cash) {
       coin(0.06);
       toast(`+$${r.cash}`);
@@ -648,8 +650,13 @@ export function startRunMode(): void {
       return;
     }
     const phase: string = run.state.phase;
+    const moneyAfter = run.state.money;
+    if (phase === 'lost' || phase === 'won') lastEmbers = settleRun(save.meta, run);
     persist();
     drawHud();
+    // Hold the money back until the show reveals the throw's cash and the Call.
+    const moneyEl = hud.querySelector('.h-money b');
+    if (moneyEl) moneyEl.textContent = `$${moneyAfter - out.result.cash - (out.call?.paid ?? 0)}`;
     const el = document.getElementById('h-score');
     if (el) el.textContent = fmt(before);
     if (phase !== 'table') {
@@ -666,8 +673,6 @@ export function startRunMode(): void {
       await wait(700);
       scene.clear();
     } else if (phase === 'lost' || phase === 'won') {
-      lastEmbers = settleRun(save.meta, run);
-      persist();
       await wait(500);
       scene.clear();
     }
@@ -749,6 +754,7 @@ export function startRunMode(): void {
     const act = el.dataset.act!;
     const arg = el.dataset.arg ?? '';
     const num = Number(arg);
+    if (busy && ['menu', 'giveUp', 'title', 'bag', 'combos', 'rules'].includes(act)) return;
     if (act !== 'giveUp') giveUpArmed = false;
     let ok = true;
     let sound: 'buy' | 'none' = 'none';
@@ -763,11 +769,12 @@ export function startRunMode(): void {
         if (run?.makeCall(callStake, num)) {
           coin(0.06);
           callOpen = false;
+          refreshOdds();
           drawHud();
           drawBottom();
         }
         return;
-      case 'cancelCall': run?.cancelCall(); drawHud(); drawBottom(); return;
+      case 'cancelCall': run?.cancelCall(); refreshOdds(); drawHud(); drawBottom(); return;
       case 'play': void startTable(); return;
       case 'menu': sub = { kind: 'menu' }; break;
       case 'bag': sub = { kind: 'bag' }; break;
@@ -870,6 +877,10 @@ export function startRunMode(): void {
 
   // ---------- start ----------
 
+  if (run && (run.state.phase === 'lost' || run.state.phase === 'won') && !run.state.rewarded) {
+    lastEmbers = settleRun(save.meta, run);
+    persist();
+  }
   if (run && run.state.phase === 'table') {
     scene.setFelt(run.rowSlots(), run.state.marks, run.hole());
     syncScene(true);
@@ -878,11 +889,13 @@ export function startRunMode(): void {
   draw();
 
   let lastW = 0;
+  let lastH = 0;
   const frame = () => {
     scene.render();
     // Keep the gap labels on their gaps when the window changes size.
-    if (canvas.clientWidth !== lastW) {
+    if (canvas.clientWidth !== lastW || canvas.clientHeight !== lastH) {
       lastW = canvas.clientWidth;
+      lastH = canvas.clientHeight;
       drawGaps();
     }
     requestAnimationFrame(frame);

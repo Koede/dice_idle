@@ -67,9 +67,11 @@ describe('links and chains', () => {
     expect(h.total).toBe(8 * 2 * 2);
   });
 
-  it('each empty slot gives every chain +1 Mult, but a hole does not', () => {
-    expect(score(row([D('d6'), null, null, null, null]), [4, null, null, null, null]).total).toBe(4 * 5);
-    expect(score(row([D('d6'), null, null, null, null]), [4, null, null, null, null], { hole: 2 }).total).toBe(4 * 4);
+  it('each empty slot gives every chain of 2 or more +1 Mult, but a hole does not, and lone dice do not', () => {
+    const spec = row([D('d6'), D('d6'), null, null, null]);
+    expect(score(spec, [4, 5, null, null, null]).total).toBe(9 * (2 + 3));
+    expect(score(spec, [4, 5, null, null, null], { hole: 2 }).total).toBe(9 * (2 + 2));
+    expect(score(row([D('d6'), null, null]), [4, null, null]).total).toBe(4);
   });
 
   it('the whole row in one chain of 4 or more is a Clean sweep: x2 for the throw', () => {
@@ -186,6 +188,8 @@ describe('bosses and relics', () => {
     expect(r.duds).toEqual([false, false, false]);
     expect(r.chains).toHaveLength(1);
     expect(r.seams[0].why).toBe('snake');
+    // A 1 still counts toward a Bust.
+    expect(score(row([D('d6'), D('d6'), D('d6')]), [1, 4, 1], { relics: ['snake'] }).bust).toBe(true);
   });
 
   it('Wren keeps the smallest die in the row from rolling a 1', () => {
@@ -359,6 +363,35 @@ describe('the table', () => {
   });
 });
 
+describe('a hand with no dice', () => {
+  it('never starts a table stuck with only coins, and a coin-only hand pulls a die from the bag', () => {
+    const bag: Item[] = [...Array(8)].map((_, i) => ({ uid: 700 + i, kind: 'coin', size: 0 }) as Item);
+    bag.push(...[...Array(3)].map((_, i) => ({ uid: 800 + i, kind: 'die', size: 1 }) as Item));
+    for (let seed = 0; seed < 60; seed++) {
+      const run = new Run(newRun(seed));
+      run.state.bag = bag.map((x) => ({ ...x }));
+      run.playRound();
+      expect(run.state.phase).toBe('table');
+      expect(handDice(run).length).toBeGreaterThan(0);
+      expect(run.state.hand.length + run.state.draw.length).toBe(11);
+    }
+    const run = new Run(newRun(3));
+    run.state.bag = bag.map((x) => ({ ...x }));
+    run.playRound();
+    const s = run.state;
+    s.marks = {};
+    s.target = 1e9;
+    // Throw dice one at a time: the table goes on while any die is left.
+    for (let k = 0; k < 3; k++) {
+      expect(s.phase).toBe('table');
+      run.place(handDice(run)[0]);
+      run.throwRow(land([4, null, null, null, null]));
+    }
+    expect(s.phase).toBe('lost');
+    expect(s.throwsLeft).toBe(1);
+  });
+});
+
 describe('Calls', () => {
   const ready = (seed: number, money = 20, relics: RelicId[] = []) => {
     const run = atTable(seed, (r) => {
@@ -389,6 +422,8 @@ describe('Calls', () => {
     saved.makeCall(2, 3);
     expect(saved.throwRow(land([2, 6, 2, 6, null]))!.call!.saved).toBe(true);
     expect(saved.state.money).toBe(20);
+    // Once per Ante: the next table of the same Ante gets no refund.
+    expect(saved.state.twobillUsed).toBe(true);
   });
 
   it('a Bust loses the Call; one Call per table; a capped stake per Ante; Marlo pays one more', () => {
@@ -631,6 +666,10 @@ describe('meta and save', () => {
     const b = new Run(JSON.parse(JSON.stringify(run.state)));
     expect(a.throwRow()).toEqual(b.throwRow());
     expect(parseRunSave('nonsense').run).toBeNull();
+    // The first Run mode's save keeps its Embers but drops its old run.
+    const old = parseRunSave(JSON.stringify({ meta: { ...newMeta(), embers: 7 }, run: { version: 1, bag: [], table: [] } }));
+    expect(old.meta.embers).toBe(7);
+    expect(old.run).toBeNull();
     expect(parseRunSave(JSON.stringify({ meta: { version: 9 }, run: { version: 1, bag: [], table: [] } })).run).toBeNull();
   });
 });

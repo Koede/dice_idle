@@ -4,6 +4,7 @@ import { newMeta, type Meta } from './meta';
 import type { RunState } from './run';
 
 const KEY = 'idle-die-run-v2';
+const OLD_KEY = 'idle-die-run-v1';
 
 export interface RunSave {
   meta: Meta;
@@ -42,7 +43,10 @@ export const serializeRunSave = (save: RunSave) => JSON.stringify(save);
 
 export function loadRunSave(): RunSave {
   try {
-    return parseRunSave(localStorage.getItem(KEY));
+    const text = localStorage.getItem(KEY);
+    // Saves from the first Run mode keep their Embers and unlocks; the old run itself is dropped.
+    if (text === null) return parseRunSave(localStorage.getItem(OLD_KEY));
+    return parseRunSave(text);
   } catch {
     return parseRunSave(null);
   }

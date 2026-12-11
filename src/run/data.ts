@@ -112,7 +112,7 @@ export const RELICS: RelicDef[] = [
   { id: 'wren', name: 'Wren, the Luck-charmer', crew: 'charmer', price: 5, unlock: 0, text: 'Hums to the smallest die in the row, so it never rolls a 1' },
   { id: 'tobble', name: 'Tobble, the Combo-spotter', crew: 'spotter', price: 6, unlock: 0, text: 'Sees patterns: every combo also gives +3 Mult' },
   { id: 'marrow', name: 'Old Marrow, the Smith', crew: 'smith', price: 6, unlock: 3, text: 'The Forge is free, and a die he forges gets +3 Chips' },
-  { id: 'snake', name: 'Snake Charm', price: 6, unlock: 2, text: 'A 1 is not a dud: it links to anything' },
+  { id: 'snake', name: 'Snake Charm', price: 6, unlock: 2, text: 'A 1 links to anything instead of breaking links (it still counts toward a Bust)' },
   { id: 'helmet', name: 'Iron Helmet', price: 7, unlock: 0, text: 'It takes 3 duds to Bust, not 2' },
   { id: 'domino', name: 'Domino Box', price: 7, unlock: 0, text: 'Chains of 3 or more get +4 Mult' },
   { id: 'straw', name: 'The Long Straw', price: 6, unlock: 0, text: 'Stair gives x3 instead of x2' },
@@ -120,7 +120,7 @@ export const RELICS: RelicDef[] = [
   { id: 'prism', name: 'Glass Prism', price: 6, unlock: 4, text: 'Rainbow needs only 2 dice and gives x2' },
   { id: 'penny', name: 'Lucky Penny', price: 5, unlock: 0, text: 'Bridge gives +4 Mult per coin instead of +2' },
   { id: 'wallet', name: 'Fat Wallet', price: 6, unlock: 4, text: 'Chains of 2 or more get +1 Mult for every $5 you hold' },
-  { id: 'twobill', name: 'Lucky Two-Dollar Bill', price: 5, unlock: 0, text: 'Once per table, a lost Call gives its stake back' },
+  { id: 'twobill', name: 'Lucky Two-Dollar Bill', price: 5, unlock: 0, text: 'Once per Ante, a lost Call gives its stake back' },
   { id: 'cup', name: 'Loaded Cup', price: 7, unlock: 0, text: 'Your hand holds 1 more piece' },
   { id: 'tipjar', name: 'Tip Jar', price: 4, unlock: 0, text: 'Each tails coin you throw pays $1' },
 ];
@@ -141,7 +141,7 @@ export interface CharmDef {
 
 export const CHARMS: CharmDef[] = [
   { id: 'oil', name: 'Loaded oil', text: 'A die never rolls a 1', price: 4, target: 'die' },
-  { id: 'shave', name: 'Shave', text: 'A die loses its top face, so it links more often', price: 3, target: 'die' },
+  { id: 'shave', name: 'Shave', text: 'A die loses its top face: it links more often, but rolls 1s more often too', price: 3, target: 'die' },
   { id: 'gild', name: 'Gild', text: 'A die adds +5 Chips when it lands', price: 3, target: 'die' },
   { id: 'ledger', name: 'Ledger page', text: '+1 Mult for chains of one length', price: 3, target: 'none' },
   { id: 'melt', name: 'Melt', text: 'Remove a die or coin from your bag', price: 3, target: 'any' },
@@ -209,7 +209,7 @@ export const RULES = {
   bustAt: 2,
   /** A Bust also knocks this share off the Credit you already have at this table. */
   bustLoss: 0.25,
-  /** Elbow room: every empty slot gives each chain this much Mult. */
+  /** Elbow room: every empty slot gives each chain of 2 or more this much Mult. */
   elbowMult: 1,
   /** Two dice link when their faces are this close (or a coin, the felt or a relic links them). */
   reach: 2,
@@ -219,7 +219,7 @@ export const RULES = {
   /** Coins on one gap with the Coin sack. */
   stackCap: 3,
   /** Base target per Ante. Small x1, Big x1.5, Boss x its own number. */
-  targets: [35, 75, 150, 270, 460, 760],
+  targets: [30, 65, 130, 240, 420, 700],
   endlessGrowth: 2.5,
   bigMult: 1.5,
   /** Pay for clearing Small, Big and Boss tables. */

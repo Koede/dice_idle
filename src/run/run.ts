@@ -244,11 +244,11 @@ export class Run {
     s.gaps = Array.from({ length: this.rowSlots() - 1 }, () => []);
     s.call = null;
     s.callMade = false;
-    s.twobillUsed = false;
     s.last = null;
     s.draw = shuffle(this.rng, s.bag.map((i) => i.uid));
     s.marks = this.rollMarks();
     this.refill();
+    if (!this.ensureDie()) s.phase = 'lost';
     this.sync();
     return true;
   }
@@ -280,6 +280,22 @@ export class Run {
       drawn.push(uid);
     }
     return drawn;
+  }
+
+  /**
+   * A hand of only coins can never throw. If the hand holds no die but the bag still does,
+   * coins go back under the bag until a die comes up. Returns false if no die is left at this table.
+   */
+  private ensureDie(): boolean {
+    const s = this.state;
+    const isDie = (u: number) => this.item(u)?.kind === 'die';
+    if (s.hand.some(isDie)) return true;
+    const k = s.draw.findIndex(isDie);
+    if (k < 0) return false;
+    const uid = s.draw.splice(k, 1)[0];
+    if (s.hand.length >= this.handSize()) s.draw.unshift(s.hand.shift()!);
+    s.hand.push(uid);
+    return true;
   }
 
   /** Pieces in the hand plus pieces placed on the row (placed pieces still come out of the hand). */
@@ -510,8 +526,7 @@ export class Run {
     if (s.roundScore >= s.target) this.winRound();
     else {
       drawn = this.refill();
-      const diceLeft = s.hand.some((u) => this.item(u)?.kind === 'die');
-      if (s.throwsLeft <= 0 || !diceLeft) s.phase = 'lost';
+      if (s.throwsLeft <= 0 || !this.ensureDie()) s.phase = 'lost';
     }
     const out: ThrowOutcome = { result, call, slots, gaps, drawn, lost };
     s.last = out;
@@ -858,6 +873,7 @@ export class Run {
       s.ante++;
       s.deedOffer = null;
       s.callStaked = 0;
+      s.twobillUsed = false;
       s.boss = this.rollBoss();
     }
     s.target = this.targetFor(s.round);

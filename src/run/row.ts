@@ -6,7 +6,7 @@
 // - Two dice next to each other link when their faces are 2 or less apart, when a coin on their gap lands heads,
 //   or when the felt or a relic says so. Linked dice form a chain.
 // - A chain scores (its faces + its heads coins) x its Mult. Longer chains have a bigger Mult, and combos multiply it.
-// - Elbow room: each empty slot gives every chain +1 Mult, so a short, safe row still pays.
+// - Elbow room: each empty slot gives every chain of 2 or more +1 Mult, so a short, safe row still pays.
 
 import {
   COINS, RULES, THEME, TOKEN_COIN, chainMult, facesOf,
@@ -41,7 +41,7 @@ export interface RowCtx {
   hole?: number;
 }
 
-/** Empty slots, each worth +1 Mult to every chain (a hole does not count). */
+/** Empty slots, each worth +1 Mult to every chain of 2 or more (a hole does not count). */
 export function elbowRoom(spec: RowSpec, ctx: Pick<RowCtx, 'hole'>): number {
   return spec.slots.filter((d, i) => d === null && i !== ctx.hole).length;
 }
@@ -158,7 +158,8 @@ export function resolveRow(spec: RowSpec, landing: Landing, ctx: RowCtx): ThrowR
   const n = spec.slots.length;
   const f = landing.faces;
   const duds = f.map((x) => x !== null && isDud(x, ctx));
-  const dudCount = duds.filter(Boolean).length;
+  // With the Snake Charm a 1 still counts toward a Bust, even though it links.
+  const dudCount = f.filter((x, i) => duds[i] || (x === 1 && has(ctx, 'snake'))).length;
   const bust = dudCount >= bustAt(ctx);
 
   const seams: Seam[] = [];
@@ -250,7 +251,7 @@ function scoreChain(spec: RowSpec, landing: Landing, ctx: RowCtx, seams: Seam[],
   }
 
   const combos: ComboId[] = [];
-  let mult = chainMult(len) + (ctx.chainLevels[len] ?? 0) + elbowRoom(spec, ctx) * RULES.elbowMult;
+  let mult = chainMult(len) + (ctx.chainLevels[len] ?? 0) + (len >= 2 ? elbowRoom(spec, ctx) * RULES.elbowMult : 0);
   if (has(ctx, 'domino') && len >= 3) mult += RULES.dominoMult;
   if (has(ctx, 'wallet') && len >= 2) mult += Math.floor(ctx.money / RULES.walletStep);
   if (coins > 0) {

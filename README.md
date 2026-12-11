@@ -2,7 +2,7 @@
 
 A dice game with two modes, picked on the title screen:
 
-- **Run** (new): a roguelike score-chaser in the spirit of Balatro. Dice and fantasy coins come out of your bag already rolled; pick up to 5 and Score them as Chips × Mult, or Swap them. Beat 8 Antes of rising targets and bosses, and shop for crew (the old helpers), relics, dice, charms and pouches between rounds. Runs earn Embers that unlock more.
+- **Run** (new): Rattle Row, a dice roguelike. Pick which dice from your hand go in a row of 5 slots and rest coins on the gaps, then throw and let fate decide. Faces that land 2 or less apart link into chains, and long chains multiply (with combos like Twins, Stair and Rainbow). Two 1s in one throw is a Bust, so throwing more dice is bigger but riskier. Beat 6 Antes of rising targets and bosses, make Calls with your bills, and shop for crew (the old helpers), relics, dice, coins, charms and deeds between tables. Runs earn Embers that unlock more.
 - **Idle**: a cozy idle game about rolling dice. You start by flipping a single coin and grow into a pile of merged, themed dice in a little dice shop.
 
 Add `?mode=run` or `?mode=idle` to the address to skip the title screen.
