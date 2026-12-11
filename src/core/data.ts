@@ -29,6 +29,12 @@ function range(from: number, to: number): number[] {
 /** The grade a fresh hand coin starts at: the Dwarf nugget, heads pays 1. */
 export const COIN_START_GRADE = 2;
 
+/** The coin is the only die with its own rules (denominations, a coin shop, no combos, no goal pay). Everything coin-specific asks this. */
+export const isCoin = (tier: number): boolean => tier === 0;
+
+/** The grade a fresh hand die starts at: the coin is the Dwarf nugget, every other die is Rough. */
+export const startGrade = (tier: number): number => (isCoin(tier) ? COIN_START_GRADE : 0);
+
 /** The whole ladder, coin to d100. */
 export const DICE: DieDef[] = [
   {
@@ -253,7 +259,7 @@ export function gradeMult(tier: number, grade: number): number {
 
 /** The one name for a die in a given grade: a coin is named for its grade, every other die as grade plus type. */
 export function dieLabel(tier: number, grade: number): string {
-  return tier === 0 ? `${gradeName(0, grade)} coin` : `${gradeName(tier, grade)} ${DICE[tier].name}`;
+  return isCoin(tier) ? `${gradeName(0, grade)} coin` : `${gradeName(tier, grade)} ${DICE[tier].name}`;
 }
 
 export function gradeName(tier: number, grade: number): string {
