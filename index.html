@@ -2,25 +2,27 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Idle Die</title>
-    <meta name="claude:search" content="Idle Die is a cozy idle game prototype about rolling dice. You flip a coin on a 3D table to earn Pips, buy and merge dice from a coin all the way to a d100, hire helper characters, chase combos and goals, and Recast for permanent perks. It shows a warm wooden table with tumbling dice between two side panels. Also called an incremental or clicker game." />
+    <meta name="claude:search" content="Idle Die is a cozy idle game prototype about rolling dice. You flip a coin on a 3D table to earn Pips, buy and merge dice from a coin all the way to a d100, hire helper characters, chase combos, and Recast for permanent perks. It shows a warm wooden table with tumbling dice, a small bar of icons at the bottom and a roll button. Also called an incremental or clicker game." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E🎲%3C/text%3E%3C/svg%3E" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <div id="app">
-      <header id="topbar"></header>
-      <aside id="left" class="panel"></aside>
       <main id="stage">
         <canvas id="scene"></canvas>
         <div id="popups"></div>
-        <div id="goal"></div>
+        <div id="hud"></div>
         <div id="banner"></div>
         <div id="hint"></div>
-        <div id="cooldown"><div id="cooldown-fill"></div></div>
+        <button id="roll" aria-label="Roll the table"><span class="face"><svg viewBox="0 0 40 40" width="30" height="30" aria-hidden="true"><rect x="5" y="5" width="30" height="30" rx="8" fill="#f3e6d0" stroke="#2b1a10" stroke-width="2.5"/><circle cx="14" cy="14" r="3" fill="#2b1a10"/><circle cx="26" cy="14" r="3" fill="#2b1a10"/><circle cx="14" cy="26" r="3" fill="#2b1a10"/><circle cx="26" cy="26" r="3" fill="#2b1a10"/><circle cx="20" cy="20" r="3" fill="#2b1a10"/></svg><span class="lbl">Roll</span></span></button>
       </main>
-      <aside id="right" class="panel"></aside>
+      <section id="sheet" hidden>
+        <header class="sheet-head"><h2 id="sheet-title"></h2><button class="x" data-tab="close" aria-label="Close">✕</button></header>
+        <div id="sheet-body"></div>
+      </section>
+      <nav id="dock"></nav>
     </div>
     <div id="modal" hidden></div>
     <div id="fx"></div>

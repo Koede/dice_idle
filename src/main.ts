@@ -6,7 +6,7 @@ import { clearSave, exportSave, importSave, loadGame, saveGame } from './core/sa
 import { DICE } from './core/data';
 import { dieLabel } from './core/goals';
 import { TableScene } from './render/scene';
-import { hintText, renderLeft, renderRight, renderTopbar } from './ui/panels';
+import { SETTINGS_TAB, dockHtml, hintText, renderHud, renderTabs, settingsHtml, toggleInfo, type TabId, type TabInfo } from './ui/panels';
 import { collectionHtml, oddsHtml, revealCardHtml } from './ui/bags';
 import { BAGS, type BagId, type BagReveal } from './core/bags';
 
@@ -16,6 +16,8 @@ const game = new Game(loadGame() ?? newState());
 setMuted(game.state.settings.muted);
 
 const stage = $('stage');
+const rollBtn = $('roll');
+let rollReady = false;
 const scene = new TableScene($<HTMLCanvasElement>('scene'), game);
 scene.setPhysics(game.state.settings.physics);
 scene.setFancy(game.state.settings.glow);
@@ -47,8 +49,13 @@ const fxLayer = $('fx');
 const CONFETTI = ['#ffd27a', '#ff9ad5', '#9fe0ff', '#b6f27a', '#ffb070', '#c9a6ff'];
 
 /** Paper bits that pop out of a point on the screen and drift down. */
-function confetti(x: number, y: number, count: number, spread = 1): void {
-  if (fxLayer.childElementCount > 300) return;
+function confetti(x: number, y: number, count: number, spread = 1, special = false): void {
+  if (fxLayer.childElementCount > (special ? 300 : 120)) return;
+  // Everyday cheers are a light sprinkle. Special dice from the bags get the full storm.
+  if (!special) {
+    count = Math.max(3, Math.round(count * 0.3));
+    spread *= 0.7;
+  }
   for (let i = 0; i < count; i++) {
     const el = document.createElement('div');
     el.className = 'confetti';
@@ -58,6 +65,7 @@ function confetti(x: number, y: number, count: number, spread = 1): void {
     el.style.top = `${y}px`;
     el.style.background = CONFETTI[i % CONFETTI.length];
     el.style.setProperty('--dx', `${Math.cos(a) * v}px`);
+    if (!special) el.classList.add('small');
     el.style.setProperty('--up', `${-Math.abs(Math.sin(a)) * v - 40}px`);
     el.style.setProperty('--dy', `${120 + Math.random() * 160}px`);
     el.style.setProperty('--r', `${Math.random() * 720 - 360}deg`);
@@ -93,7 +101,7 @@ function showBanner(title: string, sub: string, rank: number, cls = ''): void {
   const now = performance.now();
   if (now < bannerUntil && rank < bannerRank) return;
   bannerRank = rank;
-  bannerUntil = now + 1800;
+  bannerUntil = now + 1500;
   banner.className = '';
   void banner.offsetWidth; // restart the animation
   banner.className = `show ${cls}`;
@@ -159,7 +167,7 @@ scene.onLand = ({ position, payout, big, event }) => {
   // Bigger than usual payouts get bigger numbers.
   avgPayout = avgPayout ? avgPayout * 0.9 + payout * 0.1 : payout;
   const ratio = avgPayout > 0 ? payout / avgPayout : 1;
-  popup(`+${fmt(payout)}`, big ? 'big' : '', p.x, p.y, Math.min(46, 26 + 8 * Math.log2(Math.max(1, ratio))));
+  popup(`+${fmt(payout)}`, big ? 'big' : '', p.x, p.y, Math.min(26, 15 + 3 * Math.log2(Math.max(1, ratio))));
   if (payout > game.state.pips * 0.1) bumpPips();
   const t = performance.now();
   if (event.combo.mult >= 1.8 && t - lastBigCombo > 10_000) {
@@ -277,16 +285,16 @@ function revealBag(id: BagId, reveals: BagReveal[]): void {
     if (!quiet) {
       if (r.chase) {
         fanfare(0.1);
-        confetti(x, y, 90, 1.5);
+        confetti(x, y, 90, 1.5, true);
       } else if (r.def.rarity >= 4) {
         fanfare(0.09);
-        confetti(x, y, 70, 1.3);
+        confetti(x, y, 70, 1.3, true);
       } else if (r.def.rarity === 3) {
         arpeggio(4, 659, 0.07);
-        confetti(x, y, 36);
+        confetti(x, y, 36, 1, true);
       } else if (r.def.rarity === 2) {
         arpeggio(3, 587, 0.06);
-        confetti(x, y, 14, 0.8);
+        confetti(x, y, 14, 0.8, true);
       } else {
         chime(620 + 120 * r.def.rarity, 0.07);
       }
@@ -301,14 +309,14 @@ function revealBag(id: BagId, reveals: BagReveal[]): void {
       bagLayer.classList.add('open');
       coin(0.08);
       const sack = bagLayer.querySelector('.sack')!.getBoundingClientRect();
-      confetti(sack.left + sack.width / 2, sack.top + sack.height / 2, 18, 0.7);
+      confetti(sack.left + sack.width / 2, sack.top + sack.height / 2, 18, 0.7, true);
     }, 720),
   );
   reveals.forEach((_, i) => bagTimers.push(window.setTimeout(() => show(), 980 + i * 620)));
   bagLayer.onclick = (ev) => {
     if ((ev.target as HTMLElement).closest('button')) {
       bagLayer.hidden = true;
-      scene.celebrate(best >= 3 ? 'tier' : 'goal');
+      scene.celebrate(best >= 3 ? 'special' : 'goal');
       drawUi(true);
       return;
     }
@@ -329,7 +337,13 @@ function manualRoll(): void {
   game.rollTable(true);
 }
 
-stage.addEventListener('click', manualRoll);
+// Anything marked noroll (the settings button) is a control, not the table.
+stage.addEventListener('click', (ev) => {
+  if ((ev.target as HTMLElement).closest('.noroll')) return;
+  // A press that closed a sheet makes the table grow under the finger: that click is not a roll.
+  if (performance.now() - lastPress < 450) return;
+  manualRoll();
+});
 window.addEventListener('keydown', (ev) => {
   if (ev.code === 'Space' && !(ev.target instanceof HTMLTextAreaElement)) {
     ev.preventDefault();
@@ -390,6 +404,10 @@ function handleAction(act: string, arg: string, el?: Element): void {
       );
       return;
     }
+    case 'info': toggleInfo(arg); drawUi(true); return;
+    case 'format':
+      game.state.settings.numberFormat = arg as NumberFormat;
+      break;
     case 'mute':
       game.state.settings.muted = !game.state.settings.muted;
       setMuted(game.state.settings.muted);
@@ -449,57 +467,49 @@ function handleAction(act: string, arg: string, el?: Element): void {
   drawUi(true);
 }
 
-for (const id of ['left', 'right']) {
-  const panel = $(id);
-  // Panels redraw often (prices light up as Pips come in), so buttons act on
-  // press rather than on release: a redraw between the two would eat the click.
-  const act = (ev: Event) => {
-    const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
-    if (el && !(el as HTMLButtonElement).disabled) handleAction(el.dataset.act!, el.dataset.arg ?? '', el);
-  };
+// ---------- the dock and its sheet ----------
+
+/** The one sheet that is open, if any. The table stays the focus: nothing else is ever on screen. */
+let openTab: TabId | null = null;
+/** Tabs that appeared since the player last looked: they pulse until opened. */
+const freshTabs = new Set<TabId>();
+const knownTabs = new Set<TabId>(renderTabs(game).map((t) => t.id));
+let tabs: TabInfo[] = [];
+
+function toggleTab(id: string): void {
+  unlockAudio();
+  const next = id === 'close' || id === openTab ? null : (id as TabId);
+  openTab = next;
+  if (next) freshTabs.delete(next);
+  chime(next ? 700 : 520, 0.04);
+  drawUi(true);
+}
+
+const sheet = $('sheet');
+const dock = $('dock');
+const hud = $('hud');
+// Buttons act on press rather than on release: the sheet redraws often (prices light up as
+// Pips come in), and a redraw between the two would eat the click.
+let lastPress = 0;
+const press = (ev: Event) => {
+  lastPress = performance.now();
+  const target = ev.target as HTMLElement;
+  const tab = target.closest<HTMLElement>('[data-tab]');
+  if (tab) return toggleTab(tab.dataset.tab!);
+  const el = target.closest<HTMLElement>('[data-act]');
+  if (el && !(el as HTMLButtonElement).disabled) handleAction(el.dataset.act!, el.dataset.arg ?? '', el);
+};
+for (const panel of [sheet, dock, hud]) {
   panel.addEventListener('pointerdown', (ev) => {
-    if (ev.button === 0) act(ev);
+    if (ev.button === 0) press(ev);
   });
   // Keyboard presses (Enter or Space on a focused button) arrive as clicks with no pointer.
   panel.addEventListener('click', (ev) => {
-    if (ev.detail === 0) act(ev);
-  });
-  panel.addEventListener('change', (ev) => {
-    const el = ev.target as HTMLSelectElement;
-    if (el.dataset.change === 'format') {
-      game.state.settings.numberFormat = el.value as NumberFormat;
-      drawUi(true);
-    }
+    if (ev.detail === 0) press(ev);
   });
 }
-
-// ---------- goals ----------
-
-const goalEl = $('goal');
-function goalHtml(): string {
-  const g = game.goalInfo(fmt);
-  const parts = [g.pips > 0 ? `+${fmt(g.pips)} Pips` : '', g.tokens ? `+${g.tokens} Tokens` : ''].filter(Boolean);
-  const reward = parts.join(' · ');
-  return `<div class="goal ${g.done ? 'done' : ''}">
-    <div class="row"><span class="label">Goal ${game.state.goal + 1}</span><span class="text">${g.text}</span>
-    ${g.done ? `<button data-goal="claim">Claim ${reward}</button>` : reward ? `<span class="reward">${reward}</span>` : ''}</div>
-    <div class="bar"><div style="width:${Math.round(g.progress * 100)}%"></div></div>
-  </div>`;
-}
-// The goal sits on the table area: keep its presses from rolling the dice.
-for (const type of ['click', 'pointerdown']) goalEl.addEventListener(type, (ev) => ev.stopPropagation());
-goalEl.addEventListener('pointerdown', (ev) => {
-  const btn = (ev.target as HTMLElement).closest('[data-goal]');
-  if (!btn) return;
-  unlockAudio();
-  const r = btn.getBoundingClientRect();
-  const got = game.claimGoal();
-  if (!got) return;
-  fanfare(0.07);
-  confetti(r.left + r.width / 2, r.top + r.height / 2, 40);
-  if (got.pips > 0) popup(`+${fmt(got.pips)} Pips`, 'goalpop', r.left - stage.getBoundingClientRect().left + r.width / 2, r.top - stage.getBoundingClientRect().top + r.height + 18);
-  bumpPips();
-  drawUi(true);
+window.addEventListener('keydown', (ev) => {
+  if (ev.code === 'Escape' && openTab && modal.hidden) toggleTab('close');
 });
 
 // ---------- the Pips counter ----------
@@ -514,7 +524,7 @@ function updatePips(dt: number): void {
   if (el) el.textContent = fmt(shownPips);
 }
 function bumpPips(): void {
-  const el = document.querySelector('#topbar .pips');
+  const el = document.querySelector('#hud .pips');
   if (!el) return;
   el.classList.remove('bump');
   void (el as HTMLElement).offsetWidth;
@@ -554,14 +564,26 @@ function drawUi(force = false): void {
   const now = performance.now();
   if (!force && now - lastUi < 200) return;
   lastUi = now;
-  setHtml('topbar', renderTopbar(game));
-  setHtml('left', renderLeft(game));
-  // Do not rebuild the right panel while its dropdown is open.
-  if (!(document.activeElement instanceof HTMLSelectElement)) {
-    setHtml('right', renderRight(game, { fps, stressCount: scene.stressCount(), physicsMs: scene.physicsSimMs() }));
+  const settings: TabInfo = { ...SETTINGS_TAB, label: '', ready: false, html: settingsHtml(game, { fps, stressCount: scene.stressCount(), physicsMs: scene.physicsSimMs() }) };
+  tabs = renderTabs(game);
+  // A tab seen for the first time pulses until it is opened.
+  for (const t of tabs) {
+    if (!knownTabs.has(t.id)) {
+      knownTabs.add(t.id);
+      freshTabs.add(t.id);
+    }
   }
+  const current = openTab === 'settings' ? settings : tabs.find((t) => t.id === openTab);
+  if (openTab && !current) openTab = null; // for example after a Recast takes the tab away
+  setHtml('hud', renderHud(game));
+  setHtml('dock', dockHtml(tabs, openTab, freshTabs));
+  sheet.hidden = !current;
+  document.getElementById('app')!.classList.toggle('sheet-open', !!current);
+  if (current) {
+    $('sheet-title').textContent = current.title;
+    setHtml('sheet-body', current.html);
+  } else delete cache['sheet-body'];
   setHtml('hint', hintText(game));
-  setHtml('goal', goalHtml());
 }
 
 // ---------- main loop ----------
@@ -579,7 +601,9 @@ function frame(now: number): void {
     game.tick(Math.min(elapsed, 0.25));
   }
   const rollTime = game.rollTime();
-  $('cooldown-fill').style.width = `${(1 - game.tableCooldown / rollTime) * 100}%`;
+  const ready = game.tableCooldown <= 0;
+  rollBtn.style.setProperty('--p', ready ? '1' : String(1 - game.tableCooldown / rollTime));
+  if (ready !== rollReady) rollBtn.classList.toggle('ready', (rollReady = ready));
   scene.render();
   drawUi();
   updatePips(Math.min(elapsed, 0.25));
