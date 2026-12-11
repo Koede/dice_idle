@@ -1,33 +1,44 @@
 // Run mode: the screens around the table. One overlay at a time (blind, cash out, shop, pouch, end, camp),
-// the table and the Score / Swap buttons during a round, and the scoring show step by step.
+// and at the table: your hand, the row, the odds, a Call, and the Throw button. Then fate decides.
 
 import './run.css';
 import { RunScene } from './scene';
-import { bill, charmIcon, deedIcon, itemIcon, itemName, itemTags, pouchIcon, relicIcon } from './icons';
-import { Run, roundName, type Offer, type ScoreResult, type Step } from '../run';
+import { bill, charmIcon, deedIcon, faceRange, itemIcon, itemName, itemTags, pouchIcon, relicIcon } from './icons';
+import { Run, roundName, type Offer, type ThrowOutcome } from '../run';
 import { loadRunSave, storeRunSave, type RunSave } from '../save';
 import { settleRun, startAvailable, startRun, unlock, unlockables } from '../meta';
-import { DEEDS, HANDS, POUCHES, RULES, STARTS, bossDef, charmDef, handDef, relicDef, type RelicId, type StartId } from '../data';
+import { CHAIN_MULT, COINS, COMBOS, DEEDS, MARKS, POUCHES, RULES, STARTS, bossDef, charmDef, comboDef, relicDef, type Charm, type RelicId, type StartId } from '../data';
+import type { Odds } from '../row';
 import { arpeggio, chime, clack, coin, fanfare, setMuted, unlockAudio } from '../../audio';
 
 const MUTE_KEY = 'idle-die-run-muted';
 
-type Sub = null | { kind: 'bag' } | { kind: 'forge'; first: number | null } | { kind: 'charm'; index: number } | { kind: 'hands' } | { kind: 'rules' } | { kind: 'menu' };
+type Sub = null | { kind: 'bag' } | { kind: 'forge'; first: number | null } | { kind: 'charm'; index: number } | { kind: 'combos' } | { kind: 'rules' } | { kind: 'menu' };
 
 const fmt = (n: number) => (n < 1e9 ? Math.floor(n).toLocaleString('en-US') : n.toExponential(2).replace('e+', 'e'));
+const pct = (p: number) => (p > 0 && p < 0.01 ? '<1%' : p > 0.99 && p < 1 ? '>99%' : `${Math.round(p * 100)}%`);
 const money = (n: number) => `<span class="money">$${n}</span>`;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export function charmName(c: Charm): string {
+  return c.id === 'ledger' ? `Ledger page: ${c.len ?? 2}-chains` : charmDef(c.id).name;
+}
+export function charmText(c: Charm): string {
+  return c.id === 'ledger' ? `+1 Mult for chains of ${c.len ?? 2}` : charmDef(c.id).text;
+}
 
 export function startRunMode(): void {
   const save: RunSave = loadRunSave();
   let run: Run | null = save.run ? new Run(save.run) : null;
-  let sel: number[] = [];
   let busy = false;
   let sub: Sub = null;
   let pickStart: StartId = 'plain';
   let lastEmbers = 0;
   let giveUpArmed = false;
+  let callOpen = false;
+  let callStake = 1;
   let shownScore = run?.state.roundScore ?? 0;
+  let odds: Odds | null = null;
   let muted = localStorage.getItem(MUTE_KEY) === '1';
   setMuted(muted);
 
@@ -39,6 +50,7 @@ export function startRunMode(): void {
       <canvas id="r-scene"></canvas>
       <div class="r-hud" id="r-hud"></div>
       <div class="r-crew" id="r-crew"></div>
+      <div id="r-gaps"></div>
       <div id="r-pops"></div>
       <div class="r-bottom" id="r-bottom"></div>
     </div>
@@ -50,6 +62,7 @@ export function startRunMode(): void {
   const hud = $('r-hud');
   const crew = $('r-crew');
   const bottom = $('r-bottom');
+  const gapsEl = $('r-gaps');
   const overlay = $('r-overlay');
   const subEl = $('r-sub');
   const pops = $('r-pops');
@@ -70,17 +83,24 @@ export function startRunMode(): void {
     toastEl.classList.add('show');
   }
 
-  function pop(text: string, cls: string, x: number, y: number): void {
+  function pop(html: string, cls: string, x: number, y: number): void {
     const el = document.createElement('div');
     el.className = `r-pop ${cls}`;
-    el.textContent = text;
+    el.innerHTML = html;
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
     pops.appendChild(el);
     el.addEventListener('animationend', () => el.remove());
   }
 
-  // ---------- HUD, crew row and the bottom bar ----------
+  const atTable = () => !!run && run.state.phase === 'table';
+  const fog = () => !!run && run.bossRule() === 'fog';
+
+  function refreshOdds(): void {
+    odds = atTable() && run!.diceOnRow() > 0 ? run!.odds(300) : null;
+  }
+
+  // ---------- HUD, crew row, gap labels and the bottom ----------
 
   function drawHud(): void {
     if (!run) {
@@ -88,14 +108,16 @@ export function startRunMode(): void {
       return;
     }
     const s = run.state;
-    const inRound = s.phase === 'round';
-    const pct = Math.min(1, shownScore / Math.max(1, s.target));
+    const inTable = s.phase === 'table' || busy;
+    const fill = Math.min(1, shownScore / Math.max(1, s.target));
     const boss = run.isBoss() ? bossDef(s.boss) : null;
+    const marks = (['gold', 'lantern', 'thorn'] as const).filter((m) => s.marks[m] !== undefined).map((m) => `<span class="mk ${m}">${MARKS[m].name}</span>`).join('');
     hud.innerHTML = `
       <div class="h-l">
         <div class="h-round">Ante ${s.ante}${s.endless ? '' : `/${RULES.antes}`} · ${roundName(s.round)}</div>
-        ${inRound ? `<div class="h-score"><b id="h-score">${fmt(shownScore)}</b><span>/ ${fmt(s.target)}</span></div><div class="h-bar"><i style="width:${pct * 100}%"></i></div>` : ''}
-        ${boss && inRound ? `<div class="h-boss"><b>${boss.name}</b> ${boss.text}</div>` : ''}
+        ${inTable ? `<div class="h-score"><b id="h-score">${fmt(shownScore)}</b><span>/ ${fmt(s.target)}</span></div><div class="h-bar"><i style="width:${fill * 100}%"></i></div>
+        <div class="h-meta"><span class="h-throws">${'●'.repeat(s.throwsLeft)}${'○'.repeat(Math.max(0, run.throwsPerTable() - s.throwsLeft))} <small>throws</small></span>${marks}</div>` : ''}
+        ${boss && inTable ? `<div class="h-boss"><b>${boss.name}</b> ${boss.text}</div>` : ''}
       </div>
       <div class="h-r">
         <span class="h-money">${bill(16)}<b>$${s.money}</b></span>
@@ -104,48 +126,113 @@ export function startRunMode(): void {
   }
 
   function drawCrew(): void {
-    if (!run || run.state.phase !== 'round') {
+    if (!run || (run.state.phase !== 'table' && !busy)) {
       crew.innerHTML = '';
       return;
     }
     const s = run.state;
-    const slots = run.relicSlots();
     let html = '';
-    for (let i = 0; i < slots; i++) {
+    for (let i = 0; i < run.relicSlots(); i++) {
       const id = s.relics[i];
       html += id
-        ? `<button class="c-card" id="relic-${i}" data-act="relicInfo" data-arg="${id}" aria-label="${relicDef(id).name}">${relicIcon(id, 40)}${id === 'hourglass' && s.relicState.hourglass ? `<span class="c-n">+${s.relicState.hourglass}</span>` : ''}</button>`
+        ? `<button class="c-card" id="relic-${id}" data-act="relicInfo" data-arg="${id}" aria-label="${relicDef(id).name}">${relicIcon(id, 40)}</button>`
         : `<span class="c-card empty"></span>`;
     }
     crew.innerHTML = html;
   }
 
-  function previewHtml(r: ScoreResult | null): string {
-    if (!run) return '';
-    if (!r || sel.length === 0) {
-      const first = save.meta.runs === 0 && run.state.ante === 1 && run.state.round === 0;
-      return `<div class="p-hint">${first ? 'Tap up to 5 dice. Matching faces make hands; heads coins add Mult.' : 'Tap up to 5 dice to Score or Swap'}</div>`;
+  /** Labels over each gap: the chance it links (before a throw). */
+  function drawGaps(): void {
+    if (!atTable() || busy || !odds) {
+      gapsEl.innerHTML = '';
+      return;
     }
-    if (r.blocked) return `<div class="p-hint warn">${r.blocked}</div>`;
-    if (!r.hand) return `<div class="p-hint warn">Coins alone make no hand. Add a die.</div>`;
-    return `<div class="p-hand">${r.hand.name}${r.hand.level > 1 ? ` <small>Lv ${r.hand.level}</small>` : ''}</div>
-      <div class="p-calc"><span class="p-chips" id="p-chips">${fmt(r.chips)}</span><i>×</i><span class="p-mult" id="p-mult">${r.mult}</span><i>=</i><b id="p-total">${fmt(r.total)}</b></div>`;
+    const s = run!.state;
+    gapsEl.innerHTML = s.gaps
+      .map((_, g) => {
+        if (s.row[g] === null || s.row[g + 1] === null) return '';
+        const at = scene.gapScreen(g);
+        const p = odds!.gaps[g];
+        const cls = p >= 0.6 ? 'hi' : p >= 0.35 ? 'mid' : 'lo';
+        return `<span class="g-lab ${cls}" style="left:${at.x}px;top:${at.y}px">${fog() ? '?' : pct(p)}</span>`;
+      })
+      .join('');
+  }
+
+  function oddsHtml(): string {
+    const r = run!;
+    if (!r.diceOnRow()) {
+      const first = save.meta.runs === 0 && r.state.ante === 1 && r.state.round === 0 && r.state.throwsLeft === r.throwsPerTable();
+      return `<div class="p-hint">${first ? 'Tap dice to put them in the row. Faces 2 or less apart link into chains. Two 1s is a Bust.' : 'Pick the dice for this throw'}</div>`;
+    }
+    if (fog()) return `<div class="odds fog"><span>The Fog hides the odds</span></div>`;
+    const o = odds!;
+    const need = r.need();
+    const combos = (Object.entries(o.combos) as [keyof typeof o.combos, number][])
+      .filter(([, p]) => p >= 0.01)
+      .sort((a, b) => b[1] - a[1])
+      .map(([id, p]) => `<span class="cb">${comboDef(id).name} ${pct(p)}</span>`)
+      .join('');
+    const bustCls = o.bust >= 0.2 ? 'bad' : o.bust >= 0.1 ? 'warn' : '';
+    return `<div class="odds">
+        <span class="o-stat ${bustCls}"><b>${pct(o.bust)}</b><small>Bust</small></span>
+        <span class="o-stat"><b>${fmt(o.mean)}</b><small>Average</small></span>
+        <span class="o-stat"><b>${fmt(o.high)}</b><small>Good throw</small></span>
+        <span class="o-stat clear"><b>${pct(o.clear)}</b><small>Clears ${fmt(need)}</small></span>
+      </div>${combos ? `<div class="combos">${combos}</div>` : ''}`;
+  }
+
+  function callHtml(): string {
+    const r = run!;
+    const s = r.state;
+    if (s.call) {
+      const win = s.call.stake * (1 + r.callPays(s.call.need));
+      return `<div class="call on"><span>Call: a chain of ${s.call.need}+ pays <b>$${win}</b></span><button class="o-btn tiny" data-act="cancelCall">Take back $${s.call.stake}</button></div>`;
+    }
+    if (s.callMade || r.callRoom() < 1 || !r.diceOnRow()) return '';
+    if (!callOpen) return `<div class="call"><button class="o-btn tiny" data-act="openCall">${bill(12)} Make a Call</button></div>`;
+    callStake = Math.max(1, Math.min(callStake, r.callRoom()));
+    const opts = [3, 4, 5]
+      .map((need) => {
+        const p = odds && !fog() ? pct(odds.longest[need] ?? 0) : '?';
+        const pay = callStake * (1 + r.callPays(need));
+        return `<button class="o-btn tiny" data-act="makeCall" data-arg="${need}" ${need > r.diceOnRow() ? 'disabled' : ''}>${need}+ chain<small>${p} · wins $${pay}</small></button>`;
+      })
+      .join('');
+    return `<div class="call open"><span class="stake"><button class="o-btn tiny" data-act="stake" data-arg="-1">−</button><b>$${callStake}</b><button class="o-btn tiny" data-act="stake" data-arg="1">+</button></span>${opts}<button class="o-btn tiny x" data-act="closeCall">✕</button></div>`;
+  }
+
+  function handHtml(): string {
+    const r = run!;
+    const s = r.state;
+    const tiles = s.hand
+      .map((u) => r.item(u)!)
+      .sort((a, b) => (a.kind === b.kind ? a.size - b.size || a.uid - b.uid : a.kind === 'die' ? -1 : 1))
+      .map((it, k) => `<button class="h-tile ${it.kind}" data-act="place" data-arg="${it.uid}" title="${itemName(it)}${itemTags(it).length ? ': ' + itemTags(it).join(', ') : ''}">
+          ${itemIcon(it, 36)}<small>${it.kind === 'die' ? itemName(it) : it.token ? 'token' : `+${COINS[it.size].chips}`}</small>${k < 9 ? `<i>${k + 1}</i>` : ''}</button>`)
+      .join('');
+    const used = r.piecesUsed();
+    return `<div class="r-handbar"><span class="pieces">${used}/${r.piecesLimit()} pieces${r.sack() ? ' · coins free' : ''}</span><span class="bagn">${s.draw.length} in bag</span></div>
+      <div class="r-hand">${tiles || '<span class="p-hint">Hand is empty</span>'}</div>`;
   }
 
   function drawBottom(): void {
-    if (!run || run.state.phase !== 'round') {
+    if (!atTable()) {
       bottom.innerHTML = '';
+      drawGaps();
       return;
     }
-    const s = run.state;
-    const r = sel.length ? run.evaluate(sel) : null;
+    const r = run!;
+    const s = r.state;
     bottom.innerHTML = `
-      <div class="r-preview" id="r-preview">${previewHtml(r)}</div>
+      <div class="r-preview" id="r-preview">${busy ? '' : oddsHtml()}</div>
+      ${busy ? '' : callHtml()}
       <div class="r-actions">
-        <button class="b-swap" data-act="swap" ${busy || !sel.length || s.swapsLeft <= 0 ? 'disabled' : ''}><b>Swap</b><small>${s.swapsLeft} left</small></button>
-        <button class="b-bag" data-act="bag" aria-label="Bag"><b>${s.draw.length}</b><small>in bag</small></button>
-        <button class="b-score" data-act="score" ${busy || !sel.length ? 'disabled' : ''}><b>Score</b><small>${s.scoresLeft} left</small></button>
-      </div>`;
+        <button class="b-clear" data-act="clearRow" ${busy || !r.diceOnRow() ? 'disabled' : ''}><b>Clear</b><small>row</small></button>
+        <button class="b-score" data-act="throw" ${busy || !r.canThrow() ? 'disabled' : ''}><b>Throw</b><small>${r.diceOnRow()} dice · ${s.throwsLeft} left</small></button>
+      </div>
+      ${busy ? '' : handHtml()}`;
+    drawGaps();
   }
 
   // ---------- overlays ----------
@@ -165,15 +252,14 @@ export function startRunMode(): void {
       text = d.text;
       kind = d.crew ? 'Crew' : 'Relic';
     } else if (o.kind === 'charm') {
-      const d = charmDef(o.charm.id);
       icon = charmIcon(o.charm.id, 44);
-      name = o.charm.id === 'ledger' ? `Ledger page: ${handDef(o.charm.hand ?? 'pair').name}` : d.name;
-      text = o.charm.id === 'ledger' ? `Level up ${handDef(o.charm.hand ?? 'pair').name}` : d.text;
+      name = charmName(o.charm);
+      text = charmText(o.charm);
       kind = 'Charm';
     } else {
       icon = itemIcon(o.item, 46);
       name = itemName(o.item);
-      text = o.item.kind === 'coin' ? itemTags(o.item).join(', ') : [`Faces 1 to ${o.item.size === 6 ? 100 : [4, 6, 8, 12, 20, 30][o.item.size]}`, ...itemTags(o.item)].join(', ');
+      text = o.item.kind === 'coin' ? itemTags(o.item).join(', ') : [`Faces ${faceRange(o.item)}`, ...itemTags(o.item)].join(', ');
       kind = o.item.kind === 'coin' ? 'Coin' : 'Die';
     }
     const label = sold ? 'Sold' : price === null ? 'Take' : `Buy $${price}`;
@@ -194,7 +280,7 @@ export function startRunMode(): void {
       return `<div class="tile ${state} ${isBoss ? 'boss' : ''}">
         <span class="t-name">${isBoss ? boss.name : roundName(round)}</span>
         <span class="t-target">${fmt(target)}</span>
-        <small>${isBoss ? boss.text : `Score ${fmt(target)} to win`}</small>
+        <small>${isBoss ? boss.text : `Reach ${fmt(target)} Credit`}</small>
         <span class="t-pay">${state === 'done' ? 'Cleared' : `Pays $${RULES.reward[round]}${isBoss && s.boss === 'hoard' ? ` + $${RULES.hoardBonus}` : ''}`}</span>
       </div>`;
     });
@@ -202,7 +288,7 @@ export function startRunMode(): void {
       <h2>Ante ${s.ante}${s.endless ? ' (endless)' : ` of ${RULES.antes}`}</h2>
       <div class="tiles">${tiles.join('')}</div>
       ${charmsHtml()}
-      <div class="o-row">${btn('bag', 'Bag')}${btn('hands', 'Hands')}${btn('play', `Play ${s.round === 2 ? 'the boss' : roundName(s.round)}`, { cls: 'primary' })}</div>
+      <div class="o-row">${btn('bag', 'Bag')}${btn('combos', 'Chains and combos')}${btn('play', `Play the ${s.round === 2 ? 'boss' : roundName(s.round)}`, { cls: 'primary' })}</div>
     </div>`;
   }
 
@@ -212,8 +298,7 @@ export function startRunMode(): void {
     return `<h3>Charms</h3><div class="list">${s.charms
       .map((c, i) => {
         const d = charmDef(c.id);
-        const name = c.id === 'ledger' ? `Ledger page: ${handDef(c.hand ?? 'pair').name}` : d.name;
-        return `<div class="line">${charmIcon(c.id, 30)}<span><b>${name}</b><small>${c.id === 'ledger' ? 'Level up this hand' : d.text}</small></span>${btn('useCharm', 'Use', { arg: i })}${btn('sellCharm', `Sell $${Math.max(1, Math.floor(d.price / 2))}`, { arg: i })}</div>`;
+        return `<div class="line">${charmIcon(c.id, 30)}<span><b>${charmName(c)}</b><small>${charmText(c)}</small></span>${btn('useCharm', 'Use', { arg: i })}${btn('sellCharm', `Sell $${Math.max(1, Math.floor(d.price / 2))}`, { arg: i })}</div>`;
       })
       .join('')}</div>`;
   }
@@ -221,10 +306,10 @@ export function startRunMode(): void {
   function cashoutHtml(): string {
     const c = run!.state.cashout!;
     return `<div class="o-panel small">
-      <h2>Round cleared</h2>
+      <h2>Table cleared</h2>
       <div class="cash">
         <div><span>${roundName(run!.state.round)}</span>${money(c.reward)}</div>
-        ${c.scoresLeft ? `<div><span>Scores left</span>${money(c.scoresLeft)}</div>` : ''}
+        ${c.throwsLeft ? `<div><span>Throws left</span>${money(c.throwsLeft)}</div>` : ''}
         ${c.interest ? `<div><span>Interest ($1 per $5)</span>${money(c.interest)}</div>` : ''}
         ${c.bonus ? `<div><span>Hoard bonus</span>${money(c.bonus)}</div>` : ''}
       </div>
@@ -252,12 +337,12 @@ export function startRunMode(): void {
           .map((id, i) => `<div class="line">${relicIcon(id, 36)}<span><b>${relicDef(id).name}</b><small>${relicDef(id).text}</small></span>
           ${i > 0 ? btn('moveRelic', '◀', { arg: i, cls: 'tiny' }) : ''}${btn('sellRelic', `Sell $${r.sellValue(id)}`, { arg: i })}</div>`)
           .join('')
-      : '<p class="cap">No crew yet. Crew and relics fire left to right when you Score.</p>';
+      : '<p class="cap">No crew yet.</p>';
     return `<div class="o-panel wide">
       <div class="o-head"><h2>Shop</h2><span class="h-money">${bill(16)}<b>$${s.money}</b></span></div>
       <div class="cards">${stall}${deedCard}</div>
       <div class="cards">${pouches}</div>
-      <div class="o-row">${btn('reroll', `Reroll $${r.rerollCost()}`, { off: s.money < r.rerollCost() })}${btn('forge', `Forge ${r.forgeCost() ? `$${r.forgeCost()}` : 'free'}`)}${btn('bag', `Bag (${s.bag.length})`)}${btn('hands', 'Hands')}</div>
+      <div class="o-row">${btn('reroll', `Reroll $${r.rerollCost()}`, { off: s.money < r.rerollCost() })}${btn('forge', `Forge ${r.forgeCost() ? `$${r.forgeCost()}` : 'free'}`)}${btn('bag', `Bag (${s.bag.length})`)}${btn('combos', 'Combos')}</div>
       <h3>Crew and relics <small>${s.relics.length}/${r.relicSlots()}</small></h3>
       <div class="list">${crewList}</div>
       ${charmsHtml()}
@@ -279,12 +364,15 @@ export function startRunMode(): void {
     const r = run!;
     const s = r.state;
     const won = s.phase === 'won';
-    const best = s.stats.bestHand ? handDef(s.stats.bestHand).name : '';
+    const where = r.isBoss() ? bossDef(s.boss).name : roundName(s.round);
     return `<div class="o-panel small end ${won ? 'won' : ''}">
-      <h2>${won ? 'You beat the last boss!' : 'Out of Scores'}</h2>
-      <p class="cap">${won ? `All ${RULES.antes} Antes cleared.` : `The ${run!.isBoss() ? bossDef(s.boss).name : roundName(s.round)} of Ante ${s.ante} wanted ${fmt(s.target)}. You had ${fmt(s.roundScore)}.`}</p>
+      <h2>${won ? 'You beat the last boss!' : 'Out of luck'}</h2>
+      <p class="cap">${won ? `All ${RULES.antes} Antes cleared.` : `The ${where} of Ante ${s.ante} wanted ${fmt(s.target)} Credit. You had ${fmt(s.roundScore)}.`}</p>
       <div class="cash">
-        <div><span>Best Score</span><b>${fmt(s.stats.best)}${best ? ` <small>${best}</small>` : ''}</b></div>
+        <div><span>Best throw</span><b>${fmt(s.stats.best)}</b></div>
+        <div><span>Longest chain</span><b>${s.stats.longest}</b></div>
+        <div><span>Busts</span><b>${s.stats.busts} of ${s.stats.throws} throws</b></div>
+        ${s.stats.calls ? `<div><span>Calls won</span><b>${s.stats.callsWon} of ${s.stats.calls}</b></div>` : ''}
         <div><span>Embers earned</span><b class="emb">+${lastEmbers}</b></div>
       </div>
       <div class="o-row">${won ? btn('endless', 'Keep going (endless)') : ''}${btn('newRun', 'New run', { cls: 'primary' })}</div>
@@ -307,8 +395,8 @@ export function startRunMode(): void {
       })
       .join('');
     return `<div class="o-panel wide">
-      <div class="o-head"><h2>Run mode</h2><span class="emb-chip"><i class="g emb"></i>${m.embers} Embers</span></div>
-      <p class="cap">Beat ${RULES.antes} Antes of rising targets. Each Ante has a Small Purse, a Big Purse and a Boss with its own rule. Runs earn Embers, which unlock new crew and bags.${m.runs ? ` Runs: ${m.runs}, wins: ${m.wins}, best Ante: ${m.bestAnte}.` : ''}</p>
+      <div class="o-head"><h2>Rattle Row</h2><span class="emb-chip"><i class="g emb"></i>${m.embers} Embers</span></div>
+      <p class="cap">Pick which dice to throw, then let fate decide. Faces that land close together link into chains, and long chains multiply. Clear ${RULES.antes} Antes of rising targets.${m.runs ? ` Runs: ${m.runs}, wins: ${m.wins}, best Ante: ${m.bestAnte}.` : ''}</p>
       <h3>Starting bag</h3>
       <div class="starts">${starts}</div>
       <h3>Unlock crew and relics</h3>
@@ -320,13 +408,13 @@ export function startRunMode(): void {
   function drawOverlay(): void {
     let html = '';
     if (!run) html = campHtml();
-    else {
+    else if (!busy) {
       const p = run.state.phase;
       if (p === 'blind') html = blindHtml();
-      else if (p === 'cashout' && !busy) html = cashoutHtml();
+      else if (p === 'cashout') html = cashoutHtml();
       else if (p === 'shop') html = shopHtml();
       else if (p === 'pouch') html = pouchHtml();
-      else if ((p === 'lost' || p === 'won') && !busy) html = endHtml();
+      else if (p === 'lost' || p === 'won') html = endHtml();
     }
     overlay.hidden = !html;
     const scroll = overlay.firstElementChild?.scrollTop ?? 0;
@@ -334,66 +422,74 @@ export function startRunMode(): void {
     if (overlay.firstElementChild) overlay.firstElementChild.scrollTop = scroll;
   }
 
-  // ---------- sub-screens: bag, forge, charm target, hands, rules, menu ----------
+  // ---------- sub-screens: bag, forge, charm target, combos, rules, menu ----------
 
   function bagHtml(mode: Sub): string {
     const r = run!;
     const s = r.state;
     const items = [...s.bag].sort((a, b) => (a.kind === b.kind ? b.size - a.size : a.kind === 'die' ? -1 : 1));
     let head = 'Your bag';
-    let note = `${s.bag.length} dice and coins. ${s.phase === 'round' ? `${s.draw.length} still to draw this round.` : 'The bag is shuffled at the start of each round.'}`;
+    let note = `${s.bag.length} dice and coins. ${s.phase === 'table' ? `${s.draw.length} still to draw at this table. Thrown pieces come back next table.` : 'The bag is shuffled at the start of each table.'}`;
     if (mode?.kind === 'forge') {
       head = 'Forge';
-      note = `Pick two of the same to merge them into the next size up${r.forgeCost() ? ` for $${r.forgeCost()}` : ''}. Themed dice and token coins do not merge.`;
+      note = `Pick two of the same to merge them into the next size up${r.forgeCost() ? ` for $${r.forgeCost()}` : ''}. Bigger dice rarely roll a 1, but link less often.`;
     }
     if (mode?.kind === 'charm') {
       const c = s.charms[mode.index];
-      head = charmDef(c.id).name;
-      note = `${charmDef(c.id).text}. Pick one.`;
+      head = charmName(c);
+      note = `${charmText(c)}. Pick one.`;
     }
     const inDraw = new Set(s.draw);
     const tiles = items
       .map((it) => {
         const first = mode?.kind === 'forge' && mode.first === it.uid;
-        const dim = s.phase === 'round' && !inDraw.has(it.uid);
+        const dim = s.phase === 'table' && !inDraw.has(it.uid);
         let ok = true;
         if (mode?.kind === 'forge') ok = mode.first === null ? !it.token && !it.theme && it.size < r.maxSize(it) : mode.first === it.uid || r.canForge(mode.first, it.uid);
         if (mode?.kind === 'charm') ok = charmDef(s.charms[mode.index].id).target !== 'die' || it.kind === 'die';
         const act = mode?.kind === 'forge' || mode?.kind === 'charm' ? 'bagPick' : '';
+        const sub = it.kind === 'die' ? [`${faceRange(it)}`, ...itemTags(it)] : itemTags(it);
         return `<button class="b-tile ${first ? 'on' : ''} ${dim ? 'dim' : ''}" ${act ? `data-act="${act}" data-arg="${it.uid}"` : ''} ${act && !ok ? 'disabled' : ''}>
-          ${itemIcon(it, 40)}<b>${itemName(it)}</b><small>${itemTags(it).join(' · ')}</small></button>`;
+          ${itemIcon(it, 40)}<b>${itemName(it)}</b><small>${sub.join(' · ')}</small></button>`;
       })
       .join('');
     return `<div class="o-panel wide"><div class="o-head"><h2>${head}</h2>${btn('closeSub', '✕', { cls: 'x' })}</div><p class="cap">${note}</p><div class="b-grid">${tiles}</div></div>`;
   }
 
-  function handsHtml(): string {
+  function combosHtml(): string {
     const s = run?.state;
-    return `<div class="o-panel"><div class="o-head"><h2>Hands</h2>${btn('closeSub', '✕', { cls: 'x' })}</div>
-      <p class="cap">The best hand in the dice you pick scores. Only the dice in the hand add their faces as Chips. Ledger pages level hands up.</p>
-      <table class="hands">${HANDS.map((h) => {
-        const lv = s?.levels[h.id] ?? 1;
-        return `<tr><td><b>${h.name}</b>${lv > 1 ? ` <small>Lv ${lv}</small>` : ''}<br><small>${h.needs}</small></td><td class="hc"><span class="p-chips">${h.chips + h.levelChips * (lv - 1)}</span>×<span class="p-mult">${h.mult + h.levelMult * (lv - 1)}</span></td></tr>`;
-      }).join('')}</table></div>`;
+    const rows = [1, 2, 3, 4, 5, 6]
+      .map((len) => {
+        const lv = s?.chainLevels[len] ?? 0;
+        return `<tr><td><b>${len === 1 ? 'Lone die' : `Chain of ${len}`}</b>${lv ? ` <small>+${lv} Ledger</small>` : ''}</td><td class="hc"><span class="p-mult">×${CHAIN_MULT[len - 1] + lv}</span></td></tr>`;
+      })
+      .join('');
+    const combos = COMBOS.map((c) => `<tr><td><b>${c.name}</b><br><small>${c.text}</small></td></tr>`).join('');
+    return `<div class="o-panel"><div class="o-head"><h2>Chains and combos</h2>${btn('closeSub', '✕', { cls: 'x' })}</div>
+      <p class="cap">A chain scores its faces and heads coins (<span class="p-chips">Chips</span>) times its <span class="p-mult">Mult</span>. Each empty slot gives every chain +1 Mult.</p>
+      <table class="hands">${rows}</table>
+      <h3>Combos</h3>
+      <table class="hands">${combos}</table></div>`;
   }
 
   function rulesHtml(): string {
     return `<div class="o-panel"><div class="o-head"><h2>How to play</h2>${btn('closeSub', '✕', { cls: 'x' })}</div>
       <ul class="rules">
-        <li>Each round, dice and coins come out of your bag already rolled. Tap up to 5 of them.</li>
-        <li><b>Score</b> them: the best hand among them sets the base <span class="p-chips">Chips</span> × <span class="p-mult">Mult</span>. Dice in the hand add their faces as Chips. Heads coins add Mult.</li>
-        <li><b>Swap</b> them instead to throw them back and draw new ones.</li>
-        <li>Reach the target before your Scores run out. Every third round is a Boss with its own rule.</li>
-        <li>Rounds pay bills. You also earn $1 interest for every $5 you hold, up to $5.</li>
-        <li>In the shop, hire crew and buy relics (they fire left to right), dice, coins, charms and pouches. The Forge merges two matching dice into a bigger one.</li>
-        <li>Clear ${RULES.antes} Antes to win. Every run earns Embers to unlock more.</li>
+        <li>Tap dice from your hand to put them in the row. Tap a coin to rest it on a gap between two dice. One throw holds up to ${RULES.pieces} pieces.</li>
+        <li><b>Throw</b>, and fate decides. Dice next to each other link when their faces land ${RULES.reach} or less apart, or when a coin on their gap lands heads.</li>
+        <li>Linked dice make a chain. A chain scores its faces plus heads coins, times its Mult. Longer chains multiply far more. Twins, Stairs, Rainbows, Bridges and Clean sweeps multiply again.</li>
+        <li>A 1 is a dud: it scores nothing and breaks both links. <b>Two duds is a Bust</b>: the throw scores nothing and you lose a quarter of this table's Credit.</li>
+        <li>More dice means bigger chains but a bigger chance to Bust. Thrown dice are used up until the next table, and each empty slot gives every chain +1 Mult, so a short row can be the smart play.</li>
+        <li>Make a <b>Call</b> once a table: bet bills that your longest chain will reach 3, 4 or 5.</li>
+        <li>Reach the target before your throws run out. Every third table is a Boss with its own rule. Clear ${RULES.antes} Antes to win.</li>
+        <li>Tables pay bills, plus $1 interest for every $5 you hold. Spend them on crew, relics, dice, coins, charms and deeds. The Forge merges two matching dice into a bigger one.</li>
       </ul></div>`;
   }
 
   function menuHtml(): string {
     return `<div class="o-panel small"><div class="o-head"><h2>Menu</h2>${btn('closeSub', '✕', { cls: 'x' })}</div>
       <div class="menu">
-        ${run ? btn('bag', 'Bag') + btn('hands', 'Hands') : ''}
+        ${run ? btn('bag', 'Bag') + btn('combos', 'Chains and combos') : ''}
         ${btn('rules', 'How to play')}
         ${btn('mute', muted ? 'Sound: off' : 'Sound: on')}
         ${run && run.state.phase !== 'lost' && run.state.phase !== 'won' ? btn('giveUp', giveUpArmed ? 'Tap again to give up this run' : 'Give up this run', { cls: 'danger' }) : ''}
@@ -404,11 +500,17 @@ export function startRunMode(): void {
   function drawSub(): void {
     let html = '';
     if (sub?.kind === 'bag' || sub?.kind === 'forge' || sub?.kind === 'charm') html = run ? bagHtml(sub) : '';
-    else if (sub?.kind === 'hands') html = handsHtml();
+    else if (sub?.kind === 'combos') html = combosHtml();
     else if (sub?.kind === 'rules') html = rulesHtml();
     else if (sub?.kind === 'menu') html = menuHtml();
     subEl.hidden = !html;
     subEl.innerHTML = html;
+  }
+
+  function syncScene(instant = false): void {
+    if (!atTable()) return;
+    const spec = run!.spec();
+    scene.syncRow(spec.slots, spec.gaps, instant);
   }
 
   function draw(): void {
@@ -417,196 +519,227 @@ export function startRunMode(): void {
     drawBottom();
     drawOverlay();
     drawSub();
-    scene.setSelected(sel);
   }
 
-  // ---------- the scoring show ----------
+  // ---------- the throw ----------
 
-  function stepPop(step: Step): void {
-    const text = step.text;
-    const cls = step.xmult ? 'xmult' : step.mult ? 'mult' : step.cash ? 'cash' : 'chips';
-    if (step.kind === 'relic' && step.index === undefined) {
-      const i = run!.state.relics.indexOf(step.relic!);
-      const card = document.getElementById(`relic-${i}`);
-      if (card) {
-        card.classList.remove('fire');
-        void card.offsetWidth;
-        card.classList.add('fire');
-        const b = card.getBoundingClientRect();
-        const st = $('r-stage').getBoundingClientRect();
-        pop(text, cls, b.left - st.left + b.width / 2, b.bottom - st.top + 14);
-      }
-      return;
-    }
-    if (step.index !== undefined) {
-      scene.bump(step.index);
-      const at = scene.screenOf(step.index);
-      if (at) pop(text, cls, at.x, at.y);
-    }
+  function relicFlash(id: RelicId): void {
+    const card = document.getElementById(`relic-${id}`);
+    if (!card) return;
+    card.classList.remove('fire');
+    void card.offsetWidth;
+    card.classList.add('fire');
   }
 
-  async function scoreShow(r: ScoreResult, before: number): Promise<void> {
-    const preview = document.getElementById('r-preview');
-    if (preview && r.hand) preview.innerHTML = previewHtml({ ...r, chips: 0, mult: 0, total: 0 });
-    const chipsEl = () => document.getElementById('p-chips');
-    const multEl = () => document.getElementById('p-mult');
-    const totalEl = () => document.getElementById('p-total');
-    if (totalEl()) totalEl()!.textContent = '';
-    let chips = 0;
-    let mult = 0;
-    const per = Math.max(110, Math.min(260, 2400 / Math.max(1, r.steps.length)));
-    let pitch = 520;
-    for (const step of r.steps) {
-      if (step.kind === 'hand') {
-        chips = step.chips ?? 0;
-        mult = step.mult ?? 0;
-      } else {
-        chips += step.chips ?? 0;
-        mult += step.mult ?? 0;
-        if (step.xmult) mult *= step.xmult;
-        stepPop(step);
-      }
-      if (chipsEl()) chipsEl()!.textContent = fmt(chips);
-      if (multEl()) multEl()!.textContent = String(Math.round(mult * 100) / 100);
-      if (step.cash) coin(0.06);
-      else chime((pitch = Math.min(pitch * 1.06, 1500)), 0.07);
-      await wait(per);
+  async function throwShow(out: ThrowOutcome, before: number): Promise<void> {
+    const r = out.result;
+    const s = run!.state;
+    scene.showLinks(null);
+    const t = scene.throwAll(out.slots, r.landing.faces, out.gaps, r.landing.coins);
+    clack(0.22);
+    await wait(t * 1000 + 120);
+    // Duds first.
+    r.duds.forEach((d, i) => {
+      if (!d) return;
+      const at = scene.slotScreen(i);
+      pop('Dud', 'dud', at.x, at.y);
+    });
+    if (r.dudCount) {
+      clack(0.12);
+      await wait(300);
     }
-    if (r.blocked || !r.hand) {
-      toast(r.blocked ?? 'No hand: nothing scored');
-      await wait(500);
+    if (r.bust) {
+      scene.shakeCamera(0.3, 0.45);
+      const mid = scene.slotScreen(Math.floor(out.slots.length / 2), 2);
+      pop(`BUST${out.lost ? `<small>−${fmt(out.lost)}</small>` : ''}`, 'bust', mid.x, mid.y);
+      clack(0.25);
+      await wait(1100);
     } else {
-      if (totalEl()) totalEl()!.textContent = fmt(r.total);
-      const big = r.total >= run!.state.target * 0.5;
+      // Links, left to right.
+      for (let g = 0; g < r.seams.length; g++) {
+        const seam = r.seams[g];
+        if (seam.cut === 'empty') continue;
+        scene.showLinks(r.seams, g + 1);
+        const at = scene.gapScreen(g);
+        if (seam.linked) {
+          chime(440 + g * 90, 0.06);
+          const why = seam.why === 'coin' ? 'Coin' : seam.why === 'lantern' ? 'Lantern' : seam.why === 'star' ? 'Star' : seam.why === 'snake' ? 'Snake' : 'Link';
+          pop(why, 'link', at.x, at.y);
+          if (seam.why === 'snake') relicFlash('snake');
+        } else if (seam.cut !== 'dud') pop('✕', 'cut', at.x, at.y);
+        await wait(140);
+      }
+      scene.showLinks(r.seams);
+      // Chains: show each one's math.
+      let pitch = 520;
+      for (const c of r.chains) {
+        const mid = c.slots[Math.floor((c.slots.length - 1) / 2)];
+        const at = c.slots.length % 2 === 0 ? (() => {
+          const a = scene.slotScreen(c.slots[c.slots.length / 2 - 1], 1.5);
+          const b = scene.slotScreen(c.slots[c.slots.length / 2], 1.5);
+          return { x: (a.x + b.x) / 2, y: a.y };
+        })() : scene.slotScreen(mid, 1.5);
+        for (const i of c.slots) scene.bump(out.slots[i]!);
+        const combos = c.combos.map((id) => comboDef(id).name).join(' + ');
+        const label = c.blocked ? 'Miser: 0' : `${c.slots.length > 1 ? `${c.slots.length}-chain ` : ''}<b>${fmt(c.chips)}×${Math.round(c.mult * 10) / 10}</b> = ${fmt(c.credit)}`;
+        pop(`${combos ? `<em>${combos}</em>` : ''}${label}`, c.slots.length >= 3 ? 'chain big' : 'chain', at.x, at.y);
+        if (c.combos.length && s.relics.includes('tobble')) relicFlash('tobble');
+        chime((pitch = Math.min(pitch * 1.12, 1500)), 0.08);
+        await wait(c.slots.length >= 3 || c.combos.length ? 650 : 330);
+      }
+      if (r.sweep) {
+        const mid = scene.slotScreen(Math.floor(out.slots.length / 2), 2.4);
+        pop('Clean sweep ×2', 'sweep', mid.x, mid.y);
+        scene.shakeCamera(0.2, 0.4);
+        fanfare(0.06);
+        await wait(700);
+      }
+      const big = r.total >= s.target * 0.5 || r.longest >= 4;
       if (big) scene.shakeCamera(0.18, 0.35);
       arpeggio(big ? 4 : 3, 523, 0.07);
-      await wait(380);
     }
-    // Count the round score up.
-    const after = run!.state.phase === 'round' ? run!.state.roundScore : before + r.total;
+    if (r.cash) {
+      coin(0.06);
+      toast(`+$${r.cash}`);
+    }
+    if (out.call) {
+      await wait(250);
+      if (out.call.won) {
+        coin(0.08);
+        toast(`Call won! +$${out.call.paid}`);
+      } else toast(out.call.saved ? 'Call lost, but the Two-Dollar Bill gives the stake back' : `Call lost (needed a chain of ${out.call.need})`);
+      await wait(400);
+    }
+    // Count the table score up (or down after a Bust).
+    const after = before + r.total - out.lost;
     const t0 = performance.now();
     await new Promise<void>((res) => {
       const tick = () => {
-        const t = Math.min(1, (performance.now() - t0) / 450);
-        shownScore = before + (after - before) * (1 - (1 - t) ** 3);
+        const k = Math.min(1, (performance.now() - t0) / 500);
+        shownScore = before + (after - before) * (1 - (1 - k) ** 3);
         const el = document.getElementById('h-score');
         if (el) el.textContent = fmt(shownScore);
         const bar = hud.querySelector<HTMLElement>('.h-bar i');
-        if (bar) bar.style.width = `${Math.min(1, shownScore / run!.state.target) * 100}%`;
-        if (t < 1) requestAnimationFrame(tick);
+        if (bar) bar.style.width = `${Math.min(1, shownScore / s.target) * 100}%`;
+        if (k < 1) requestAnimationFrame(tick);
         else res();
       };
       tick();
     });
+    await wait(450);
+    scene.showLinks(null);
+    scene.sweep();
+    clack(0.1);
+    await wait(350);
   }
 
-  async function doScore(): Promise<void> {
-    if (!run || busy || !sel.length || run.state.phase !== 'round') return;
+  async function doThrow(): Promise<void> {
+    if (!run || busy || !run.canThrow()) return;
     busy = true;
+    callOpen = false;
     const before = run.state.roundScore;
     const target = run.state.target;
-    const picked = [...sel];
-    drawBottom();
-    const r = run.score(picked);
-    if (!r) {
+    const ante = run.state.ante;
+    const round = run.state.round;
+    const out = run.throwRow();
+    if (!out) {
       busy = false;
       draw();
       return;
     }
-    // The HUD shows the round as it was until the count-up.
     const phase: string = run.state.phase;
+    persist();
     drawHud();
     const el = document.getElementById('h-score');
     if (el) el.textContent = fmt(before);
-    if (phase !== 'round') {
-      // The table was cleared; the show still needs the round's numbers on screen.
-      hud.querySelector('.h-l')!.innerHTML = `<div class="h-round">Ante ${run.state.ante} · ${roundName(run.state.round)}</div><div class="h-score"><b id="h-score">${fmt(before)}</b><span>/ ${fmt(target)}</span></div><div class="h-bar"><i style="width:${(before / target) * 100}%"></i></div>`;
+    if (phase !== 'table') {
+      // The table is over; keep its numbers on screen for the show.
+      hud.querySelector('.h-l')!.innerHTML = `<div class="h-round">Ante ${ante} · ${roundName(round)}</div><div class="h-score"><b id="h-score">${fmt(before)}</b><span>/ ${fmt(target)}</span></div><div class="h-bar"><i style="width:${(before / target) * 100}%"></i></div>`;
     }
-    await scoreShow(r, before);
-    sel = [];
-    persist();
-    if (phase === 'round') {
-      const d = scene.sync(run.state.table);
-      clack(0.15);
-      shownScore = run.state.roundScore;
-      busy = false;
-      draw();
-      await wait(d * 1000);
-      return;
-    }
-    scene.sync([]);
-    shownScore = 0;
+    drawCrew();
+    drawBottom();
+    await throwShow(out, before);
+    shownScore = run.state.roundScore;
     if (phase === 'cashout') {
       fanfare(0.08);
       toast('Target reached!');
       await wait(700);
-    } else {
-      if (phase === 'lost' || phase === 'won') lastEmbers = settleRun(save.meta, run);
+      scene.clear();
+    } else if (phase === 'lost' || phase === 'won') {
+      lastEmbers = settleRun(save.meta, run);
       persist();
-      await wait(600);
+      await wait(500);
+      scene.clear();
     }
     busy = false;
+    refreshOdds();
     draw();
   }
 
-  async function doSwap(): Promise<void> {
-    if (!run || busy || !sel.length) return;
-    const fresh = run.swap(sel);
-    if (!fresh) return;
-    busy = true;
-    sel = [];
-    const d = scene.sync(run.state.table);
-    clack(0.18);
-    persist();
-    draw();
-    await wait(d * 1000);
-    busy = false;
-    draw();
-  }
-
-  async function startRound(): Promise<void> {
+  async function startTable(): Promise<void> {
     if (!run || !run.playRound()) return;
-    sel = [];
     shownScore = 0;
+    callOpen = false;
     scene.clear();
+    scene.setFelt(run.rowSlots(), run.state.marks, run.hole());
     persist();
-    busy = true;
+    refreshOdds();
     draw();
-    const d = scene.sync(run.state.table);
     clack(0.2);
-    await wait(d * 1000);
-    busy = false;
-    draw();
+    const notes = [run.isBoss() ? `${bossDef(run.state.boss).name}: ${bossDef(run.state.boss).text}` : ''];
+    for (const m of ['gold', 'lantern', 'thorn'] as const) if (run.state.marks[m] !== undefined) notes.push(`${MARKS[m].name}: ${MARKS[m].text}`);
+    const text = notes.filter(Boolean).join('. ');
+    if (text) toast(text);
   }
 
   // ---------- input ----------
 
-  function toggle(i: number): void {
-    if (!run || run.state.phase !== 'round' || busy || i < 0) return;
-    const k = sel.indexOf(i);
-    if (k >= 0) sel.splice(k, 1);
-    else if (sel.length < RULES.maxSelect) sel.push(i);
-    else {
-      toast(`Up to ${RULES.maxSelect} at a time`);
+  function afterRowChange(): void {
+    refreshOdds();
+    syncScene();
+    drawBottom();
+  }
+
+  function placeItem(uid: number): void {
+    if (!atTable() || busy || !run) return;
+    const it = run.item(uid);
+    if (!it) return;
+    if (run.place(uid)) {
+      clack(0.08);
+      afterRowChange();
       return;
     }
-    clack(0.08);
-    scene.setSelected(sel);
-    drawBottom();
+    // Say why not.
+    if (it.kind === 'coin') {
+      const open = run.state.gaps.some((_, g) => run!.gapOpen(g));
+      toast(!open ? 'A coin rests on a gap between two dice' : `One throw holds ${run.piecesLimit()} pieces`);
+    } else toast(run.diceOnRow() >= run.state.row.filter((_, i) => i !== run!.hole()).length ? 'The row is full' : `One throw holds ${run.piecesLimit()} pieces`);
+    clack(0.05);
   }
 
   canvas.addEventListener('pointerup', (e) => {
     unlockAudio();
+    if (!atTable() || busy || !run) return;
     const b = canvas.getBoundingClientRect();
-    toggle(scene.pick(e.clientX - b.left, e.clientY - b.top));
+    const uid = scene.pick(e.clientX - b.left, e.clientY - b.top);
+    if (uid >= 0 && run.unplace(uid)) {
+      clack(0.06);
+      afterRowChange();
+    }
   });
 
   window.addEventListener('keydown', (e) => {
-    if (!run || run.state.phase !== 'round' || sub) return;
+    if (!atTable() || sub || busy || !run) return;
     const n = Number(e.key);
-    if (n >= 1 && n <= 9) toggle(n - 1);
-    else if (e.key === 'Enter') void doScore();
-    else if (e.key.toLowerCase() === 's') void doSwap();
+    if (n >= 1 && n <= 9) {
+      const tiles = bottom.querySelectorAll<HTMLElement>('.h-tile');
+      const t = tiles[n - 1];
+      if (t) placeItem(Number(t.dataset.arg));
+    } else if (e.key === 'Enter') void doThrow();
+    else if (e.key === 'Backspace') {
+      run.clearRow();
+      afterRowChange();
+    }
   });
 
   root.addEventListener('click', (e) => {
@@ -620,12 +753,25 @@ export function startRunMode(): void {
     let ok = true;
     let sound: 'buy' | 'none' = 'none';
     switch (act) {
-      case 'score': void doScore(); return;
-      case 'swap': void doSwap(); return;
-      case 'play': void startRound(); return;
+      case 'place': placeItem(num); return;
+      case 'throw': void doThrow(); return;
+      case 'clearRow': run?.clearRow(); afterRowChange(); return;
+      case 'openCall': callOpen = true; drawBottom(); return;
+      case 'closeCall': callOpen = false; drawBottom(); return;
+      case 'stake': callStake = Math.max(1, Math.min(run?.callRoom() ?? 1, callStake + num)); drawBottom(); return;
+      case 'makeCall':
+        if (run?.makeCall(callStake, num)) {
+          coin(0.06);
+          callOpen = false;
+          drawHud();
+          drawBottom();
+        }
+        return;
+      case 'cancelCall': run?.cancelCall(); drawHud(); drawBottom(); return;
+      case 'play': void startTable(); return;
       case 'menu': sub = { kind: 'menu' }; break;
       case 'bag': sub = { kind: 'bag' }; break;
-      case 'hands': sub = { kind: 'hands' }; break;
+      case 'combos': sub = { kind: 'combos' }; break;
       case 'rules': sub = { kind: 'rules' }; break;
       case 'forge': sub = { kind: 'forge', first: null }; break;
       case 'closeSub': sub = null; break;
@@ -647,7 +793,7 @@ export function startRunMode(): void {
         const c = run!.state.charms[num];
         if (charmDef(c.id).target === 'none') {
           ok = run!.useCharm(num);
-          if (ok) toast(`${handDef(c.hand ?? 'pair').name} is now level ${run!.state.levels[c.hand ?? 'pair']}`);
+          if (ok) toast(`Chains of ${c.len ?? 2} now get +${run!.state.chainLevels[c.len ?? 2]} Mult`);
         } else sub = { kind: 'charm', index: num };
         break;
       }
@@ -669,7 +815,7 @@ export function startRunMode(): void {
           const c = run.state.charms[sub.index];
           ok = run.useCharm(sub.index, num);
           if (ok) {
-            toast(`${charmDef(c.id).name} used`);
+            toast(`${charmName(c)} used`);
             sound = 'buy';
             sub = null;
           } else toast('That will not work on this one');
@@ -678,7 +824,7 @@ export function startRunMode(): void {
       }
       case 'leave': ok = !!run?.leaveShop(); break;
       case 'endless': ok = !!run?.continueEndless(); break;
-      case 'newRun': run = null; sub = null; break;
+      case 'newRun': run = null; sub = null; scene.clear(); break;
       case 'pickStart': pickStart = arg as StartId; break;
       case 'unlock':
         ok = unlock(save.meta, arg);
@@ -724,11 +870,21 @@ export function startRunMode(): void {
 
   // ---------- start ----------
 
-  if (run && run.state.phase === 'round') scene.sync(run.state.table, { instant: true });
+  if (run && run.state.phase === 'table') {
+    scene.setFelt(run.rowSlots(), run.state.marks, run.hole());
+    syncScene(true);
+    refreshOdds();
+  }
   draw();
 
+  let lastW = 0;
   const frame = () => {
     scene.render();
+    // Keep the gap labels on their gaps when the window changes size.
+    if (canvas.clientWidth !== lastW) {
+      lastW = canvas.clientWidth;
+      drawGaps();
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

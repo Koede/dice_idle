@@ -5,31 +5,30 @@ import { TokenCoin } from '../../render/tokencoin';
 import { buildRoom, type Room } from '../../render/room';
 import { PostFx } from '../../render/post';
 import { THEMES } from '../../core/bags';
-import { COINS, ladderTier } from '../data';
-import type { TableDie } from '../run';
+import { COINS, ladderTier, type Item } from '../data';
+import type { Marks, Seam } from '../row';
 
-// The run's table: the dice you drew sit in a row (two rows on a phone), tumble in from the bag,
-// lift when picked, hop when they score and fly off when they are used.
+// The run's table: a felt row of slots with a coin rest in front of each gap.
+// Dice slide into slots from the hand, tumble when thrown, then glowing bridges show which ones linked.
 
-const UP_LIFT = 0.55;
-/** Where new dice come from and used dice go: the bag at the back left, the discard at the back right. */
-const BAG_SPOT = new THREE.Vector3(-5.2, 0, -3.6);
-const DISCARD_SPOT = new THREE.Vector3(5.4, 0, -3.8);
+const BAG_SPOT = new THREE.Vector3(-5.6, 0, -3.4);
+const HAND_SPOT = new THREE.Vector3(0, 0, 4.2);
+const DISCARD_SPOT = new THREE.Vector3(5.6, 0, -3.6);
+const ROW_Z = 0.2;
+const REST_Z = 1.25;
 
 interface Piece {
   uid: number;
   group: THREE.Group;
   die: DieVisual | null;
   token: TokenCoin | null;
-  /** Slide from `from` to `to` between t0 and t1. */
   from: THREE.Vector3;
   to: THREE.Vector3;
   t0: number;
   t1: number;
-  lift: number;
-  bump: number;
+  arc: number;
   leaving: boolean;
-  ring: THREE.Mesh;
+  bump: number;
 }
 
 export class RunScene {
@@ -40,16 +39,17 @@ export class RunScene {
   private room: Room;
   private post: PostFx;
   private pieces: Piece[] = [];
-  private selected = new Set<number>();
+  private felt = new THREE.Group();
+  private bridges: THREE.Mesh[] = [];
   private ray = new THREE.Raycaster();
   private camBase = new THREE.Vector3();
+  private look = new THREE.Vector3(0, 0, 0.8);
   private shake = { start: -10, length: 0, strength: 0 };
-  private ringGeo = new THREE.RingGeometry(0.5, 0.64, 40);
-  private ringMat = new THREE.MeshStandardMaterial({ color: '#ffd27a', emissive: new THREE.Color('#ffb84a'), emissiveIntensity: 0.8, transparent: true, opacity: 0.85 });
+  private slots = 5;
   narrow = false;
 
   constructor(private canvas: HTMLCanvasElement) {
-    setCoinHeadsLabels(COINS.map((c) => `+${c.mult}`));
+    setCoinHeadsLabels(COINS.map((c) => `+${c.chips}`));
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
@@ -73,6 +73,7 @@ export class RunScene {
     fill.position.set(6, 3, -3);
     this.scene.add(fill);
     this.room = buildRoom(this.scene);
+    this.scene.add(this.felt);
     this.post = new PostFx(this.renderer, this.scene, this.camera);
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -85,69 +86,121 @@ export class RunScene {
     this.renderer.setSize(w, h, false);
     this.post.setSize(w, h);
     this.camera.aspect = w / h;
-    const wasNarrow = this.narrow;
     this.narrow = this.camera.aspect < 0.95;
-    // A phone sees two rows from a little higher up; a wide screen sees one long row.
-    const pull = this.narrow ? Math.max(1, 0.95 / this.camera.aspect) : Math.max(1, 1.45 / this.camera.aspect);
-    if (this.narrow) this.camBase.set(0, 9.2 * pull * 0.82, 6.4 * pull * 0.82);
-    else this.camBase.set(0, 8.6 * pull, 7.6 * pull);
+    this.look.set(0, 0, this.narrow ? 1.2 : 0.8);
+    // Fit the whole row: pull back on a narrow screen.
+    const width = this.spacing() * (this.slots - 1) + (this.narrow ? 1.3 : 2.2);
+    const fitDist = width / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / this.camera.aspect;
+    const dist = Math.max(9.5, fitDist * 1.05);
+    const tilt = this.narrow ? 0.62 : 0.72;
+    this.camBase.set(0, dist * Math.sin(tilt) + 1.5, dist * Math.cos(tilt) + 0.8);
     this.camera.position.copy(this.camBase);
-    this.camera.lookAt(0, 0, 0.55);
+    this.camera.lookAt(this.look);
     this.camera.updateProjectionMatrix();
-    if (wasNarrow !== this.narrow) this.relayout();
   }
 
-  /** Table spot for die `i` of `n`. */
-  slot(i: number, n: number): THREE.Vector3 {
-    if (this.narrow && n > 4) {
-      const cols = Math.ceil(n / 2);
-      const row = i < cols ? 0 : 1;
-      const inRow = row === 0 ? cols : n - cols;
-      const k = row === 0 ? i : i - cols;
-      return new THREE.Vector3((k - (inRow - 1) / 2) * 1.55, 0, row === 0 ? -0.15 : 1.55);
+  private spacing(): number {
+    if (this.narrow) return this.slots > 5 ? 1.2 : 1.32;
+    return this.slots > 5 ? 1.32 : 1.5;
+  }
+
+  slotPos(i: number): THREE.Vector3 {
+    return new THREE.Vector3((i - (this.slots - 1) / 2) * this.spacing(), 0, ROW_Z);
+  }
+
+  gapPos(g: number, k = 0): THREE.Vector3 {
+    const x = (g + 0.5 - (this.slots - 1) / 2) * this.spacing();
+    return new THREE.Vector3(x, k * 0.16, REST_Z);
+  }
+
+  /** Lays out the felt for a table: slots, coin rests, the Gold slot, Lantern and Thorn gaps, and a hole. */
+  setFelt(slots: number, marks: Marks, hole: number): void {
+    this.slots = slots;
+    this.resize();
+    for (const c of [...this.felt.children]) {
+      this.felt.remove(c);
+      const m = c as THREE.Mesh;
+      m.geometry?.dispose();
+      (m.material as THREE.Material)?.dispose?.();
     }
-    const gap = n > 7 ? 1.3 : 1.45;
-    return new THREE.Vector3((i - (n - 1) / 2) * gap, 0, 0.6);
+    this.bridges = [];
+    for (let i = 0; i < slots; i++) {
+      const p = this.slotPos(i);
+      const isHole = i === hole;
+      const gold = marks.gold === i;
+      const disc = new THREE.Mesh(
+        new THREE.CircleGeometry(0.62, 40),
+        new THREE.MeshStandardMaterial({
+          color: isHole ? '#050302' : gold ? '#c99a2e' : '#2f5a3a',
+          emissive: gold ? new THREE.Color('#6a4a08') : new THREE.Color('#000000'),
+          roughness: 0.9,
+        }),
+      );
+      disc.rotation.x = -Math.PI / 2;
+      disc.position.set(p.x, 0.012, p.z);
+      disc.receiveShadow = true;
+      this.felt.add(disc);
+      const rim = new THREE.Mesh(
+        new THREE.RingGeometry(0.62, 0.7, 40),
+        new THREE.MeshStandardMaterial({ color: isHole ? '#3a1a10' : gold ? '#ffd56a' : '#c9a46a', roughness: 0.5, metalness: 0.4 }),
+      );
+      rim.rotation.x = -Math.PI / 2;
+      rim.position.set(p.x, 0.014, p.z);
+      this.felt.add(rim);
+    }
+    for (let g = 0; g < slots - 1; g++) {
+      const p = this.gapPos(g);
+      const lantern = marks.lantern === g;
+      const thorn = marks.thorn === g;
+      const rest = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.34, 0.37, 0.03, 32),
+        new THREE.MeshStandardMaterial({ color: lantern ? '#ffd56a' : thorn ? '#7a2a22' : '#5a4628', metalness: 0.6, roughness: 0.45, emissive: lantern ? new THREE.Color('#a8781a') : new THREE.Color('#000') }),
+      );
+      rest.position.set(p.x, 0.02, p.z);
+      rest.receiveShadow = true;
+      this.felt.add(rest);
+      if (lantern || thorn) {
+        const mark = lantern
+          ? new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), new THREE.MeshStandardMaterial({ color: '#fff1b0', emissive: new THREE.Color('#ffc24a'), emissiveIntensity: 2 }))
+          : new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.36, 8), new THREE.MeshStandardMaterial({ color: '#b8342a', roughness: 0.6 }));
+        const sp = this.slotPos(g).add(this.slotPos(g + 1)).multiplyScalar(0.5);
+        mark.position.set(sp.x, lantern ? 0.18 : 0.18, sp.z - 0.55);
+        this.felt.add(mark);
+      }
+      // The bridge that lights up when this gap links.
+      const a = this.slotPos(g);
+      const b = this.slotPos(g + 1);
+      const bridge = new THREE.Mesh(
+        new THREE.BoxGeometry(b.x - a.x, 0.06, 0.16),
+        new THREE.MeshStandardMaterial({ color: '#ffe08a', emissive: new THREE.Color('#ffb02a'), emissiveIntensity: 1.6, transparent: true, opacity: 0 }),
+      );
+      bridge.position.set((a.x + b.x) / 2, 0.05, ROW_Z - 0.62);
+      this.felt.add(bridge);
+      this.bridges.push(bridge);
+    }
   }
 
-  private relayout(): void {
-    const live = this.pieces.filter((p) => !p.leaving);
-    const now = this.clock.getElapsedTime();
-    live.forEach((p, i) => this.moveTo(p, this.slot(i, live.length), now, 0.25));
-  }
-
-  private moveTo(p: Piece, to: THREE.Vector3, now: number, length: number): void {
-    p.from = p.group.position.clone().setY(0);
-    p.to = to.clone();
-    p.t0 = now;
-    p.t1 = now + length;
-  }
-
-  private makePiece(d: TableDie): Piece {
+  private makePiece(it: Item): Piece {
     const group = new THREE.Group();
     let die: DieVisual | null = null;
     let token: TokenCoin | null = null;
-    if (d.item.kind === 'coin' && d.item.token) {
+    if (it.kind === 'coin' && it.token) {
       token = new TokenCoin(new THREE.Vector3(0, 0, 0));
-      token.mesh.scale.setScalar(0.85);
+      token.mesh.scale.setScalar(0.7);
       group.add(token.mesh);
-    } else if (d.item.kind === 'coin') {
-      die = new DieVisual(0, d.item.size, new THREE.Vector3(0, 0, 0));
+    } else if (it.kind === 'coin') {
+      die = new DieVisual(0, it.size, new THREE.Vector3(0, 0, 0), 0.62);
       group.add(die.mesh);
     } else {
-      const tier = ladderTier(d.item.size);
-      const theme = d.item.theme ? THEMES.find((t) => t.id === d.item.theme) : undefined;
+      const tier = ladderTier(it.size);
+      const theme = it.theme ? THEMES.find((t) => t.id === it.theme) : undefined;
       die = new DieVisual(tier, 0, new THREE.Vector3(0, 0, 0), undefined, theme ? { id: `run-${theme.id}`, ...theme.look, chase: false } : undefined);
       group.add(die.mesh);
     }
-    const ring = new THREE.Mesh(this.ringGeo, this.ringMat);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.02;
-    ring.visible = false;
-    group.add(ring);
-    group.userData.uid = d.item.uid;
+    group.userData.uid = it.uid;
     this.scene.add(group);
-    return { uid: d.item.uid, group, die, token, from: new THREE.Vector3(), to: new THREE.Vector3(), t0: 0, t1: 0, lift: 0, bump: -10, leaving: false, ring };
+    const p: Piece = { uid: it.uid, group, die, token, from: new THREE.Vector3(), to: new THREE.Vector3(), t0: 0, t1: 0, arc: 0, leaving: false, bump: -10 };
+    return p;
   }
 
   private disposePiece(p: Piece): void {
@@ -156,81 +209,125 @@ export class RunScene {
     p.token?.dispose();
   }
 
-  /** Clears the table at once (new round, loading a save). */
+  private moveTo(p: Piece, to: THREE.Vector3, now: number, length: number, arc = 0.6): void {
+    p.from = p.group.position.clone();
+    p.to = to.clone();
+    p.t0 = now;
+    p.t1 = now + length;
+    p.arc = arc;
+  }
+
+  /** Clears the table at once. */
   clear(): void {
     for (const p of this.pieces) this.disposePiece(p);
     this.pieces = [];
-    this.selected.clear();
+    this.showLinks(null);
   }
 
   /**
-   * Makes the table match `table`. Dice no longer there fly to the discard; new dice tumble in from the bag
-   * and land on their face; the rest slide over. Returns how long the animation takes, in seconds.
+   * Makes the row match the run: new pieces hop in from the hand, pieces taken back hop out to the hand.
+   * `faces` sets the face a die shows while it waits (its top face by default).
    */
-  sync(table: TableDie[], opts: { instant?: boolean } = {}): number {
+  syncRow(row: (Item | null)[], gaps: Item[][], instant = false): void {
     const now = this.clock.getElapsedTime();
-    const keep = new Set(table.map((d) => d.item.uid));
-    for (const p of this.pieces) {
-      if (p.leaving || keep.has(p.uid)) continue;
-      p.leaving = true;
-      p.ring.visible = false;
-      this.moveTo(p, DISCARD_SPOT, now, 0.45);
-    }
-    this.selected.clear();
-    const live: Piece[] = [];
-    let longest = 0.45;
-    table.forEach((d, i) => {
-      let p = this.pieces.find((x) => x.uid === d.item.uid && !x.leaving);
-      const spot = this.slot(i, table.length);
-      if (!p) {
-        p = this.makePiece(d);
-        this.pieces.push(p);
-        const delay = opts.instant ? 0 : 0.07 * live.length;
-        if (opts.instant) {
-          p.group.position.copy(spot);
-          p.from = spot.clone();
-          p.to = spot.clone();
-          if (p.die) p.die.roll(d.face, now, 0.01);
-          else p.token!.flip(d.face === 1, now, 0.01);
-        } else {
-          p.group.position.copy(BAG_SPOT);
-          p.from = BAG_SPOT.clone();
-          p.to = spot.clone();
-          p.t0 = now + delay;
-          p.t1 = now + delay + 0.6;
-          const length = 0.75 + Math.random() * 0.2;
-          if (p.die) p.die.roll(d.face, now, delay + length);
-          else p.token!.flip(d.face === 1, now, delay + length);
-          longest = Math.max(longest, delay + length);
-        }
-      } else {
-        this.moveTo(p, spot, now, 0.3);
+    const want = new Map<number, THREE.Vector3>();
+    const items = new Map<number, Item>();
+    row.forEach((d, i) => {
+      if (d) {
+        want.set(d.uid, this.slotPos(i));
+        items.set(d.uid, d);
       }
-      p.lift = 0;
-      live.push(p);
     });
-    // Keep leaving pieces until they are gone.
-    this.pieces = [...this.pieces.filter((p) => p.leaving), ...live];
-    return opts.instant ? 0 : longest;
+    gaps.forEach((g, gi) =>
+      g.forEach((c, k) => {
+        want.set(c.uid, this.gapPos(gi, k));
+        items.set(c.uid, c);
+      }),
+    );
+    for (const p of this.pieces) {
+      if (p.leaving || want.has(p.uid)) continue;
+      p.leaving = true;
+      this.moveTo(p, HAND_SPOT, now, instant ? 0.01 : 0.3, 0.8);
+    }
+    for (const [uid, spot] of want) {
+      let p = this.pieces.find((x) => x.uid === uid && !x.leaving);
+      if (!p) {
+        const it = items.get(uid)!;
+        p = this.makePiece(it);
+        this.pieces.push(p);
+        p.group.position.copy(instant ? spot : HAND_SPOT);
+        this.idleFace(p, it, now);
+        this.moveTo(p, spot, now, instant ? 0.01 : 0.32, 0.9);
+      } else if (!p.to.equals(spot)) this.moveTo(p, spot, now, 0.25, 0.4);
+    }
   }
 
-  setSelected(indexes: Iterable<number>): void {
-    this.selected = new Set(indexes);
-    const live = this.pieces.filter((p) => !p.leaving);
-    live.forEach((p, i) => (p.ring.visible = this.selected.has(i)));
+  private idleFace(p: Piece, it: Item, now: number): void {
+    if (p.token) p.token.flip(true, now, 0.01);
+    else if (it.kind === 'coin') p.die!.roll(1, now, 0.01);
+    else {
+      const top = it.size >= 6 ? 100 : [4, 6, 8, 12, 20, 30][it.size];
+      p.die!.roll(top - (it.shaved ?? 0), now, 0.01);
+    }
   }
 
-  /** A little hop for a die while it scores. */
-  bump(index: number): void {
-    const p = this.pieces.filter((x) => !x.leaving)[index];
+  /** Tumbles every die to its face and flips every coin, left to right. Returns the time it takes, in seconds. */
+  throwAll(row: (number | null)[], faces: (number | null)[], gaps: number[][], coins: boolean[][]): number {
+    const now = this.clock.getElapsedTime();
+    let end = 0;
+    row.forEach((uid, i) => {
+      if (uid === null) return;
+      const p = this.pieces.find((x) => x.uid === uid && !x.leaving);
+      if (!p?.die) return;
+      const delay = i * 0.09;
+      const len = 0.85 + Math.random() * 0.25;
+      p.die.roll(faces[i]!, now, delay + len, undefined, 1.3);
+      end = Math.max(end, delay + len);
+    });
+    gaps.forEach((g, gi) =>
+      g.forEach((uid, k) => {
+        const p = this.pieces.find((x) => x.uid === uid && !x.leaving);
+        if (!p) return;
+        const len = 0.7 + gi * 0.08 + k * 0.05;
+        if (p.token) p.token.flip(coins[gi][k], now, len);
+        else p.die?.roll(coins[gi][k] ? 1 : 0, now, len, undefined, 1.6);
+        end = Math.max(end, len);
+      }),
+    );
+    return end;
+  }
+
+  /** Lights the bridges for linked gaps (null hides them). */
+  showLinks(seams: Seam[] | null, upTo = Infinity): void {
+    this.bridges.forEach((b, g) => {
+      const s = seams?.[g];
+      const on = !!s && s.linked && g < upTo;
+      (b.material as THREE.MeshStandardMaterial).opacity = on ? 0.95 : 0;
+    });
+  }
+
+  /** A little hop for the piece in a slot or on a gap. */
+  bump(uid: number): void {
+    const p = this.pieces.find((x) => x.uid === uid && !x.leaving);
     if (p) p.bump = this.clock.getElapsedTime();
+  }
+
+  /** Sends every piece on the table to the discard. */
+  sweep(): number {
+    const now = this.clock.getElapsedTime();
+    this.pieces.forEach((p, k) => {
+      if (p.leaving) return;
+      p.leaving = true;
+      this.moveTo(p, DISCARD_SPOT, now + k * 0.04, 0.5, 1.4);
+    });
+    return 0.6;
   }
 
   shakeCamera(strength = 0.15, length = 0.3): void {
     this.shake = { start: this.clock.getElapsedTime(), length, strength };
   }
 
-  /** The table index of the die under a canvas point, or -1. */
+  /** The uid of the piece under a canvas point, or -1. */
   pick(x: number, y: number): number {
     const v = new THREE.Vector2((x / this.canvas.clientWidth) * 2 - 1, -(y / this.canvas.clientHeight) * 2 + 1);
     this.ray.setFromCamera(v, this.camera);
@@ -239,49 +336,66 @@ export class RunScene {
     for (const h of hits) {
       let o: THREE.Object3D | null = h.object;
       while (o && o.userData.uid === undefined) o = o.parent;
-      if (o) return live.findIndex((p) => p.group === o);
+      if (o) return o.userData.uid as number;
     }
-    // Generous: the nearest die within a little distance on the table plane counts too.
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const at = new THREE.Vector3();
     if (!this.ray.ray.intersectPlane(plane, at)) return -1;
     let best = -1;
-    let dist = 0.8;
-    live.forEach((p, i) => {
-      const d = p.to.distanceTo(at.clone().setY(0));
+    let dist = 0.7;
+    for (const p of live) {
+      const d = p.to.clone().setY(0).distanceTo(at);
       if (d < dist) {
         dist = d;
-        best = i;
+        best = p.uid;
       }
-    });
+    }
     return best;
   }
 
-  /** Screen position above die `index` (canvas pixels). */
-  screenOf(index: number): { x: number; y: number } | null {
-    const p = this.pieces.filter((x) => !x.leaving)[index];
-    if (!p) return null;
-    const pos = p.to.clone().setY(1.1 + p.lift);
-    const v = pos.project(this.camera);
+  /** The slot index under a canvas point, or -1. */
+  pickSlot(x: number, y: number): number {
+    const v = new THREE.Vector2((x / this.canvas.clientWidth) * 2 - 1, -(y / this.canvas.clientHeight) * 2 + 1);
+    this.ray.setFromCamera(v, this.camera);
+    const at = new THREE.Vector3();
+    if (!this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), at)) return -1;
+    for (let i = 0; i < this.slots; i++) if (this.slotPos(i).distanceTo(at) < 0.75) return i;
+    return -1;
+  }
+
+  private project(p: THREE.Vector3): { x: number; y: number } {
+    const v = p.clone().project(this.camera);
     return { x: (v.x * 0.5 + 0.5) * this.canvas.clientWidth, y: (-v.y * 0.5 + 0.5) * this.canvas.clientHeight };
+  }
+
+  /** Screen point above a slot (canvas pixels). */
+  slotScreen(i: number, lift = 1.2): { x: number; y: number } {
+    return this.project(this.slotPos(i).setY(lift));
+  }
+
+  /** Screen point for a gap's label: on the felt between the two dice, just behind the coin rest. */
+  gapScreen(g: number): { x: number; y: number } {
+    const p = this.gapPos(g);
+    return this.project(new THREE.Vector3(p.x, 0.05, REST_Z + 0.55));
+  }
+
+  /** Screen point just in front of a gap's coin rest. */
+  restScreen(g: number): { x: number; y: number } {
+    return this.project(this.gapPos(g).setZ(REST_Z + 0.55));
   }
 
   render(): void {
     const now = this.clock.getElapsedTime();
     const gone: Piece[] = [];
-    const live = this.pieces.filter((p) => !p.leaving);
     for (const p of this.pieces) {
       const t = p.t1 > p.t0 ? Math.min(1, Math.max(0, (now - p.t0) / (p.t1 - p.t0))) : 1;
       const e = 1 - (1 - t) ** 3;
       p.group.position.x = p.from.x + (p.to.x - p.from.x) * e;
       p.group.position.z = p.from.z + (p.to.z - p.from.z) * e;
-      const i = live.indexOf(p);
-      const want = !p.leaving && this.selected.has(i) ? UP_LIFT : 0;
-      p.lift += (want - p.lift) * 0.25;
       const tb = now - p.bump;
-      const hop = tb >= 0 && tb < 0.3 ? Math.sin((tb / 0.3) * Math.PI) * 0.45 : 0;
-      p.group.position.y = p.lift + hop + (p.leaving ? Math.sin(t * Math.PI) * 1.2 : 0);
-      if (p.leaving) p.group.scale.setScalar(Math.max(0.01, 1 - t * 0.7));
+      const hop = tb >= 0 && tb < 0.3 ? Math.sin((tb / 0.3) * Math.PI) * 0.4 : 0;
+      p.group.position.y = p.from.y + (p.to.y - p.from.y) * e + Math.sin(t * Math.PI) * p.arc + hop;
+      if (p.leaving) p.group.scale.setScalar(Math.max(0.01, 1 - t * 0.75));
       p.die?.update(now);
       p.token?.update(now);
       if (p.leaving && t >= 1) gone.push(p);
@@ -301,3 +415,5 @@ export class RunScene {
     this.post.enabled = on;
   }
 }
+
+export { BAG_SPOT };
