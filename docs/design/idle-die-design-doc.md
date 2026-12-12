@@ -416,7 +416,7 @@ All three sources: **sold in the shop**, **found by merging** (a merge can rarel
 
 Forest asked for "mystery dice bags that have various mystery themed dice with rarities and chasers". This is the first themed-dice system in the game. The full odds sheet is in the project files (`design/mystery-bag-odds.md`), and every number lives in `src/core/bags.ts`.
 
-- **Bags.** Three bags in the shop from the d6 on, bought with **Tokens** only: the Linen pouch (1 die, 300 Tokens, +15% per pouch bought), the Velvet bag (3 dice, one Uncommon or better, 5,000 Tokens, +25%) and the Starlit satchel (5 dice, one Rare or better, 60,000 Tokens, +40%). No real money is involved anywhere, in line with the rule that monetization stays out of the design until near release.
+- **Bags.** Three bags in the shop from the d6 on, bought with **Tokens** only: the Linen pouch (1 die, 400 Tokens, +15% per pouch bought), the Velvet bag (3 dice, one Uncommon or better, 6,750 Tokens, +25%) and the Starlit satchel (5 dice, one Rare or better, 80,000 Tokens, +40%). No real money is involved anywhere, in line with the rule that monetization stays out of the design until near release.
 - **Rarities.** Common, Uncommon, Rare, Epic, Legendary. Per die: pouch 70 / 22 / 6.5 / 1.3 / 0.2%, Velvet bag 50 / 30 / 15 / 4.2 / 0.8%, satchel 30 / 35 / 24 / 9 / 2%.
 - **Chasers.** Any die can come as a chaser, a shimmering version that pays double and counts double for its theme: 1%, 2% and 4% per die for the three bags.
 - **Streaks.** After 12 dice in a row below Rare the next is Rare or better. Every die without a chaser adds 0.1% to the chaser chance until one drops.
