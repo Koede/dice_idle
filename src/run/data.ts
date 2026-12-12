@@ -260,7 +260,7 @@ export const RULES = {
   diePrice: [2, 3, 4, 6, 9, 12, 18],
   coinPrice: [2, 3, 5, 7, 10],
   tokenCoinPrice: 6,
-  themedDiePrice: 5,
+  themedDiePrice: 7,
   stallWeights: { relic: 35, die: 25, coin: 20, charm: 20 },
   ledgerChance: 0.3,
   /** Which sizes the shop stocks, by Ante: the biggest die size on offer. */
