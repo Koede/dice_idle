@@ -90,9 +90,9 @@ export interface BagDef {
 }
 
 export const BAGS: BagDef[] = [
-  { id: 'pouch', name: 'Linen pouch', flavor: 'One die, wrapped in a scrap of cloth.', dice: 1, odds: [0.7, 0.22, 0.065, 0.013, 0.002], chase: 0.01, floor: 0, base: 300, growth: 1.15 },
-  { id: 'bag', name: 'Velvet bag', flavor: 'Three dice. One is Uncommon or better.', dice: 3, odds: [0.5, 0.3, 0.15, 0.042, 0.008], chase: 0.02, floor: 1, base: 5000, growth: 1.25 },
-  { id: 'satchel', name: 'Starlit satchel', flavor: 'Five dice. One is Rare or better.', dice: 5, odds: [0.3, 0.35, 0.24, 0.09, 0.02], chase: 0.04, floor: 2, base: 60000, growth: 1.4 },
+  { id: 'pouch', name: 'Linen pouch', flavor: 'One die, wrapped in a scrap of cloth.', dice: 1, odds: [0.7, 0.22, 0.065, 0.013, 0.002], chase: 0.01, floor: 0, base: 600, growth: 1.15 },
+  { id: 'bag', name: 'Velvet bag', flavor: 'Three dice. One is Uncommon or better.', dice: 3, odds: [0.5, 0.3, 0.15, 0.042, 0.008], chase: 0.02, floor: 1, base: 10000, growth: 1.25 },
+  { id: 'satchel', name: 'Starlit satchel', flavor: 'Five dice. One is Rare or better.', dice: 5, odds: [0.3, 0.35, 0.24, 0.09, 0.02], chase: 0.04, floor: 2, base: 120000, growth: 1.4 },
 ];
 
 export const BAG_RULES = {
