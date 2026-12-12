@@ -426,15 +426,15 @@ describe('mystery bags', () => {
   it('a bag costs Tokens, gives a die, and the next one of its kind is dearer', () => {
     const g = atD6(seq(...die(0.1, 0.99, 0)));
     const price = g.bagCost('pouch');
-    expect(price).toBe(400);
+    expect(price).toBe(300);
     const got = g.openBag('pouch')!;
     expect(got).toHaveLength(1);
     expect(got[0]).toMatchObject({ outcome: 'new', chase: false, stars: 0 });
     expect(got[0].def.id).toBe('moss-d6');
     expect(g.state.tokens).toBe(1e9 - price);
     expect(g.state.mystery['moss-d6']).toEqual({ stars: 0, chase: false });
-    expect(g.bagCost('pouch')).toBe(Math.ceil(400 * 1.15));
-    expect(g.bagCost('bag')).toBe(6750);
+    expect(g.bagCost('pouch')).toBe(Math.ceil(300 * 1.15));
+    expect(g.bagCost('bag')).toBe(5000);
   });
 
   it('cannot be opened without the Tokens, or before the d6', () => {
