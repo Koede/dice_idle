@@ -275,6 +275,41 @@ describe('the table', () => {
     expect(s.hand).toContain(coin);
   });
 
+  it('rearranging: dice move or swap between slots, a hand die can replace one, coins hop between gaps', () => {
+    const run = atTable(3, (r) => r.state.bag.push({ uid: 999, kind: 'coin', size: 0 }, { uid: 998, kind: 'coin', size: 0 }));
+    const s = run.state;
+    s.hand = [...handDice(run), 999, 998];
+    const [a, b, c, d] = handDice(run);
+    run.place(a);
+    run.place(b);
+    run.place(c);
+    run.place(999, 0);
+    expect(s.gaps[0]).toEqual([999]);
+    // Move a coin to another open gap; it can't go to a gap that isn't open.
+    expect(run.moveCoin(999, 1)).toBe(true);
+    expect(s.gaps).toEqual([[], [999], [], []]);
+    expect(run.moveCoin(999, 3)).toBe(false);
+    expect(run.moveCoin(999, 1)).toBe(false);
+    // Swap two dice in the row: coins stay.
+    expect(run.moveDie(0, 2)).toBe(true);
+    expect(s.row.slice(0, 3)).toEqual([c, b, a]);
+    expect(s.gaps[1]).toEqual([999]);
+    // Move a die to an empty slot: the coins that lost a neighbor come back to the hand.
+    expect(run.moveDie(2, 4)).toBe(true);
+    expect(s.row).toEqual([c, b, null, null, a]);
+    expect(s.gaps[1]).toEqual([]);
+    expect(s.hand).toContain(999);
+    // A die from the hand replaces the one in a slot; the old one goes to the hand.
+    const before = run.piecesHeld();
+    expect(run.swapInDie(d, 0)).toBe(true);
+    expect(s.row[0]).toBe(d);
+    expect(s.hand).toContain(c);
+    expect(s.hand).not.toContain(d);
+    expect(run.piecesHeld()).toBe(before);
+    expect(run.swapInDie(c, 3)).toBe(false); // empty slot: use place
+    expect(run.swapInDie(a, 0)).toBe(false); // not in the hand
+  });
+
   it('a throw holds at most 6 pieces, unless the Coin sack frees the coins', () => {
     const run = atTable(4, (r) => {
       r.state.bag = [...Array(5)].map((_, i) => ({ uid: 500 + i, kind: 'die', size: 1 }) as Item).concat([...Array(5)].map((_, i) => ({ uid: 600 + i, kind: 'coin', size: 0 }) as Item));

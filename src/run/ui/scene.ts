@@ -46,6 +46,7 @@ export class RunScene {
   private look = new THREE.Vector3(0, 0, 0.8);
   private shake = { start: -10, length: 0, strength: 0 };
   private slots = 5;
+  private dropMark: THREE.Mesh;
   narrow = false;
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -74,6 +75,14 @@ export class RunScene {
     this.scene.add(fill);
     this.room = buildRoom(this.scene);
     this.scene.add(this.felt);
+    this.dropMark = new THREE.Mesh(
+      new THREE.RingGeometry(0.5, 0.64, 40),
+      new THREE.MeshBasicMaterial({ color: '#9be86a', transparent: true, opacity: 0.95, depthTest: false }),
+    );
+    this.dropMark.rotation.x = -Math.PI / 2;
+    this.dropMark.renderOrder = 5;
+    this.dropMark.visible = false;
+    this.scene.add(this.dropMark);
     this.post = new PostFx(this.renderer, this.scene, this.camera);
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -361,6 +370,44 @@ export class RunScene {
     if (!this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), at)) return -1;
     for (let i = 0; i < this.slots; i++) if (this.slotPos(i).distanceTo(at) < 0.75) return i;
     return -1;
+  }
+
+  /** The gap index under a canvas point (on the felt in front of the row, between two dice), or -1. */
+  pickGap(x: number, y: number): number {
+    const v = new THREE.Vector2((x / this.canvas.clientWidth) * 2 - 1, -(y / this.canvas.clientHeight) * 2 + 1);
+    this.ray.setFromCamera(v, this.camera);
+    const at = new THREE.Vector3();
+    if (!this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), at)) return -1;
+    if (at.z < ROW_Z - 0.5 || at.z > REST_Z + 1) return -1;
+    let best = -1;
+    let dist = this.spacing() * 0.55;
+    for (let g = 0; g < this.slots - 1; g++) {
+      const d = Math.abs(this.gapPos(g).x - at.x);
+      if (d < dist) {
+        dist = d;
+        best = g;
+      }
+    }
+    return best;
+  }
+
+  /** Shows a ring on a slot or a gap rest while something is dragged over it (null hides it). */
+  setDrop(target: { kind: 'slot' | 'gap'; index: number; ok: boolean } | null): void {
+    if (!target) {
+      this.dropMark.visible = false;
+      return;
+    }
+    const p = target.kind === 'slot' ? this.slotPos(target.index) : this.gapPos(target.index);
+    this.dropMark.position.set(p.x, 0.06, p.z);
+    this.dropMark.scale.setScalar(target.kind === 'slot' ? 1.05 : 0.62);
+    (this.dropMark.material as THREE.MeshBasicMaterial).color.set(target.ok ? '#9be86a' : '#e8604a');
+    this.dropMark.visible = true;
+  }
+
+  /** Hides or shows the piece with this uid (while a copy of it is being dragged). */
+  setHeld(uid: number, held: boolean): void {
+    const p = this.pieces.find((x) => x.uid === uid && !x.leaving);
+    if (p) p.group.visible = !held;
   }
 
   private project(p: THREE.Vector3): { x: number; y: number } {
