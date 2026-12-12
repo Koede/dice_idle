@@ -133,6 +133,9 @@ export function dockHtml(tabs: TabInfo[], open: TabId | null, fresh: ReadonlySet
     .join('');
 }
 
+/** Shown on screens with a mouse; touch screens have no shift key. */
+const BULK_HINT = '<p class="cap bulkhint">Shift-click a price to buy as many as you can afford.</p>';
+
 // Buttons that count as "something to do here" for the dot on a tab.
 const ACTIONABLE = /<button[^>]*data-act="(buy|coin|bill|upgrade|helper|token|perk|bag|mergeGrade|mergeUp|mergeHand|recast)"[^>]*>/g;
 function hasAction(html: string): boolean {
@@ -152,7 +155,9 @@ export function renderTabs(game: Game): TabInfo[] {
     ['bags', 'Bags', 'Mystery bags', bagShopHtml(game, fmt)],
     ['recast', 'Recast', 'Recast', recastHtml(game, fmt)],
   ];
-  return defs.filter(([, , , html]) => html).map(([id, label, title, html]) => ({ id, label, title, html, ready: hasAction(html) }));
+  return defs
+    .filter(([, , , html]) => html)
+    .map(([id, label, title, html]) => ({ id, label, title, html: id === 'merge' ? html : html + BULK_HINT, ready: hasAction(html) }));
 }
 
 // ---------- the sheets ----------
