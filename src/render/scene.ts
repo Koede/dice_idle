@@ -13,10 +13,10 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 /** Helpers are drawn this big, standing on the shop floor with the table at their waist. */
 // Helpers are drawn from the waist up and stand just behind the rim, so the table hides their legs.
-/** How far from the middle of the table the mystery dice sit. */
-const MYSTERY_RING = 5.0;
-/** At most this many mystery dice sit on the table (the best ones); the rest still roll and pay, off to the side. */
+/** At most this many mystery dice are drawn (the best ones); the rest still roll and pay. */
 const MYSTERY_VISIBLE = 30;
+/** The most dice drawn on the table at once, the pile and the mystery dice together. */
+const TABLE_VISIBLE = 60;
 const HELPER_W = 2.32;
 const HELPER_H = 2.9;
 const HELPER_Y = -0.2 + HELPER_H / 2;
@@ -235,24 +235,17 @@ export class TableScene {
     return slots;
   }
 
-  /** Mystery dice sit in a ring near the rim, the best ones at the front. */
-  private mysterySlots(count: number): THREE.Vector3[] {
-    const slots: THREE.Vector3[] = [];
-    for (let i = 0; i < count; i++) {
-      // Alternate left and right of the front of the table.
-      const step = (i % 2 ? 1 : -1) * Math.ceil(i / 2);
-      const a = Math.PI / 2 + (step * 2 * Math.PI) / 30;
-      slots.push(new THREE.Vector3(Math.cos(a) * MYSTERY_RING, 0, Math.sin(a) * MYSTERY_RING * 0.85 + 0.3));
-    }
-    return slots;
+  /** Which of `total` pile slots the mystery dice take: spread evenly, so they are mixed in with the rest of the pile. */
+  private mysteryPositions(total: number, count: number): number[] {
+    return Array.from({ length: count }, (_, j) => Math.min(total - 1, Math.floor(((j + 0.5) * total) / count)));
   }
 
   /** Rebuilds the meshes when the set of owned dice changes. */
   private sync(): void {
     const s = this.game.state;
     const themed = this.game.ownedMystery().slice(0, MYSTERY_VISIBLE);
-    // With mystery dice on the outer ring, the pile keeps to the three rings inside it.
-    const cap = themed.length ? Math.min(BAL.maxVisiblePileDice, 38) : BAL.maxVisiblePileDice;
+    // The mystery dice are part of the pile, so they share its room on the table.
+    const cap = Math.min(BAL.maxVisiblePileDice, TABLE_VISIBLE - themed.length);
     const visible: { tier: number; grade: number }[] = [];
     for (let tier = DICE.length - 1; tier >= 0; tier--) {
       for (let grade = gradesFor(tier).length - 1; grade >= 0; grade--) {
@@ -275,13 +268,15 @@ export class TableScene {
     }
     this.hand = new DieVisual(s.handTier, s.handGrade, new THREE.Vector3(0, 0, 0.3));
     this.scene.add(this.hand.mesh);
-    const slots = this.pileSlots(visible.length);
-    this.pile = visible.slice(0, slots.length).map((v, i) => new DieVisual(v.tier, v.grade, slots[i]));
+    const slots = this.pileSlots(visible.length + themed.length);
+    const spots = new Set(this.mysteryPositions(slots.length, Math.min(themed.length, slots.length)));
+    const free = slots.map((_, i) => i).filter((i) => !spots.has(i));
+    this.pile = visible.slice(0, free.length).map((v, i) => new DieVisual(v.tier, v.grade, slots[free[i]]));
     for (const d of this.pile) this.scene.add(d.mesh);
-    const ring = this.mysterySlots(themed.length);
-    this.mystery = themed.map(({ def, own }, i) => {
+    const mine = [...spots].sort((a, b) => a - b);
+    this.mystery = themed.slice(0, mine.length).map(({ def, own }, i) => {
       const look = THEMES.find((t) => t.id === def.theme)!.look;
-      return new DieVisual(def.tier, 0, ring[i], DIE_SCALE, { id: def.id, ...look, chase: own.chase });
+      return new DieVisual(def.tier, 0, slots[mine[i]], DIE_SCALE, { id: def.id, ...look, chase: own.chase });
     });
     for (const d of this.mystery) this.scene.add(d.mesh);
     if (this.physics) this.placeForPhysics(old);
