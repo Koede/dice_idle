@@ -246,15 +246,15 @@ document.body.appendChild(bagLayer);
 let bagTimers: number[] = [];
 
 /** Opens a bag on screen: it shakes, bursts, and hands out its dice one card at a time. */
-function revealBag(id: BagId, reveals: BagReveal[]): void {
+function revealBag(id: BagId, reveals: BagReveal[], bags = 1): void {
   const bag = BAGS.find((b) => b.id === id)!;
   bagTimers.forEach((t) => clearTimeout(t));
   bagTimers = [];
   bagLayer.hidden = false;
   bagLayer.className = '';
   bagLayer.innerHTML = `<div class="headline"></div>
-    <div class="sackwrap"><div class="sack ${id}"><div class="neck"></div><div class="tie"></div></div><div class="bagname">${bag.name}</div></div>
-    <div class="cards"></div>
+    <div class="sackwrap"><div class="sack ${id}"><div class="neck"></div><div class="tie"></div></div><div class="bagname">${bag.name}${bags > 1 ? ` ×${bags}` : ''}</div></div>
+    <div class="cards ${reveals.length > 6 ? 'many' : ''}"></div>
     <div class="foot"><span class="skip">Click to hurry</span><button hidden>Lovely</button></div>`;
   const cards = bagLayer.querySelector<HTMLElement>('.cards')!;
   const headline = bagLayer.querySelector<HTMLElement>('.headline')!;
@@ -312,7 +312,9 @@ function revealBag(id: BagId, reveals: BagReveal[]): void {
       confetti(sack.left + sack.width / 2, sack.top + sack.height / 2, 18, 0.7, true);
     }, 720),
   );
-  reveals.forEach((_, i) => bagTimers.push(window.setTimeout(() => show(), 980 + i * 620)));
+  // A big haul is dealt out faster.
+  const step = reveals.length > 6 ? 180 : 620;
+  reveals.forEach((_, i) => bagTimers.push(window.setTimeout(() => show(), 980 + i * step)));
   bagLayer.onclick = (ev) => {
     if ((ev.target as HTMLElement).closest('button')) {
       bagLayer.hidden = true;
@@ -351,20 +353,45 @@ window.addEventListener('keydown', (ev) => {
   }
 });
 
-function handleAction(act: string, arg: string, el?: Element): void {
+/** The most things one shift-click will buy, so a huge pile of Credit can't freeze the page. */
+const BULK_CAP = 1000;
+/** The most dice one shift-click on a bag will open, so the reveal stays readable. */
+const BULK_BAG_DICE = 15;
+
+/**
+ * Buys with `buy` once, or, when shift is held, again and again until it fails (not enough
+ * money, or the item is maxed). Each call pays the price of that moment, so the growing price
+ * is summed correctly. Returns how many were bought.
+ */
+function buyRepeated(buy: () => boolean, bulk: boolean): number {
+  let n = 0;
+  while (n < (bulk ? BULK_CAP : 1) && buy()) n++;
+  return n;
+}
+
+function handleAction(act: string, arg: string, el?: Element, bulk = false): void {
   let ok = true;
   switch (act) {
-    case 'buy': ok = game.buyDie(Number(arg)); break;
-    case 'coin': ok = game.buyCoin(Number(arg)); break;
-    case 'bill': ok = game.buyBill(Number(arg)); break;
-    case 'upgrade': ok = game.buyUpgrade(arg as UpgradeId); break;
-    case 'helper': ok = game.hireHelper(arg as HelperId); break;
-    case 'token': ok = game.buyTokenUpgrade(arg as TokenUpgradeId); break;
-    case 'perk': ok = game.buyPerk(arg as PerkId); break;
+    // Stepping up to a bigger hand die is a one-off: shift-click buys just that one.
+    case 'buy': ok = buyRepeated(() => game.buyDie(Number(arg)), bulk && Number(arg) <= game.state.handTier) > 0; break;
+    case 'coin': ok = buyRepeated(() => game.buyCoin(Number(arg)), bulk) > 0; break;
+    case 'bill': ok = buyRepeated(() => game.buyBill(Number(arg)), bulk) > 0; break;
+    case 'upgrade': ok = buyRepeated(() => game.buyUpgrade(arg as UpgradeId), bulk) > 0; break;
+    case 'helper': ok = buyRepeated(() => game.hireHelper(arg as HelperId), bulk) > 0; break;
+    case 'token': ok = buyRepeated(() => game.buyTokenUpgrade(arg as TokenUpgradeId), bulk) > 0; break;
+    case 'perk': ok = buyRepeated(() => game.buyPerk(arg as PerkId), bulk) > 0; break;
     case 'bag': {
       unlockAudio();
-      const reveals = game.openBag(arg as BagId);
-      if (reveals) revealBag(arg as BagId, reveals);
+      const reveals: BagReveal[] = [];
+      let opened = 0;
+      for (;;) {
+        const r = game.openBag(arg as BagId);
+        if (!r) break;
+        reveals.push(...r);
+        opened++;
+        if (!bulk || reveals.length >= BULK_BAG_DICE) break;
+      }
+      if (reveals.length) revealBag(arg as BagId, reveals, opened);
       drawUi(true);
       return;
     }
@@ -501,7 +528,8 @@ const press = (ev: Event) => {
   const tab = target.closest<HTMLElement>('[data-tab]');
   if (tab) return toggleTab(tab.dataset.tab!);
   const el = target.closest<HTMLElement>('[data-act]');
-  if (el && !(el as HTMLButtonElement).disabled) handleAction(el.dataset.act!, el.dataset.arg ?? '', el);
+  // Shift-click buys everything you can afford of that item.
+  if (el && !(el as HTMLButtonElement).disabled) handleAction(el.dataset.act!, el.dataset.arg ?? '', el, (ev as MouseEvent).shiftKey);
 };
 for (const panel of [sheet, dock, hud]) {
   panel.addEventListener('pointerdown', (ev) => {
