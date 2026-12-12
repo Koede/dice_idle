@@ -812,6 +812,8 @@ export class Game {
     if (!this.helperVisible(id) || this.state.helpers[id] >= d.max) return false;
     if (!this.spend(this.helperCost(id))) return false;
     this.state.helpers[id]++;
+    // Old Marrow's first hire turns auto-merge on; the toggle stays for pausing it.
+    if (id === 'smith') this.state.autoMerge = true;
     return true;
   }
 
