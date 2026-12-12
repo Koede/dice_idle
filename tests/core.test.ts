@@ -635,7 +635,7 @@ describe('bills and the token coin', () => {
     expect(coin.tokens).toBe(0);
   });
 
-  it('bills pay interest every second, including offline', () => {
+  it('bills pay interest every second, and only part of it while away', () => {
     const now = 1_000_000_000;
     const g = new Game(newState(now), high);
     g.state.pips = 1e6;
@@ -653,7 +653,7 @@ describe('bills and the token coin', () => {
     expect(g.state.pips).toBeCloseTo(before + perSec * 2);
     g.state.lastSeen = now;
     const away = g.applyOffline(now + 3600_000)!;
-    expect(away.earned).toBeCloseTo(perSec * 3600);
+    expect(away.earned).toBeCloseTo(perSec * BAL.billOfflineShare * 3600);
     expect(g.buyBill(7)).toBe(false);
   });
 

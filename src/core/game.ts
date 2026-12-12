@@ -561,7 +561,9 @@ export class Game {
     if (elapsed < BAL.offlineMinSeconds) return null;
     const cap = this.offlineCapHours() * 3600;
     const seconds = Math.min(elapsed, cap);
-    const earned = this.incomePerSecond() * seconds;
+    // Bill interest pays only part of its rate while you are away; rolls and helpers pay as before.
+    const perSecond = this.incomePerSecond() - this.billIncome() * (1 - BAL.billOfflineShare);
+    const earned = perSecond * seconds;
     if (earned <= 0) return null;
     this.earn(earned);
     this.state.goalFrom += earned;
