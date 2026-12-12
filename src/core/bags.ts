@@ -3,7 +3,7 @@ import { BAL, tierOf } from './data';
 // Mystery dice bags. A bag holds themed dice of five rarities, and now and then a chaser:
 // a rare shimmering version of a die. Bags are bought with Tokens only.
 // The dice you find roll with your pile and pay a share of what your hand die pays.
-// They score on their own (they are not part of combos), and owning more of one theme strengthens that theme.
+// They sit mixed in with the pile on the table. They score on their own (they are not part of combos), and owning more of one theme strengthens that theme.
 
 /**
  * share: what a die of this rarity pays, as a share of what the die in your hand pays.
