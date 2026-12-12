@@ -694,6 +694,17 @@ describe('helper quirks', () => {
     expect(heads / n).toBeLessThan(0.86);
   });
 
+  it('hiring Old Marrow turns auto-merge on, and the toggle can still pause it', () => {
+    const g = new Game(newState(), high);
+    g.state.handTier = tierOf('d10');
+    g.state.pips = 1e30;
+    expect(g.state.autoMerge).toBe(false);
+    expect(g.hireHelper('smith')).toBe(true);
+    expect(g.state.autoMerge).toBe(true);
+    g.state.autoMerge = false;
+    expect(g.state.autoMerge).toBe(false);
+  });
+
   it('Marlo adds interest to bills, and Old Marrow pays for merges', () => {
     const g = new Game(newState(), high);
     g.state.bills['10'] = 1;
