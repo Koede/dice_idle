@@ -335,6 +335,11 @@ ul.rules li { margin: 5px 0; }
 .mcard .out { font-size: 12px; color: var(--muted); margin-top: 6px; min-height: 16px; }
 .mcard .out b { color: var(--good); }
 @keyframes cardPop { 0% { transform: scale(0.3) translateY(-60px) rotate(-8deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+#bagreveal .cards.many { gap: 8px; max-width: 980px; min-height: 0; max-height: 52dvh; overflow-y: auto; }
+#bagreveal .cards.many .mcard { width: 118px; padding: 12px 6px 8px; }
+#bagreveal .cards.many .mcard .name { font-size: 14px; }
+.bulkhint { display: none; }
+@media (hover: hover) and (pointer: fine) { .bulkhint { display: block; } }
 #bagreveal .foot { height: 40px; color: var(--muted); font-size: 13px; }
 #bagreveal .foot button { font-size: 16px; padding: 9px 26px; }
 
