@@ -103,7 +103,7 @@ export const GRADES: GradeDef[] = [
   { name: 'Flawless', mult: 9 },
 ];
 
-/** Dollar bills. They are not rolled: they pay interest every second, even while you are away. */
+/** Dollar bills. They are not rolled: they pay interest every second while you play, and only a share of it while you are away. */
 export const BILLS = [1, 5, 10, 20, 50, 100] as const;
 
 export const BAL = {
@@ -122,7 +122,9 @@ export const BAL = {
   billPriceGrowth: 1.1,
   billBulkDiscount: [1, 0.96, 0.92, 0.88, 0.84, 0.8],
   /** Credit per second paid per dollar held, before the hand die's size and payout upgrades scale it. */
-  billRate: 0.05,
+  billRate: 0.025,
+  /** Share of bill interest that still pays while the game is closed. Logging off used to pay bills in full, so buying bills and walking away was the whole game. */
+  billOfflineShare: 0.5,
   /** The first coins bought cost this share of the shop price (the first Goblin groat is 10 instead of 15), rising back to the full price by the coin after `openingCoins`. */
   openingPriceShare: 2 / 3,
   openingCoins: 6,
