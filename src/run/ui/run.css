@@ -3,7 +3,7 @@ body.run-mode #app { display: none; }
 #run-app { position: fixed; inset: 0; }
 .r-stage { position: absolute; inset: 0; overflow: hidden; }
 .r-stage::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 150px; background: linear-gradient(rgba(10, 6, 4, 0.78), rgba(10, 6, 4, 0)); pointer-events: none; z-index: 1; }
-#r-scene { width: 100%; height: 100%; display: block; cursor: pointer; }
+#r-scene { width: 100%; height: 100%; display: block; cursor: pointer; touch-action: none; }
 
 /* ---------- HUD ---------- */
 .r-hud { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 10px 12px; z-index: 4; pointer-events: none; }
@@ -221,7 +221,15 @@ ul.rules li { margin: 5px 0; }
 .h-tile.coin { border-color: #c99a2e; }
 .h-tile small { font-size: 11px; font-weight: bold; color: #e8d9bc; }
 .h-tile i { position: absolute; top: 2px; left: 5px; font-size: 9px; font-style: normal; color: var(--muted); }
+.h-tile { touch-action: none; cursor: grab; -webkit-touch-callout: none; }
 .h-tile:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45); }
+.h-tile.drag-src { opacity: 0.3; }
+
+/* dragging a die or coin */
+.r-ghost { position: fixed; left: 0; top: 0; z-index: 30; pointer-events: none; filter: drop-shadow(0 8px 6px rgba(0, 0, 0, 0.55)); will-change: transform; }
+.r-ghost[hidden] { display: none; }
+.r-bottom.dragging .r-hand { outline: 2px dashed rgba(155, 232, 106, 0.55); outline-offset: 4px; border-radius: 14px; }
+.r-bottom.out-over .r-hand { outline-style: solid; background: rgba(155, 232, 106, 0.14); }
 .b-clear { min-width: 80px !important; background: linear-gradient(#5a4030, #3a2618); }
 @media (max-width: 420px) { .h-tile { width: 48px; } .o-stat { min-width: 54px; padding: 3px 5px; } .o-stat b { font-size: 16px; } }
 

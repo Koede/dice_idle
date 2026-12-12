@@ -7,7 +7,7 @@ import { bill, charmIcon, deedIcon, faceRange, itemIcon, itemName, itemTags, pou
 import { Run, roundName, type Offer, type ThrowOutcome } from '../run';
 import { loadRunSave, storeRunSave, type RunSave } from '../save';
 import { settleRun, startAvailable, startRun, unlock, unlockables } from '../meta';
-import { CHAIN_MULT, COINS, COMBOS, DEEDS, MARKS, POUCHES, RULES, STARTS, bossDef, charmDef, comboDef, relicDef, type Charm, type RelicId, type StartId } from '../data';
+import { CHAIN_MULT, COINS, COMBOS, DEEDS, MARKS, POUCHES, RULES, STARTS, bossDef, charmDef, comboDef, relicDef, type Charm, type Item, type RelicId, type StartId } from '../data';
 import type { Odds } from '../row';
 import { arpeggio, chime, clack, coin, fanfare, setMuted, unlockAudio } from '../../audio';
 
@@ -163,7 +163,7 @@ export function startRunMode(): void {
     const r = run!;
     if (!r.diceOnRow()) {
       const first = save.meta.runs === 0 && r.state.ante === 1 && r.state.round === 0 && r.state.throwsLeft === r.throwsPerTable();
-      return `<div class="p-hint">${first ? 'Tap dice to put them in the row. Faces 2 or less apart link into chains. Two 1s is a Bust.' : 'Pick the dice for this throw'}</div>`;
+      return `<div class="p-hint">${first ? 'Tap or drag dice into the row. Faces 2 or less apart link into chains. Two 1s is a Bust.' : 'Pick the dice for this throw'}</div>`;
     }
     if (fog()) return `<div class="odds fog"><span>The Fog hides the odds</span></div>`;
     const o = odds!;
@@ -475,7 +475,7 @@ export function startRunMode(): void {
   function rulesHtml(): string {
     return `<div class="o-panel"><div class="o-head"><h2>How to play</h2>${btn('closeSub', '✕', { cls: 'x' })}</div>
       <ul class="rules">
-        <li>Tap dice from your hand to put them in the row. Tap a coin to rest it on a gap between two dice. One throw holds up to ${RULES.pieces} pieces.</li>
+        <li>Tap dice from your hand to put them in the row, or drag them onto a slot. Tap a coin, or drag it, to rest it on a gap between two dice. Drag pieces already on the row to move or swap them, or drag one back to your hand. One throw holds up to ${RULES.pieces} pieces.</li>
         <li><b>Throw</b>, and fate decides. Dice next to each other link when their faces land ${RULES.reach} or less apart, or when a coin on their gap lands heads.</li>
         <li>Linked dice make a chain. A chain scores its faces plus heads coins, times its Mult. Longer chains multiply far more. Twins, Stairs, Rainbows, Bridges and Clean sweeps multiply again.</li>
         <li>A 1 is a dud: it scores nothing and breaks both links. <b>Two duds is a Bust</b>: the throw scores nothing and you lose a quarter of this table's Credit.</li>
@@ -705,11 +705,16 @@ export function startRunMode(): void {
     drawBottom();
   }
 
-  function placeItem(uid: number): void {
+  function placeItem(uid: number, at?: number): void {
     if (!atTable() || busy || !run) return;
     const it = run.item(uid);
     if (!it) return;
-    if (run.place(uid)) {
+    if (it.kind === 'die' && at !== undefined && at === run.hole()) {
+      toast('The hole takes nothing');
+      clack(0.05);
+      return;
+    }
+    if (run.place(uid, at)) {
       clack(0.08);
       afterRowChange();
       return;
@@ -717,23 +722,186 @@ export function startRunMode(): void {
     // Say why not.
     if (it.kind === 'coin') {
       const open = run.state.gaps.some((_, g) => run!.gapOpen(g));
-      toast(!open ? 'A coin rests on a gap between two dice' : `One throw holds ${run.piecesLimit()} pieces`);
+      toast(!open ? 'A coin rests on a gap between two dice' : at !== undefined && !run.gapOpen(at) ? 'That gap is not open' : `One throw holds ${run.piecesLimit()} pieces`);
     } else toast(run.diceOnRow() >= run.state.row.filter((_, i) => i !== run!.hole()).length ? 'The row is full' : `One throw holds ${run.piecesLimit()} pieces`);
     clack(0.05);
   }
 
-  canvas.addEventListener('pointerup', (e) => {
-    unlockAudio();
-    if (!atTable() || busy || !run) return;
+  // ---------- drag and drop ----------
+  // Drag a die or coin from the hand onto a slot or gap, move or swap pieces already on the row, or drag one
+  // back down to the hand. A tap still works: the hand tile fills the next free spot, a placed piece comes back.
+
+  type DropTarget = { kind: 'slot' | 'gap'; index: number; ok: boolean } | { kind: 'out' } | { kind: 'none' };
+  interface Drag {
+    uid: number;
+    item: Item;
+    from: 'hand' | 'slot' | 'gap';
+    pointerId: number;
+    startX: number;
+    startY: number;
+    touch: boolean;
+    active: boolean;
+    tile: HTMLElement | null;
+  }
+  let drag: Drag | null = null;
+  let suppressClick = false;
+  const ghost = document.createElement('div');
+  ghost.className = 'r-ghost';
+  ghost.hidden = true;
+  root.appendChild(ghost);
+
+  const hotPoint = (d: Drag, e: PointerEvent) => ({ x: e.clientX, y: e.clientY - (d.touch ? 44 : 0) });
+
+  function canDrop(d: Drag, t: { kind: 'slot' | 'gap'; index: number }): boolean {
+    const r = run!;
+    const s = r.state;
+    if (t.kind === 'slot') {
+      if (t.index === r.hole()) return false;
+      if (d.from === 'slot') return true;
+      if (s.row[t.index] !== null) return true; // swaps with the die there
+      return r.diceOnRow() < r.piecesLimit() && r.piecesUsed() < r.piecesLimit();
+    }
+    if (d.from === 'gap') return s.gaps[t.index].includes(d.uid) || r.gapOpen(t.index);
+    return r.gapOpen(t.index) && (r.sack() || r.piecesUsed() < r.piecesLimit());
+  }
+
+  function dropTarget(d: Drag, cx: number, cy: number): DropTarget {
     const b = canvas.getBoundingClientRect();
-    const uid = scene.pick(e.clientX - b.left, e.clientY - b.top);
-    if (uid >= 0 && run.unplace(uid)) {
+    const x = cx - b.left;
+    const y = cy - b.top;
+    if (d.item.kind === 'die') {
+      const i = scene.pickSlot(x, y);
+      if (i >= 0) return { kind: 'slot', index: i, ok: canDrop(d, { kind: 'slot', index: i }) };
+    } else {
+      const g = scene.pickGap(x, y);
+      if (g >= 0) return { kind: 'gap', index: g, ok: canDrop(d, { kind: 'gap', index: g }) };
+    }
+    const hand = bottom.querySelector<HTMLElement>('.r-handbar');
+    if (d.from !== 'hand' && hand && cy >= hand.getBoundingClientRect().top - 12) return { kind: 'out' };
+    return { kind: 'none' };
+  }
+
+  function showDrag(d: Drag, e: PointerEvent): void {
+    const h = hotPoint(d, e);
+    ghost.style.transform = `translate(${h.x}px, ${h.y}px) translate(-50%, -50%) scale(1.25)`;
+    const t = dropTarget(d, h.x, h.y);
+    scene.setDrop(t.kind === 'slot' || t.kind === 'gap' ? t : null);
+    bottom.classList.toggle('out-over', t.kind === 'out');
+  }
+
+  function endDrag(): void {
+    if (!drag) return;
+    drag.tile?.classList.remove('drag-src');
+    if (drag.active && drag.from !== 'hand') scene.setHeld(drag.uid, false);
+    ghost.hidden = true;
+    scene.setDrop(null);
+    bottom.classList.remove('dragging', 'out-over');
+    drag = null;
+  }
+
+  function beginDrag(e: PointerEvent, uid: number, from: Drag['from'], tile: HTMLElement | null): void {
+    const item = run!.item(uid);
+    if (!item || e.button > 0) return;
+    unlockAudio();
+    drag = { uid, item, from, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, touch: e.pointerType !== 'mouse', active: false, tile };
+  }
+
+  function activateDrag(d: Drag): void {
+    d.active = true;
+    ghost.innerHTML = itemIcon(d.item, 46);
+    ghost.hidden = false;
+    if (d.from === 'hand') d.tile?.classList.add('drag-src');
+    else {
+      scene.setHeld(d.uid, true);
+      bottom.classList.add('dragging');
+    }
+  }
+
+  function drop(d: Drag, t: DropTarget): void {
+    const r = run!;
+    const s = r.state;
+    if (t.kind === 'none') return;
+    if (t.kind === 'out') {
+      if (r.unplace(d.uid)) {
+        clack(0.06);
+        afterRowChange();
+      }
+      return;
+    }
+    if (!t.ok) {
+      if (d.from === 'hand') placeItem(d.uid, t.index);
+      else clack(0.05);
+      return;
+    }
+    let done = false;
+    if (t.kind === 'slot') {
+      if (d.from === 'hand') {
+        if (s.row[t.index] === null) return placeItem(d.uid, t.index);
+        done = r.swapInDie(d.uid, t.index);
+      } else done = r.moveDie(s.row.indexOf(d.uid), t.index);
+    } else if (d.from === 'hand') return placeItem(d.uid, t.index);
+    else done = r.moveCoin(d.uid, t.index);
+    if (done) {
+      clack(0.08);
+      afterRowChange();
+    }
+  }
+
+  root.addEventListener('pointerdown', (e) => {
+    if (!atTable() || busy || !run || sub || drag) return;
+    const target = e.target as HTMLElement;
+    const tile = target.closest<HTMLElement>('.h-tile');
+    if (tile) return beginDrag(e, Number(tile.dataset.arg), 'hand', tile);
+    if (target === canvas) {
+      const b = canvas.getBoundingClientRect();
+      const uid = scene.pick(e.clientX - b.left, e.clientY - b.top);
+      if (uid < 0) return;
+      const from = run.state.row.includes(uid) ? 'slot' : run.state.gaps.some((g) => g.includes(uid)) ? 'gap' : null;
+      if (from) beginDrag(e, uid, from, null);
+    }
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    if (!drag.active) {
+      const slop = drag.touch ? 9 : 5;
+      if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < slop) return;
+      activateDrag(drag);
+    }
+    showDrag(drag, e);
+  });
+
+  window.addEventListener('pointerup', (e) => {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const d = drag;
+    const h = hotPoint(d, e);
+    const t = d.active ? dropTarget(d, h.x, h.y) : null;
+    endDrag();
+    if (!atTable() || busy || !run) return;
+    if (d.active) {
+      suppressClick = true;
+      setTimeout(() => (suppressClick = false), 0);
+      drop(d, t!);
+    } else if (d.from !== 'hand' && run.unplace(d.uid)) {
+      // A tap on a placed piece takes it back.
       clack(0.06);
       afterRowChange();
     }
   });
 
+  window.addEventListener('pointercancel', (e) => {
+    if (drag && e.pointerId === drag.pointerId) endDrag();
+  });
+  root.addEventListener('dragstart', (e) => e.preventDefault());
+  root.addEventListener('click', (e) => {
+    if (suppressClick) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  }, true);
+
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && drag) return endDrag();
     if (!atTable() || sub || busy || !run) return;
     const n = Number(e.key);
     if (n >= 1 && n <= 9) {
