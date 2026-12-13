@@ -126,7 +126,7 @@ export const BAL = {
   /** Share of bill interest that still pays while the game is closed. Logging off used to pay bills in full, so buying bills and walking away was the whole game. */
   billOfflineShare: 0.5,
   /** The first coins bought cost this share of the shop price (the first Goblin groat is 10 instead of 15), rising back to the full price by the coin after `openingCoins`. */
-  openingPriceShare: 2 / 3,
+  openingPriceShare: 1 / 2,
   openingCoins: 6,
   /** A goal pays this share of the Credit earned while you worked on it, between the two limits below (seconds of income). */
   goalShare: 0.05,
@@ -172,7 +172,7 @@ export interface UpgradeDef {
 export type UpgradeId = 'speed' | 'mult' | 'grip' | 'lucky' | 'haggle' | 'polish';
 
 export const UPGRADES: UpgradeDef[] = [
-  { id: 'speed', name: 'Quicker table', text: 'The table rolls 5% faster', base: 5e6, growth: 4, max: 12, unlockTier: 3 },
+  { id: 'speed', name: 'Quicker table', text: 'The table rolls 5% faster', base: 5e6, growth: 4, max: 12, unlockTier: 4 },
   { id: 'mult', name: 'Better payouts', text: 'Every die pays ×1.2', base: 20, growth: 3.5, max: 200, unlockTier: 0 },
   { id: 'grip', name: 'Firm grip', text: 'Rolls you make yourself pay +50% more', base: 60, growth: 3, max: 20, unlockTier: 0 },
   { id: 'lucky', name: 'Lucky streak', text: '+2% chance a die pays ×3', base: 1500, growth: 4, max: 15, unlockTier: 1 },
