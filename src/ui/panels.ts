@@ -175,7 +175,7 @@ function shopHtml(game: Game, fmt: (n: number) => string): string {
     // Coins stay for sale at every hand die: every denomination, bigger ones appearing as you can near them.
     const coin = DICE[0].grades!;
     for (let g = 0; g < coin.length; g++) {
-      if (g > 0 && game.coinPrice(g) > Math.max(s.pips, 1) * 4) break;
+      if (g > 0 && game.coinPrice(g) > Math.max(s.pips, 1) * 2) break;
       shop.push(item({ act: 'coin', arg: g, ico: dieGlyph(0, g, 38), title: coin[g].name, sub: `Heads pays ${coin[g].mult}`, cost: game.coinPrice(g), have: s.pips, fmt }));
     }
     if (!game.inCoinStage()) {
