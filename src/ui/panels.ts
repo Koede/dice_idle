@@ -172,14 +172,13 @@ function shopHtml(game: Game, fmt: (n: number) => string): string {
   // Extra dice for the pile are available from the very first coins.
   const pileOpen = !game.inCoinStage() || s.totalPips >= 1 || game.pileCount() > 0;
   if (pileOpen) {
-    if (game.inCoinStage()) {
-      // Coin stage: every denomination is for sale, bigger ones appearing as you can near them.
-      const coin = DICE[0].grades!;
-      for (let g = 0; g < coin.length; g++) {
-        if (g > 0 && game.coinPrice(g) > Math.max(s.pips, 1) * 4) break;
-        shop.push(item({ act: 'coin', arg: g, ico: dieGlyph(0, g, 38), title: coin[g].name, sub: `Heads pays ${coin[g].mult}`, cost: game.coinPrice(g), have: s.pips, fmt }));
-      }
-    } else {
+    // Coins stay for sale at every hand die: every denomination, bigger ones appearing as you can near them.
+    const coin = DICE[0].grades!;
+    for (let g = 0; g < coin.length; g++) {
+      if (g > 0 && game.coinPrice(g) > Math.max(s.pips, 1) * 4) break;
+      shop.push(item({ act: 'coin', arg: g, ico: dieGlyph(0, g, 38), title: coin[g].name, sub: `Heads pays ${coin[g].mult}`, cost: game.coinPrice(g), have: s.pips, fmt }));
+    }
+    if (!game.inCoinStage()) {
       for (let t = s.handTier; t >= 1; t--) {
         if (!game.canSeeDie(t)) break;
         shop.push(item({ act: 'buy', arg: t, ico: dieGlyph(t, 0, 38), title: DICE[t].name, sub: 'Rough, joins the pile', cost: game.diePrice(t), have: s.pips, fmt }));

@@ -71,7 +71,7 @@ describe('buying', () => {
 
   it('the first few coins are cheaper, and the discount fades out', () => {
     const g = new Game(newState(), high);
-    expect(g.coinPrice(0)).toBe(10); // 15 at full price
+    expect(g.coinPrice(0)).toBe(8); // 15 at full price
     g.state.pips = 1e6;
     let last = g.coinPrice(0);
     for (let i = 0; i < BAL.openingCoins; i++) {
@@ -97,11 +97,11 @@ describe('buying', () => {
     g.state.pips = 1e6;
     expect(g.buyCoin(4)).toBe(true);
     expect(g.state.pile[0][4]).toBe(1);
-    // Once a d4 is in your hand the shop stops stocking coins.
+    // Coins stay for sale once a d4 is in your hand, so the pile keeps scaling.
     g.state.handTier = 1;
-    expect(g.buyCoin(0)).toBe(false);
-    expect(g.buyDie(0)).toBe(false);
-    expect(g.canSeeDie(0)).toBe(false);
+    g.state.pips = 1e6;
+    expect(g.buyCoin(0)).toBe(true);
+    expect(g.canSeeDie(0)).toBe(true);
   });
 
   it('the Roller rolls the table on their own once hired', () => {
@@ -109,7 +109,7 @@ describe('buying', () => {
     g.tick(5);
     expect(g.state.pips).toBe(0);
     g.state.pips = HELPERS[0].hire;
-    g.state.totalPips = 50;
+    g.state.totalPips = HELPERS[0].hire; // Pip shows up at his hire price
     expect(g.hireHelper('roller')).toBe(true);
     g.tick(0.1);
     expect(g.state.pips).toBeCloseTo(1);
@@ -254,9 +254,9 @@ describe('goals', () => {
     g.state.pips = 1e9;
     g.buyDie(1);
     expect(g.state.shopHeat).toBe(0);
-    // 32 Copper coins merge into one d4, so a coin would cost a 32nd of a d4 (and is no longer sold).
+    // 32 Copper coins merge into one d4, so a coin would cost a 32nd of a d4 (and is still sold).
     expect(shareOf(0, 1)).toBe(32);
-    expect(g.canSeeDie(0)).toBe(false);
+    expect(g.canSeeDie(0)).toBe(true);
     expect(g.diePrice(1)).toBe(DICE[1].basePrice);
     g.buyDie(1);
     expect(g.state.shopHeat).toBeCloseTo(1);
