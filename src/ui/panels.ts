@@ -166,7 +166,9 @@ function shopHtml(game: Game, fmt: (n: number) => string): string {
   const s = game.state;
   const shop: string[] = [];
   const next = s.handTier + 1;
-  if (next < DICE.length && (s.totalPips >= 8 || !game.inCoinStage())) {
+  // Shop items appear as you get near their price: within twice your Pips. Coins and dice follow the same rule.
+  const near = (cost: number) => cost <= Math.max(s.pips, 1) * 2;
+  if (next < DICE.length && (s.totalPips >= 8 || !game.inCoinStage()) && near(game.diePrice(next))) {
     shop.push(item({ act: 'buy', arg: next, ico: dieGlyph(next, 0, 38), title: DICE[next].name, sub: 'Goes in your hand', cost: game.diePrice(next), have: s.pips, fmt }));
   }
   // Extra dice for the pile are available from the very first coins.
@@ -175,12 +177,13 @@ function shopHtml(game: Game, fmt: (n: number) => string): string {
     // Coins stay for sale at every hand die: every denomination, bigger ones appearing as you can near them.
     const coin = DICE[0].grades!;
     for (let g = 0; g < coin.length; g++) {
-      if (g > 0 && game.coinPrice(g) > Math.max(s.pips, 1) * 2) break;
+      if (g > 0 && !near(game.coinPrice(g))) break;
       shop.push(item({ act: 'coin', arg: g, ico: dieGlyph(0, g, 38), title: coin[g].name, sub: `Heads pays ${coin[g].mult}`, cost: game.coinPrice(g), have: s.pips, fmt }));
     }
     if (!game.inCoinStage()) {
       for (let t = s.handTier; t >= 1; t--) {
         if (!game.canSeeDie(t)) break;
+        if (!near(game.diePrice(t))) continue;
         shop.push(item({ act: 'buy', arg: t, ico: dieGlyph(t, 0, 38), title: DICE[t].name, sub: 'Rough, joins the pile', cost: game.diePrice(t), have: s.pips, fmt }));
       }
     }
