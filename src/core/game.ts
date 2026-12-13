@@ -589,8 +589,6 @@ export class Game {
 
   /** The shop stocks the next die up, the hand's type, and a few types below it. */
   canSeeDie(tier: number): boolean {
-    // Coins are small change for the coin stage only: once a d4 is in your hand the shop stops stocking them.
-    if (isCoin(tier) && !this.inCoinStage()) return false;
     return tier <= this.state.handTier + 1 && tier >= this.state.handTier - BAL.shopDepth && tier < DICE.length;
   }
 
@@ -656,10 +654,10 @@ export class Game {
     return this.billTotal() * BAL.billRate * this.billScale() * this.globalMult() * (1 + BAL.bankerInterest * this.state.helpers.banker);
   }
 
-  /** Buys a coin of any denomination for the pile while a coin is your hand die. */
+  /** Buys a coin of any denomination for the pile, at any hand die, so the pile keeps scaling. */
   buyCoin(grade: number): boolean {
     const s = this.state;
-    if (!this.inCoinStage() || grade < 0 || grade > topGrade(0) || !this.spend(this.coinPrice(grade))) return false;
+    if (grade < 0 || grade > topGrade(0) || !this.spend(this.coinPrice(grade))) return false;
     s.bought[0]++;
     // A Gold coin's worth of coins heats the shop by one step.
     s.shopHeat += 3 ** grade / 9;
@@ -805,7 +803,8 @@ export class Game {
     const d = HELPERS.find((h) => h.id === id)!;
     const s = this.state;
     if (s.helpers[id] > 0) return true;
-    if (id === 'roller') return !this.inCoinStage() || s.totalPips >= 50;
+    // Pip shows up in the menu once you are near his hire price (600 Pips).
+    if (id === 'roller') return s.totalPips >= d.hire;
     return s.handTier >= d.unlockTier;
   }
 
