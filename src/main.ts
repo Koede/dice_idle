@@ -9,6 +9,7 @@ import { TableScene } from './render/scene';
 import { SETTINGS_TAB, dockHtml, hintText, renderHud, renderTabs, settingsHtml, toggleInfo, type TabId, type TabInfo } from './ui/panels';
 import { collectionHtml, oddsHtml, revealCardHtml } from './ui/bags';
 import { BAGS, type BagId, type BagReveal } from './core/bags';
+import { createToss } from './ui/toss';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -347,10 +348,19 @@ stage.addEventListener('click', (ev) => {
   manualRoll();
 });
 window.addEventListener('keydown', (ev) => {
-  if (ev.code === 'Space' && !(ev.target instanceof HTMLTextAreaElement)) {
+  if (ev.code === 'Space' && !toss.isOpen() && !(ev.target instanceof HTMLTextAreaElement)) {
     ev.preventDefault();
     manualRoll();
   }
+});
+
+const toss = createToss(game, {
+  fmt,
+  confetti: (x, y, count, spread) => confetti(x, y, count, spread, true),
+  changed: () => {
+    saveGame(game.state);
+    drawUi(true);
+  },
 });
 
 /** The most things one shift-click will buy, so a huge pile of Credit can't freeze the page. */
@@ -509,6 +519,14 @@ let tabs: TabInfo[] = [];
 
 function toggleTab(id: string): void {
   unlockAudio();
+  // The Toss tab opens its own full-screen game instead of a sheet.
+  if (id === 'toss') {
+    openTab = null;
+    freshTabs.delete('toss');
+    toss.open();
+    drawUi(true);
+    return;
+  }
   const next = id === 'close' || id === openTab ? null : (id as TabId);
   openTab = next;
   if (next) freshTabs.delete(next);
