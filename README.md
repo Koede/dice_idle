@@ -27,6 +27,7 @@ npx tsx scripts/sim-run.ts 500   # Run mode: let the bot play 500 runs and show 
 - Quality grades: 2 Rough make 1 Polished, 2 Polished make 1 Flawless, and the top grade merges into the next die type.
 - The pile: every die you own rolls together with your hand die. Helpers (Pip, Marlo, Wren, Tobble, Old Marrow) each own one job.
 - Combos pay Tokens; Tokens buy a few luck upgrades and mystery bags. Marlo's Bank holds notes that pay interest.
+- Toss (a side game, unlocked after a dozen table rolls): swipe up to throw your hand die, call high or low, and a hit grows a pot (×2.2 each hit in a row) that you bank before a miss takes it. Six charges, one refills every 5 seconds. It pays about one table roll per first hit, so it is a small extra. Drag with a mouse, or press Space, if you have no touch screen.
 - Goals, speed and payout upgrades, Recast at the d20 for Embers and perks, capped offline earnings, a local save with export and import.
 - Add `?debug` to the address for a stress test that spawns 25 to 1000 tumbling dice and shows frames per second.
 
