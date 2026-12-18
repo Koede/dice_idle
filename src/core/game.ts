@@ -20,6 +20,7 @@ import {
 import type { NumberFormat } from './format';
 import { dieLabel, goalAt, tidy } from './goals';
 import { scoreCombos, type ComboResult } from './combos';
+import { TOSS, isHighFace, newTossState, refillToss, type TossCall, type TossState } from './toss';
 import {
   BAGS,
   BAG_RULES,
@@ -85,6 +86,8 @@ export interface GameState {
   /** Hand rolls below average in a row (for Pity). */
   lowStreak: number;
   rolls: number;
+  /** The Toss side game. */
+  toss: TossState;
   lastSeen: number;
   settings: { numberFormat: NumberFormat; muted: boolean; physics: boolean; glow: boolean; /** True once the player has used the Glow switch, so the game stops deciding for them. */ glowPicked: boolean };
 }
@@ -125,6 +128,24 @@ export interface RollEvent {
   tokenHeads: boolean | null;
   /** This roll beat the run's best roll. */
   record: boolean;
+}
+
+/** What one toss did. */
+export interface TossResult {
+  /** The face that came up. */
+  face: number;
+  /** Whether the face counts as high. */
+  high: boolean;
+  hit: boolean;
+  streak: number;
+  /** The pot after this toss (0 after a miss or an automatic bank). */
+  pot: number;
+  /** Credit paid right now: the consolation on a miss, or the pot when a long streak banks itself. */
+  paid: number;
+  /** The pot that was lost on a miss. */
+  lost: number;
+  /** True when the streak was long enough to bank itself. */
+  banked: boolean;
 }
 
 export interface OfflineReport {
@@ -174,6 +195,7 @@ export function newState(now = Date.now()): GameState {
     bestCombo: 1,
     lowStreak: 0,
     rolls: 0,
+    toss: newTossState(now),
     lastSeen: now,
     settings: { numberFormat: 'suffix', muted: false, physics: false, glow: true, glowPicked: false },
   };
@@ -541,6 +563,69 @@ export class Game {
     return event;
   }
 
+  // ---------- the Toss side game ----------
+
+  /** The toss state with charges brought up to date. */
+  tossNow(now = Date.now()): TossState {
+    refillToss(this.state.toss, now);
+    return this.state.toss;
+  }
+
+  /** What the first hit of a streak pays: about one table roll, and never less than 1. */
+  tossBase(): number {
+    return Math.max(1, this.rollValue());
+  }
+
+  /** Whether the Toss tab should show: after a few table rolls, or if the player has used it before. */
+  tossUnlocked(): boolean {
+    return this.state.rolls >= TOSS.unlockRolls || this.state.toss.best > 0;
+  }
+
+  /**
+   * Tosses the hand die once, calling high or low. A hit grows the pot (a streak of
+   * maxStreak banks it); a miss loses the pot but pays a small consolation. Returns null with no charge left.
+   */
+  toss(call: TossCall, now = Date.now()): TossResult | null {
+    const t = this.tossNow(now);
+    if (t.charges < 1) return null;
+    t.charges -= 1;
+    const faces = DICE[this.state.handTier].faces;
+    const face = faces[Math.min(faces.length - 1, Math.floor(this.rng() * faces.length))];
+    const high = isHighFace(this.state.handTier, face);
+    const hit = (call === 'high') === high;
+    if (hit) {
+      t.streak++;
+      t.pot = t.streak === 1 ? this.tossBase() : t.pot * TOSS.growth;
+      t.best = Math.max(t.best, t.streak);
+      if (t.streak >= TOSS.maxStreak) {
+        const paid = t.pot;
+        const streak = t.streak;
+        this.earn(paid);
+        t.pot = 0;
+        t.streak = 0;
+        return { face, high, hit, streak, pot: 0, paid, lost: 0, banked: true };
+      }
+      return { face, high, hit, streak: t.streak, pot: t.pot, paid: 0, lost: 0, banked: false };
+    }
+    const lost = t.pot;
+    const paid = this.tossBase() * TOSS.missShare;
+    t.pot = 0;
+    t.streak = 0;
+    this.earn(paid);
+    return { face, high, hit, streak: 0, pot: 0, paid, lost, banked: false };
+  }
+
+  /** Takes the pot as Credit and ends the streak. Returns what was banked. */
+  bankToss(): number {
+    const t = this.state.toss;
+    if (t.pot <= 0) return 0;
+    const pot = t.pot;
+    this.earn(pot);
+    t.pot = 0;
+    t.streak = 0;
+    return pot;
+  }
+
   /** Advances the game by dt seconds of live play. */
   tick(dt: number): void {
     if (this.state.goalTarget === 0) this.startGoal();
@@ -859,6 +944,7 @@ export class Game {
     s.perks = { ...old.perks };
     s.settings = { ...old.settings };
     s.bestCombo = old.bestCombo;
+    s.toss = old.toss;
     if (s.perks.friends) s.helpers.roller = 1;
     if (s.perks.start) {
       s.handTier = s.perks.start;

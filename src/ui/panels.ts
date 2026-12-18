@@ -1,6 +1,7 @@
 import { BAL, BILLS, COIN_START_GRADE, DICE, HELPERS, PERKS, TOKEN_UPGRADES, UPGRADES, dieLabel, gradeName, gradesFor, isCoin } from '../core/data';
 import { formatNumber } from '../core/format';
 import { topGrade, type Game } from '../core/game';
+import { TOSS } from '../core/toss';
 import { portraitUrl } from '../render/portraits';
 import { bagShopHtml } from './bags';
 
@@ -17,7 +18,7 @@ export interface UiExtras {
 /** The stress test is a developer tool: it only shows with ?debug in the address. */
 const DEBUG = typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug');
 
-export type TabId = 'shop' | 'helpers' | 'merge' | 'upgrades' | 'bags' | 'recast' | 'settings';
+export type TabId = 'shop' | 'helpers' | 'merge' | 'upgrades' | 'bags' | 'toss' | 'recast' | 'settings';
 
 export interface TabInfo {
   id: TabId;
@@ -39,6 +40,7 @@ export const ICON: Record<TabId, string> = {
   merge: svg('<path d="M3 5l7 7-7 7M21 5l-7 7 7 7"/>'),
   upgrades: svg('<path d="M5 11l7-7 7 7M5 19l7-7 7 7"/>'),
   bags: svg('<path d="M9 3h6l-1.5 3c3 1.5 5.5 4.5 5.5 8.5C19 18.5 16 21 12 21s-7-2.5-7-6.5C5 10.5 7.5 7.5 10.5 6L9 3z"/><path d="M9.5 9.5h5"/>'),
+  toss: svg('<circle cx="12" cy="16" r="5.5"/><circle cx="12" cy="16" r="2.2"/><path d="M12 2.5v6M9.3 5.2L12 2.5l2.7 2.7"/>'),
   recast: svg('<path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>'),
   settings: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'),
 };
@@ -53,7 +55,7 @@ const ngonPoints = (n: number, r: number, turn = -90) =>
   }).join(' ');
 
 /** A little die or coin picture for lists. Shape follows the number of faces; colour follows the grade. */
-export function dieGlyph(tier: number, grade = 0, size = 34): string {
+export function dieGlyph(tier: number, grade = 0, size = 34, label?: string): string {
   const def = DICE[tier];
   const coin = isCoin(tier);
   const fill = coin ? COIN_FILL[Math.min(grade, COIN_FILL.length - 1)] : SHAPE_FILL[Math.min(grade, SHAPE_FILL.length - 1)];
@@ -62,13 +64,15 @@ export function dieGlyph(tier: number, grade = 0, size = 34): string {
   let mark = '';
   if (coin) {
     body = `<circle cx="20" cy="20" r="15" fill="${fill}" stroke="${edge}" stroke-width="2"/><circle cx="20" cy="20" r="10" fill="none" stroke="${edge}" stroke-opacity="0.35" stroke-width="1.5"/>`;
+    if (label) mark = `<text x="20" y="26" text-anchor="middle" font-size="17" font-weight="bold" fill="rgba(30,18,10,0.8)">${label}</text>`;
   } else {
     const n = def.faces.length;
     const points = n <= 4 ? '20,4 36,33 4,33' : n <= 6 ? '' : n <= 8 ? '20,3 36,20 20,37 4,20' : ngonPoints(n <= 12 ? 6 : 8, 16.5);
     body = points
       ? `<polygon points="${points}" fill="${fill}" stroke="${edge}" stroke-width="2" stroke-linejoin="round"/>`
       : `<rect x="5" y="5" width="30" height="30" rx="7" fill="${fill}" stroke="${edge}" stroke-width="2"/>`;
-    mark = `<text x="20" y="${n <= 4 ? 28 : 25}" text-anchor="middle" font-size="${def.id.length > 3 ? 11 : 13}" font-weight="bold" fill="rgba(30,18,10,0.85)">${def.id.slice(1)}</text>`;
+    const text = label ?? def.id.slice(1);
+    mark = `<text x="20" y="${n <= 4 ? 28 : 25}" text-anchor="middle" font-size="${label !== undefined ? (text.length > 2 ? 12 : 16) : def.id.length > 3 ? 11 : 13}" font-weight="bold" fill="rgba(30,18,10,0.85)">${text}</text>`;
   }
   const gloss = `<ellipse cx="14" cy="12" rx="7" ry="3" fill="#fff" opacity="0.28"/>`;
   return `<svg class="glyph" viewBox="0 0 40 40" width="${size}" height="${size}" aria-hidden="true">${body}${gloss}${mark}</svg>`;
@@ -143,6 +147,11 @@ function hasAction(html: string): boolean {
   return false;
 }
 
+/** The Toss tab gets its dot when the tosses are full (use them before they go to waste) or a pot is waiting. */
+function tossReady(game: Game): boolean {
+  return game.tossUnlocked() && (game.tossNow().charges >= TOSS.maxCharges || game.state.toss.pot > 0);
+}
+
 /** The tabs that have something to show right now. The player sees a tab only once it is useful. */
 export function renderTabs(game: Game): TabInfo[] {
   const s = game.state;
@@ -153,11 +162,13 @@ export function renderTabs(game: Game): TabInfo[] {
     ['merge', 'Merge', 'Merge dice', mergingHtml(game)],
     ['upgrades', 'Upgrades', 'Upgrades', upgradesHtml(game, fmt)],
     ['bags', 'Bags', 'Mystery bags', bagShopHtml(game, fmt)],
+    // The Toss tab opens its own full-screen game (see ui/toss.ts), so it has no sheet text.
+    ['toss', 'Toss', 'Toss', game.tossUnlocked() ? '<p class="cap">Opens the toss game.</p>' : ''],
     ['recast', 'Recast', 'Recast', recastHtml(game, fmt)],
   ];
   return defs
     .filter(([, , , html]) => html)
-    .map(([id, label, title, html]) => ({ id, label, title, html: id === 'merge' ? html : html + BULK_HINT, ready: hasAction(html) }));
+    .map(([id, label, title, html]) => ({ id, label, title, html: id === 'merge' || id === 'toss' ? html : html + BULK_HINT, ready: id === 'toss' ? tossReady(game) : hasAction(html) }));
 }
 
 // ---------- the sheets ----------
