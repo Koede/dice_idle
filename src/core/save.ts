@@ -2,6 +2,7 @@ import { BILLS, DICE, HELPERS, PERKS, TOKEN_UPGRADES, UPGRADES, gradesFor, start
 import { BAGS, BAG_RULES, MYSTERY, newBagState } from './bags';
 import { GOALS } from './goals';
 import { newState, type GameState } from './game';
+import { normalizeToss } from './toss';
 
 const KEY = 'idle-die-save-v1';
 
@@ -40,6 +41,7 @@ export function normalize(raw: unknown): GameState {
     bestCombo: Math.max(1, num(r.bestCombo, 1)),
     lowStreak: int(r.lowStreak),
     rolls: int(r.rolls),
+    toss: normalizeToss(r.toss),
     lastSeen: num(r.lastSeen, base.lastSeen),
     settings: { ...base.settings, ...(r.settings ?? {}) },
   };

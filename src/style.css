@@ -365,3 +365,44 @@ ul.rules li { margin: 5px 0; }
 @media (max-height: 520px) and (max-width: 899px) {
   #banner { top: 56px; }
 }
+
+/* ---------- Toss: the swipe-up side game ---------- */
+#toss { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; background: rgba(8, 4, 2, 0.72); }
+#toss[hidden] { display: none; }
+.toss-card { width: min(460px, 100%); height: min(92dvh, 700px); display: flex; flex-direction: column; gap: 8px; padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(#32221a, #241710); border: 2px solid #6b4a2c; border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5); animation: sheetUp 0.2s ease-out; }
+@media (min-width: 700px) { #toss { align-items: center; } .toss-card { border-bottom: 2px solid #6b4a2c; border-radius: 18px; } }
+.toss-head { display: flex; align-items: center; gap: 10px; flex: none; }
+.toss-head h2 { margin: 0; font-family: var(--serif); font-size: 18px; letter-spacing: 0.5px; color: var(--accent); }
+.toss-head .x { margin-left: auto; width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 1px solid var(--panel-edge); background: rgba(0, 0, 0, 0.25); color: var(--muted); font-size: 14px; }
+.toss-charges { display: flex; align-items: center; gap: 5px; margin-left: 6px; font-size: 12px; color: var(--muted); }
+.toss-charges i { width: 14px; height: 14px; border-radius: 50%; background: rgba(0, 0, 0, 0.4); border: 1px solid #6a4a30; }
+.toss-charges i.on { background: radial-gradient(circle at 35% 30%, #ffe9a8, #d99a1c); border-color: #ffd27a; box-shadow: 0 0 6px rgba(255, 210, 122, 0.5); }
+.toss-charges i.part { background: linear-gradient(to top, #b98a2a calc(var(--f) * 100%), rgba(0, 0, 0, 0.4) 0); }
+.toss-charges span { margin-left: 2px; font-weight: bold; }
+
+/* the throwing area: touch-action none so the swipe is ours and the page does not scroll */
+.toss-pad { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 16px; background: radial-gradient(ellipse at 50% 100%, #5a3a22 0%, #3a2616 55%, #271810 100%); border: 1px solid #5d4330; box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.45); touch-action: none; cursor: grab; perspective: 700px; outline: none; }
+.toss-pad:active { cursor: grabbing; }
+.toss-pot { position: absolute; top: 12px; left: 0; right: 0; text-align: center; pointer-events: none; display: flex; flex-direction: column; gap: 2px; }
+.toss-pot b { font-family: var(--serif); font-size: 26px; color: #ffe29a; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5); }
+.toss-pot small { font-size: 12px; color: var(--muted); }
+.toss-msg { position: absolute; top: 74px; left: 12px; right: 12px; min-height: 24px; text-align: center; font-size: 18px; font-weight: bold; color: #e8d9bc; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); pointer-events: none; }
+.toss-msg.good { color: #b6f27a; }
+.toss-msg.bad { color: #ff9a8a; }
+.toss-msg.jackpot { color: #ffd27a; animation: cardPop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.toss-die { position: absolute; left: 50%; bottom: 16%; width: 132px; height: 132px; margin-left: -66px; pointer-events: none; will-change: transform; filter: drop-shadow(0 10px 6px rgba(0, 0, 0, 0.45)); }
+.toss-spin { width: 100%; height: 100%; transform-style: preserve-3d; }
+.toss-spin svg { display: block; width: 100%; height: 100%; }
+.toss-guide { position: absolute; left: 0; right: 0; bottom: 4%; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; color: #cdb892; font-size: 13px; font-weight: bold; letter-spacing: 0.6px; }
+.toss-guide i { width: 10px; height: 10px; border-left: 3px solid #ffd27a; border-top: 3px solid #ffd27a; transform: rotate(45deg); animation: tossHint 1.4s ease-in-out infinite; }
+@keyframes tossHint { 0%, 100% { opacity: 0.25; translate: 0 6px; } 50% { opacity: 1; translate: 0 -6px; } }
+.toss-calls { display: flex; gap: 8px; flex: none; }
+.toss-call { flex: 1; padding: 11px 8px; font-size: 16px; font-weight: bold; border-radius: 12px; background: #3d2a1d; border: 1px solid #6a4a30; }
+.toss-call small { display: block; font-size: 11px; font-weight: normal; color: var(--muted); }
+.toss-call.on { background: linear-gradient(#64441f, #523a22); border-color: var(--accent); color: var(--accent); box-shadow: 0 0 12px rgba(242, 193, 78, 0.2); }
+.toss-call:disabled { opacity: 0.6; }
+.toss-bank { flex: none; padding: 12px; font-size: 16px; font-weight: bold; border-radius: 12px; border: 1px solid #c9953c; background: linear-gradient(#54391f, #43301f); color: #ffe29a; box-shadow: 0 0 14px rgba(242, 193, 78, 0.25); animation: rollReady 1.6s ease-in-out infinite; }
+.toss-bank:disabled { opacity: 0.5; animation: none; }
+.toss-bank { min-height: 46px; }
+@media (max-height: 520px) { .toss-card { height: 100dvh; border-radius: 0; flex-direction: column; } .toss-die { width: 96px; height: 96px; margin-left: -48px; } .toss-msg { top: 60px; } }
+@media (prefers-reduced-motion: reduce) { .toss-guide i { animation: none; opacity: 0.8; } }
