@@ -44,7 +44,7 @@ export const DICE: DieDef[] = [
     tierMult: 1,
     rollTime: 1.0,
     handPrice: 0,
-    basePrice: 15,
+    basePrice: 23,
     priceGrowth: 1.08,
     mergeNeed: 2,
     // Bought coins are small change. Merge them up into higher denominations.
@@ -64,8 +64,8 @@ export const DICE: DieDef[] = [
   { id: 'd8', name: 'd8', faces: range(1, 8), tierMult: 2500, rollTime: 1.8, handPrice: 1.5e8, basePrice: 6.7e7, priceGrowth: 1.34, mergeNeed: 3 },
   // The d10 is numbered 0 to 9, like a percentile die.
   { id: 'd10', name: 'd10', faces: range(0, 9), tierMult: 110e3, rollTime: 2.0, handPrice: 9.5e9, basePrice: 1.1e11, priceGrowth: 1.39, mergeNeed: 3 },
-  { id: 'd12', name: 'd12', faces: range(1, 12), tierMult: 3.1e6, rollTime: 2.2, handPrice: 2.1e13, basePrice: 3.6e14, priceGrowth: 1.36, mergeNeed: 3 },
-  { id: 'd16', name: 'd16', faces: range(1, 16), tierMult: 95e6, rollTime: 2.5, handPrice: 8.4e16, basePrice: 2e16, priceGrowth: 1.32, mergeNeed: 3 },
+  { id: 'd12', name: 'd12', faces: range(1, 12), tierMult: 3.1e6, rollTime: 2.2, handPrice: 2.1e13, basePrice: 1.2e14, priceGrowth: 1.36, mergeNeed: 3 },
+  { id: 'd16', name: 'd16', faces: range(1, 16), tierMult: 95e6, rollTime: 2.5, handPrice: 3e16, basePrice: 2e16, priceGrowth: 1.32, mergeNeed: 3 },
   { id: 'd20', name: 'd20', faces: range(1, 20), tierMult: 3.1e9, rollTime: 2.8, handPrice: 1.7e19, basePrice: 1.3e19, priceGrowth: 1.25, mergeNeed: 4 },
   { id: 'd24', name: 'd24', faces: range(1, 24), tierMult: 140e9, rollTime: 2.9, handPrice: 8.5e21, basePrice: 2.7e21, priceGrowth: 1.25, mergeNeed: 4 },
   { id: 'd30', name: 'd30', faces: range(1, 30), tierMult: 6.1e12, rollTime: 3.1, handPrice: 1.8e24, basePrice: 6.3e23, priceGrowth: 1.3, mergeNeed: 4 },
@@ -125,7 +125,7 @@ export const BAL = {
   billRate: 0.025,
   /** Share of bill interest that still pays while the game is closed. Logging off used to pay bills in full, so buying bills and walking away was the whole game. */
   billOfflineShare: 0.5,
-  /** The first coins bought cost this share of the shop price (the first Goblin groat is 10 instead of 15), rising back to the full price by the coin after `openingCoins`. */
+  /** The first coins bought cost this share of the shop price (the first Goblin groat is 12 instead of 23), rising back to the full price by the coin after `openingCoins`. */
   openingPriceShare: 1 / 2,
   openingCoins: 6,
   /** A goal pays this share of the Credit earned while you worked on it, between the two limits below (seconds of income). */
@@ -201,7 +201,7 @@ export const HELPERS: HelperDef[] = [
   {
     id: 'roller', name: 'Pip', role: 'Roller', flavor: 'Insists heads is luckier. Never stops rolling.',
     text: 'Rolls the table for you. Each level after the first: all payouts +30%. Insists heads is luckier: +3% chance every coin and the token coin land heads',
-    hire: 600, growth: 4, max: 10, unlockTier: 0,
+    hire: 2500, growth: 4, max: 10, unlockTier: 0,
     look: { skin: '#f1c9a5', outfit: '#c8553d', hat: '#3b2a20', accent: '#f6e7c8', prop: 'dice' },
   },
   {

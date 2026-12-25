@@ -71,7 +71,7 @@ describe('buying', () => {
 
   it('the first few coins are cheaper, and the discount fades out', () => {
     const g = new Game(newState(), high);
-    expect(g.coinPrice(0)).toBe(8); // 15 at full price
+    expect(g.coinPrice(0)).toBe(12); // 23 at full price
     g.state.pips = 1e6;
     let last = g.coinPrice(0);
     for (let i = 0; i < BAL.openingCoins; i++) {
@@ -86,9 +86,9 @@ describe('buying', () => {
   it('raises the price with each purchase and refuses when too poor', () => {
     const g = new Game(newState(), high);
     g.state.bought[0] = BAL.openingCoins; // past the cheap opening coins
-    g.state.pips = 150;
-    const first = g.coinPrice(COIN_START_GRADE); // a Gold coin is worth 10 Copper, priced at 9 times a Copper (15 Credit)
-    expect(first).toBe(135);
+    g.state.pips = 230;
+    const first = g.coinPrice(COIN_START_GRADE); // a Gold coin is worth 10 Copper, priced at 9 times a Copper (23 Credit)
+    expect(first).toBe(207);
     expect(g.buyCoin(COIN_START_GRADE)).toBe(true);
     expect(g.coinPrice(COIN_START_GRADE)).toBeGreaterThan(first);
     expect(g.buyCoin(COIN_START_GRADE)).toBe(false);
